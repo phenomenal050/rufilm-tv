@@ -149,8 +149,19 @@ public final class LocalStreamProxy {
             if (target == null || !(target.startsWith("http://") || target.startsWith("https://"))) {
                 writeError(output, 400, "Invalid upstream URL"); return;
             }
+            // DASH SegmentBase clients may append OK.ru's byte window to the rewritten
+            // local BaseURL. Move that parameter back onto the signed upstream URL.
+            String appendedBytes = local.getQueryParameter("bytes");
+            if (appendedBytes != null && !appendedBytes.isEmpty()) {
+                try {
+                    Uri targetUri = Uri.parse(target);
+                    if (targetUri.getQueryParameter("bytes") == null) {
+                        target = targetUri.buildUpon().appendQueryParameter("bytes", appendedBytes).build().toString();
+                    }
+                } catch (Exception ignored) { }
+            }
             // OK/VK CDN delivers signed MP4 tracks as byte windows encoded in
-            // the URL query. Present those windows as one continuous file to Media3.
+            // the URL query. Present them as a range-addressable resource to external players.
             if ("GET".equals(method) && isOkChunkUrl(target) &&
                     handleOkChunkedMedia(target, incoming, output)) return;
 
@@ -324,7 +335,9 @@ public final class LocalStreamProxy {
         Matcher bm = base.matcher(mpd);
         StringBuffer b = new StringBuffer();
         while (bm.find()) {
-            String absolute = new URL(new URL(baseUrl), bm.group(2).trim()).toExternalForm();
+            // MPD XML encodes query separators as &amp;; decode before resolving the signed URL.
+            String reference = bm.group(2).trim().replace("&amp;", "&");
+            String absolute = new URL(new URL(baseUrl), reference).toExternalForm();
             bm.appendReplacement(b, Matcher.quoteReplacement(bm.group(1) + makeProxyUrl(absolute) + bm.group(3)));
         }
         bm.appendTail(b);
@@ -387,10 +400,11 @@ public final class LocalStreamProxy {
     private static boolean isOkChunkUrl(String target) {
         try {
             Uri u = Uri.parse(target); String host = u.getHost();
+            String contentType = u.getQueryParameter("ct");
             return host != null && host.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") &&
                 u.getQueryParameter("bytes") != null && u.getQueryParameter("sig") != null &&
                 u.getQueryParameter("id") != null &&
-                ("2".equals(u.getQueryParameter("type")) || "3".equals(u.getQueryParameter("type")) || "4".equals(u.getQueryParameter("type")));
+                ("11".equals(contentType) || "12".equals(contentType));
         } catch (Exception ignored) { return false; }
     }
     private static String withOkBytes(String target, long start, long end) throws IOException {
@@ -439,11 +453,21 @@ public final class LocalStreamProxy {
             if(n<0)throw new IOException("OK CDN ended a byte window early");out.write(buffer,0,n);left-=n;}
     }
     private static boolean handleOkChunkedMedia(String target,Map<String,String> incoming,OutputStream output)throws IOException {
-        long start=0L,end=-1L; String range=incoming.get("range");
+        long start=0L,end=-1L; String range=incoming.get("range"); boolean queryRange=false;
         if(range!=null){Matcher rm=Pattern.compile("(?i)bytes=(\\d+)-(\\d*)").matcher(range.trim());
             if(!rm.matches())return false;
             try{start=Long.parseLong(rm.group(1));if(!rm.group(2).isEmpty())end=Long.parseLong(rm.group(2));}
             catch(Exception ignored){return false;}}
+        else {
+            String bytes=Uri.parse(target).getQueryParameter("bytes");
+            if(bytes!=null){
+                Matcher bm=Pattern.compile("(\\d+)-(\\d*)").matcher(bytes.trim());
+                if(!bm.matches())return false;
+                try{start=Long.parseLong(bm.group(1));if(!bm.group(2).isEmpty())end=Long.parseLong(bm.group(2));}
+                catch(Exception ignored){return false;}
+                queryRange=true;
+            }
+        }
         HttpURLConnection current=null; boolean sent=false;
         try{
             long askEnd=end>=0?end:start+OK_CHUNK_SIZE-1L;
@@ -456,7 +480,7 @@ public final class LocalStreamProxy {
             writeAscii(output,"HTTP/1.1 "+localStatus+(localStatus==206?" Partial Content":" OK")+"\r\n");
             if(type!=null)writeAscii(output,"Content-Type: "+type+"\r\n");
             writeAscii(output,"Accept-Ranges: bytes\r\nContent-Length: "+(finalEnd-start+1L)+"\r\n");
-            if(localStatus==206)writeAscii(output,"Content-Range: bytes "+start+"-"+finalEnd+"/"+total+"\r\n");
+            if(localStatus==206 || queryRange)writeAscii(output,"Content-Range: bytes "+start+"-"+finalEnd+"/"+total+"\r\n");
             writeAscii(output,"Cache-Control: no-store\r\nConnection: close\r\n\r\n"); output.flush(); sent=true;
             long cursor=start;
             while(cursor<=finalEnd){
