@@ -1,6 +1,6 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android") version "2.2.20"
+    id("org.jetbrains.kotlin.android") version "2.4.10"
 }
 
 val stableKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
