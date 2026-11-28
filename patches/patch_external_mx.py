@@ -331,5 +331,13 @@ cleanup = r'''        if (returningFromNativePlayer) {
 '''
 s = s[:resume_start] + cleanup + s[resume_end:]
 
+# Route the existing fullscreen button and fullscreen interception to MX Player.
+s = s.replace("startMedia3FromFullscreenButton", "startMxPlayerFromFullscreenButton")
+s = s.replace("Media3", "MX Player")
+s = s.replace(
+    'String[] names = {"Встроенный Android-плеер (MX Player)", "Плеер сайта (резервный режим)"};',
+    'String[] names = {"MX Player (внешний плеер)", "Плеер сайта (резервный режим)"};'
+)
+
 path.write_text(s, encoding="utf-8")
 print("Patched external MX Player handoff:", path)
