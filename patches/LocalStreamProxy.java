@@ -402,15 +402,18 @@ public final class LocalStreamProxy {
             Uri u = Uri.parse(target); String host = u.getHost();
             String contentType = u.getQueryParameter("ct");
             return host != null && host.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") &&
-                u.getQueryParameter("bytes") != null && u.getQueryParameter("sig") != null &&
-                u.getQueryParameter("id") != null &&
+                u.getQueryParameter("sig") != null && u.getQueryParameter("id") != null &&
                 ("11".equals(contentType) || "12".equals(contentType));
         } catch (Exception ignored) { return false; }
     }
     private static String withOkBytes(String target, long start, long end) throws IOException {
         Matcher m = Pattern.compile("([?&]bytes=)[^&]*").matcher(target);
-        if (!m.find()) throw new IOException("OK CDN URL has no bytes parameter");
-        return m.replaceFirst(Matcher.quoteReplacement(m.group(1) + start + "-" + end));
+        String value = start + "-" + end;
+        if (!m.find()) {
+            Uri u = Uri.parse(target);
+            return u.buildUpon().appendQueryParameter("bytes", value).build().toString();
+        }
+        return m.replaceFirst(Matcher.quoteReplacement(m.group(1) + value));
     }
     private static HttpURLConnection openOkChunk(String target, long start, long end) throws IOException {
         String chunkUrl = withOkBytes(target, start, end);
@@ -476,7 +479,7 @@ public final class LocalStreamProxy {
             if(code<200||code>=300||win==null||win[0]!=start){disconnectTracked(current);return false;}
             long total=win[2]; if(start>=total){disconnectTracked(current);writeError(output,416,"Range Not Satisfiable");return true;}
             long finalEnd=end>=0?Math.min(end,total-1L):total-1L;
-            String type=current.getContentType(); int localStatus=range==null?200:206;
+            String type=current.getContentType(); int localStatus=(range==null && !queryRange)?200:206;
             writeAscii(output,"HTTP/1.1 "+localStatus+(localStatus==206?" Partial Content":" OK")+"\r\n");
             if(type!=null)writeAscii(output,"Content-Type: "+type+"\r\n");
             writeAscii(output,"Accept-Ranges: bytes\r\nContent-Length: "+(finalEnd-start+1L)+"\r\n");
