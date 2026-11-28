@@ -219,7 +219,7 @@ once(
 )
 
 a = s.find("    private void offerMxPlayer(long positionMs) {")
-b = s.find("\n    private void installEpisodeSelectorSupport()", a)
+b = s.find("\n    private boolean isAdRequest(String rawUrl)", a)
 if a < 0 or b < 0:
     raise SystemExit("Could not locate old Media3 handoff block")
 mx_block = r'''    // MX Player external handoff. The local proxy carries WebView session headers
