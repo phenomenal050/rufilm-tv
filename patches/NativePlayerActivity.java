@@ -80,7 +80,6 @@ public class NativePlayerActivity extends Activity {
         }
     };
 
-    private final ArrayList<String> activeProxyUrls = new ArrayList<>();
     private String currentMediaUrl;
     private String currentReferer;
     private String currentUserAgent;
@@ -496,7 +495,6 @@ public class NativePlayerActivity extends Activity {
         if (!useOkProxy) return sourceUrl;
         try {
             String proxyUrl = LocalStreamProxy.start(sourceUrl, headers);
-            activeProxyUrls.add(proxyUrl);
             android.util.Log.i("RuFilmTV-DIAG", "OK LocalStreamProxy started for " + diagnosticUrl(sourceUrl));
             return proxyUrl;
         } catch (Exception e) {
@@ -710,11 +708,6 @@ public class NativePlayerActivity extends Activity {
             if (playerView != null) playerView.setPlayer(null);
             player.release(); player = null;
         }
-        for (String proxyUrl : new ArrayList<>(activeProxyUrls)) {
-            try { LocalStreamProxy.stop(proxyUrl); }
-            catch (Exception e) { android.util.Log.w("RuFilmTV", "Could not stop playback proxy", e); }
-        }
-        activeProxyUrls.clear();
     }
     @Override public void onBackPressed() { releasePlayer(); super.onBackPressed(); }
 }
