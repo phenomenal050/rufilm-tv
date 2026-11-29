@@ -354,9 +354,11 @@ public class NativePlayerActivity extends Activity {
             player.setMediaSource(new MergingMediaSource(pf.createMediaSource(videoItem), pf.createMediaSource(audioItem)));
             android.util.Log.i("RuFilmTV", "OK dual-track handoff: separate signed video and audio tracks");
         } else {
-            String playbackUrl = createPlaybackUrl(rawUrl, headers, false);
-            MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
             String explicitMime = getIntent().getStringExtra(EXTRA_MIME_TYPE);
+            boolean adaptiveManifest = MimeTypes.APPLICATION_M3U8.equals(explicitMime) ||
+                MimeTypes.APPLICATION_MPD.equals(explicitMime);
+            String playbackUrl = createPlaybackUrl(rawUrl, headers, adaptiveManifest);
+            MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
             String lower = rawUrl.toLowerCase(Locale.ROOT);
             if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);
             else if (lower.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
