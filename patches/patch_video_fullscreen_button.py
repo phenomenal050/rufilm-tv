@@ -30,7 +30,7 @@ once(
 
 once(
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
-    '        videoFullscreenButton=button("▶",true);videoFullscreenButton.setTextSize(20);\n'
+    '        videoFullscreenButton=button("⛶",true);videoFullscreenButton.setTextSize(20);\n'
     '        videoFullscreenButton.setContentDescription("Открыть OK.ru в Chromium-плеере");\n'
     '        videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());\n'
     '        LinearLayout.LayoutParams vfp=new LinearLayout.LayoutParams(dp(48),dp(42));vfp.leftMargin=dp(6);header.addView(videoFullscreenButton,vfp);\n'
