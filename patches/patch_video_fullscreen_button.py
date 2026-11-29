@@ -28,7 +28,7 @@ once(
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
     '        videoFullscreenButton=button("⛶",true);videoFullscreenButton.setTextSize(20);\n'
     '        videoFullscreenButton.setContentDescription("Открыть видео на весь экран");\n'
-    '        videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());\n'
+    '        videoFullscreenButton.setOnClickListener(v->{if(isMedia3Enabled())startMedia3FromFullscreenButton();else enterVideoFullscreenMode();});\n'
     '        LinearLayout.LayoutParams vfp=new LinearLayout.LayoutParams(dp(48),dp(42));vfp.leftMargin=dp(6);header.addView(videoFullscreenButton,vfp);\n'
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
     "fullscreen header button")
