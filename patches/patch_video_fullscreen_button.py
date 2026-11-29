@@ -21,13 +21,12 @@ once(
     "    private Button videoFullscreenButton, exitVideoFullscreenButton;\n"
     "    private FrameLayout videoFullscreenOverlay;\n"
     "    private int savedVideoFullscreenUi = 0;\n"
-    "    private boolean videoFullscreenMode = false;
-    private WebView chromiumPlayerWebView;
-    private FrameLayout chromiumPlayerOverlay;
-    private View chromiumCustomView;
-    private WebChromeClient.CustomViewCallback chromiumCustomViewCallback;
-    private int savedChromiumSystemUi = 0;",
-    "fullscreen state fields")
+    "    private boolean videoFullscreenMode = false;\\n"
+    "    private WebView chromiumPlayerWebView;\\n"
+    "    private FrameLayout chromiumPlayerOverlay;\\n"
+    "    private View chromiumCustomView;\\n"
+    "    private WebChromeClient.CustomViewCallback chromiumCustomViewCallback;\\n"
+    "    private int savedChromiumSystemUi = 0;",    "fullscreen state fields")
 
 once(
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
