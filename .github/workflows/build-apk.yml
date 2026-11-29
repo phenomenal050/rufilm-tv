@@ -82,7 +82,6 @@ jobs:
           python3 patches/patch_vk_diagnostics.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_webview_inspector.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
-          python3 patches/patch_media3_toggle.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
       - name: Verify original VK player mode, menus and ad-filter toggle
         run: |
           set -euo pipefail
@@ -99,12 +98,10 @@ jobs:
           grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
           grep -F 'videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());' "$SRC"
           if grep -F 'videoFullscreenButton.setOnClickListener(v->{if(isMedia3Enabled())startMedia3FromFullscreenButton();' "$SRC"; then echo "Fullscreen button must never launch Media3"; exit 1; fi
-          grep -F 'startMedia3FromFullscreenButton()' "$SRC"
-          grep -F 'media3ToggleButton=button(isMedia3Enabled()?"M3 ✓":"M3 ×",false);' "$SRC"
-          grep -F 'isMedia3Enabled()' "$SRC"
-          grep -F 'mxPlayIntentUntil <= now' "$SRC"
-          grep -F 'false && freshMediaCandidate && isMedia3Enabled()' "$SRC"
-          grep -F 'Only the app fullscreen button may arm Media3' "$SRC"
+          grep -F 'showPlayerChoiceDialog(positionMs)' "$SRC"
+          grep -F 'Запомнить выбор и больше не спрашивать' "$SRC"
+          grep -F 'getSharedPreferences("rufilm_player_choice", MODE_PRIVATE)' "$SRC"
+          grep -F 'Keep HTML5 fullscreen in the original website player' "$SRC"
           grep -F 'new FrameLayout.LayoutParams(dp(104), dp(58), Gravity.TOP | Gravity.END)' "$SRC"
           if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
           if grep -F 'MainActivity.this.installVkFrameSupport();' "$SRC"; then echo "VK frame click retry hook must stay disabled"; exit 1; fi
@@ -128,7 +125,6 @@ jobs:
           grep -F 'restore();return;' patches/patch_player.py
           grep -F 'playerMode = "original"' patches/patch_player.py
           grep -F 'Media3 is the only playback engine' patches/patch_player.py
-          grep -F 'Only the app fullscreen button may arm Media3' patches/patch_player.py
           grep -F 'launchCapturedMedia()' patches/patch_player.py
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
