@@ -100,7 +100,9 @@ jobs:
           grep -F 'startMedia3FromFullscreenButton()' "$SRC"
           grep -F 'media3ToggleButton=button(isMedia3Enabled()?"M3 ✓":"M3 ×",false);' "$SRC"
           grep -F 'isMedia3Enabled()' "$SRC"
-          grep -F 'armMxPlayIntent();' "$SRC"
+          grep -F 'mxPlayIntentUntil <= now' "$SRC"
+          grep -F 'false && freshMediaCandidate && isMedia3Enabled()' "$SRC"
+          grep -F 'Only the app fullscreen button may arm Media3' "$SRC"
           grep -F 'new FrameLayout.LayoutParams(dp(104), dp(58), Gravity.TOP | Gravity.END)' "$SRC"
           if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
           if grep -F 'MainActivity.this.installVkFrameSupport();' "$SRC"; then echo "VK frame click retry hook must stay disabled"; exit 1; fi
