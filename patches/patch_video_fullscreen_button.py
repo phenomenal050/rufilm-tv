@@ -102,7 +102,7 @@ methods = r'''    private void startMedia3FromFullscreenButton() {
         }, 120L);
     }
 
-    private void installOkDoubleTapFullscreenSupport() {
+    private void installOkTripleTapFullscreenSupport() {
         if (web == null) return;
         web.setOnTouchListener((v, event) -> {
             if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
@@ -116,8 +116,10 @@ methods = r'''    private void startMedia3FromFullscreenButton() {
                     "var f=null;for(var i=0;i<fs.length;i++){var r=fs[i].getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){f=fs[i];break;}}if(!f)return false;" +
                     "var r=f.getBoundingClientRect(),cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;" +
                     "if(Math.abs(x-cx)>r.width*.22||Math.abs(y-cy)>r.height*.22){window.__rufilmOkLastTap=null;return false;}" +
-                    "var now=Date.now(),p=window.__rufilmOkLastTap,ok=!!p&&p.frame===f&&now-p.time<480&&Math.hypot(x-p.x,y-p.y)<65;" +
-                    "window.__rufilmOkLastTap={frame:f,time:now,x:x,y:y};if(ok){window.__rufilmLastActiveFrame=f;window.__rufilmOkLastTap=null;return true;}return false;" +
+                    "var now=Date.now(),p=window.__rufilmOkLastTap;" +
+                    "var count=p&&p.frame===f&&now-p.time<520&&now-p.start<1100&&Math.hypot(x-p.x,y-p.y)<65?p.count+1:1;" +
+                    "window.__rufilmOkLastTap={frame:f,time:now,start:count===1?now:p.start,x:x,y:y,count:count};" +
+                    "if(count>=3){window.__rufilmLastActiveFrame=f;window.__rufilmOkLastTap=null;return true;}return false;" +
                     "}catch(e){return false;}})(" + x + "," + y + ")";
                 web.evaluateJavascript(js, value -> {
                     if ("true".equals(value) && !isFinishing() && !videoFullscreenMode) enterVideoFullscreenMode();
@@ -152,11 +154,11 @@ once(
     "    @Override public void onBackPressed(){if(videoFullscreenMode){exitVideoFullscreenMode();return;}if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}",
     "back exits app fullscreen")
 
-# Install OK.ru double-tap fullscreen after each page load, once the WebView exists.
+# Install OK.ru triple-tap fullscreen after each page load, once the WebView exists.
 ok_tap_hook = "MainActivity.this.installEpisodeSelectorSupport();"
 if ok_tap_hook not in s:
-    raise SystemExit("Could not find onPageFinished hook for OK.ru double-tap support.")
-s = s.replace(ok_tap_hook, ok_tap_hook + "\n                MainActivity.this.installOkDoubleTapFullscreenSupport();", 1)
+    raise SystemExit("Could not find onPageFinished hook for OK.ru triple-tap support.")
+s = s.replace(ok_tap_hook, ok_tap_hook + "\n                MainActivity.this.installOkTripleTapFullscreenSupport();", 1)
 
 p.write_text(s, encoding="utf-8")
 print("Applied app-level video fullscreen button to", p)
