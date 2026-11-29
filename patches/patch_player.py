@@ -775,31 +775,34 @@ once('''        web=new WebView(this);web.setBackgroundColor(bg);''', '''       
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);''', "WebView TV focus");
 
-// Every playback is a separate session. Never reuse URLs, IDs, headers or pending intents.
-private void clearCapturedMediaState(String reason) {
-    synchronized (mediaCaptureLock) {
-        capturedMediaUrl = null;
-        capturedMediaReferer = null;
-        capturedMediaUserAgent = null;
-        capturedMediaHeaders.clear();
-        capturedOkVideoUrl = null;
-        capturedOkAudioUrl = null;
-        capturedOkId = null;
-        selectedOkTrackId = null;
-        capturedMediaAt = 0L;
-        capturedMediaPriority = 0;
-    }
-    mxPlayIntentUntil = 0L;
-    mxOfferTriggered = false;
-    lastNativePlayerLaunchAt = 0L;
-    nativePlayerLaunching = false;
-    playerMode = "original";
-    if (web != null) {
-        web.evaluateJavascript("(function(){function clear(w,n){if(n>6)return;try{w.postMessage({__rufilmClearOkCapture:true},'*');for(var i=0;i<w.frames.length;i++)clear(w.frames[i],n+1);}catch(e){}}clear(window,0);return true;})()", null);
-    }
-    android.util.Log.i("RuFilmTV-DIAG", "Playback capture state cleared: " + reason);
-}
 
+reset_method = r'''    // A playback session must never inherit media from a previous episode.
+    private void clearCapturedMediaState(String reason) {
+        synchronized (mediaCaptureLock) {
+            capturedMediaUrl = null;
+            capturedMediaReferer = null;
+            capturedMediaUserAgent = null;
+            capturedMediaHeaders.clear();
+            capturedOkVideoUrl = null;
+            capturedOkAudioUrl = null;
+            capturedOkId = null;
+            selectedOkTrackId = null;
+            capturedMediaAt = 0L;
+            capturedMediaPriority = 0;
+        }
+        mxPlayIntentUntil = 0L;
+        mxOfferTriggered = false;
+        lastNativePlayerLaunchAt = 0L;
+        nativePlayerLaunching = false;
+        playerMode = "original";
+        if (web != null) {
+            web.evaluateJavascript("(function(){function clear(w,n){if(n>6)return;try{w.postMessage({__rufilmClearOkCapture:true},'*');for(var i=0;i<w.frames.length;i++)clear(w.frames[i],n+1);}catch(e){}}clear(window,0);return true;})()", null);
+        }
+        android.util.Log.i("RuFilmTV-DIAG", "Playback capture state cleared: " + reason);
+    }
+'''
+if "private void clearCapturedMediaState(String reason)" not in s:
+    s = s.replace("    // Release the launch guard when returning from NativePlayerActivity.", reset_method + "\n    // Release the launch guard when returning from NativePlayerActivity.", 1)
 # Release the launch guard when returning from NativePlayerActivity.
 # MainActivity receives onResume after the native player is closed.
 resume = re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)', s)
