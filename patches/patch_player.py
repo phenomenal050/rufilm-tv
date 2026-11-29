@@ -249,7 +249,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         synchronized (mediaCaptureLock) {
             if (capturedMediaUrl == null || System.currentTimeMillis() - capturedMediaAt > 90000L) return;
             // OK.ru exposes a one-second stub.mp4 before its signed A/V tracks.
-            // Never launch Media3 for an OK session until both fresh tracks exist.
+            // Never offer Media3 until both fresh OK.ru audio/video tracks exist.
             if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
                 android.util.Log.i("RuFilmTV", "Waiting for complete OK.ru A/V pair id=" + capturedOkId +
                     " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
@@ -257,7 +257,45 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             }
         }
         mxOfferTriggered = true;
-        offerMxPlayer(positionMs);
+        runOnUiThread(() -> showPlayerChoiceDialog(positionMs));
+    }
+
+    private void showPlayerChoiceDialog(long positionMs) {
+        if (isFinishing()) return;
+        android.content.SharedPreferences settings =
+            getSharedPreferences("rufilm_player_choice", MODE_PRIVATE);
+        int savedChoice = settings.getInt("choice", -1); // 1 = Media3, 0 = original site player
+        if (savedChoice == 1) {
+            offerMxPlayer(positionMs);
+            return;
+        }
+        if (savedChoice == 0) return;
+
+        android.widget.CheckBox remember = new android.widget.CheckBox(this);
+        remember.setText("Запомнить выбор и больше не спрашивать");
+        remember.setTextColor(Color.WHITE);
+        remember.setTextSize(14);
+        remember.setPadding(dp(20), dp(8), dp(20), dp(8));
+        remember.setFocusable(true);
+        remember.setFocusableInTouchMode(true);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("Как воспроизводить видео?")
+            .setView(remember)
+            .setPositiveButton("Media3", (d, which) -> {
+                if (remember.isChecked()) settings.edit().putInt("choice", 1).apply();
+                offerMxPlayer(positionMs);
+            })
+            .setNegativeButton("Оригинальный плеер", (d, which) -> {
+                if (remember.isChecked()) settings.edit().putInt("choice", 0).apply();
+                // The website player is already running; leave it untouched.
+            })
+            .setOnCancelListener(d -> {
+                // Back/cancel keeps playback in the original website player.
+            })
+            .create();
+        dialog.setOnShowListener(d -> remember.requestFocus());
+        dialog.show();
     }
 
     private void captureMxMedia(String rawUrl, String referer, String userAgent) {
@@ -462,7 +500,7 @@ once('''          + "var ok=window.RuFilmPlayer&&window.RuFilmPlayer.openNative(
 once('''        @JavascriptInterface public boolean isNativeEnabled() { return "native".equals(playerMode); }''', '''        @JavascriptInterface public boolean isNativeEnabled() { return "native".equals(playerMode); }
         @JavascriptInterface public boolean openCaptured() { return launchCapturedMedia(); }
         @JavascriptInterface public void offerMxPlayer(long positionMs) { MainActivity.this.offerMxPlayer(positionMs); }
-        @JavascriptInterface public void armMxPlayIntent() { /* Only the app fullscreen button may arm Media3. */ }
+        @JavascriptInterface public void armMxPlayIntent() { MainActivity.this.armMxPlayIntent(); }
         @JavascriptInterface public void captureMxMedia(String url, String referer, String userAgent) {
             MainActivity.this.captureMxMedia(url, referer, userAgent);
         }
@@ -1152,19 +1190,7 @@ fullscreen_anchor = """            @Override public void onShowCustomView(View v
                 if(customView!=null){callback.onCustomViewHidden();return;}"""
 fullscreen_handoff = """            @Override public void onShowCustomView(View view, CustomViewCallback callback){
                 if(customView!=null){callback.onCustomViewHidden();return;}
-                // Hand off HTML5 fullscreen requests from VK/OK and other embedded players to Media3.
-                boolean freshMediaCandidate;
-                synchronized (mediaCaptureLock) {
-                    freshMediaCandidate = capturedMediaUrl != null &&
-                        System.currentTimeMillis() - capturedMediaAt <= 15000L;
-                }
-                if (freshMediaCandidate) {
-                    startMedia3FromFullscreenButton();
-                    callback.onCustomViewHidden();
-                    android.util.Log.i("RuFilmTV", "HTML5 fullscreen intercepted: handing off to Media3");
-                    return;
-                }
-                // Preserve native Chromium/VK controls while explicitly restoring Android TV focus.
+                // Keep HTML5 fullscreen in the original website player; player choice is handled on Play.\n                // Preserve native Chromium/VK controls while explicitly restoring Android TV focus.
                 view.setFocusable(true);
                 view.setFocusableInTouchMode(true);
                 view.requestFocus();
