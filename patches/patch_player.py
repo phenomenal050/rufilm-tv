@@ -23,7 +23,6 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private String capturedOkVideoUrl = null;
     private String capturedOkAudioUrl = null;
     private String capturedOkId = null;
-    private volatile String selectedOkTrackId = null;
     private long capturedMediaAt = 0L;
     private int capturedMediaPriority = 0; // HLS/DASH manifests outrank individual MP4 fragments.
     private long lastNativePlayerLaunchAt = 0L;
@@ -192,17 +191,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
-                if (capturedOkId == null || !capturedOkId.equals(id)) {
-                    capturedOkId = id;
-                    capturedOkVideoUrl = null;
-                    capturedOkAudioUrl = null;
-                    capturedMediaUrl = null;
-                    capturedMediaReferer = null;
-                    capturedMediaUserAgent = null;
-                    capturedMediaHeaders.clear();
-                    capturedMediaPriority = 0;
-                    selectedOkTrackId = id;
-                }
+                if(capturedOkId==null||!capturedOkId.equals(id)){capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;}
                 if("2".equals(type)){
                     capturedOkVideoUrl=url;capturedMediaUrl=url;capturedMediaHeaders=safeHeaders;
                     capturedMediaReferer=(referer==null||referer.isEmpty())?BASE+"/":referer;
@@ -241,48 +230,6 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         }
         maybeOfferMxPlayer(0L);
         // Launch only after the site's fullscreen request; keep episode selection available.
-    }
-
-    private void selectOkTrack(String id, String videoUrl, String audioUrl, String referer, String userAgent) {
-        if (id == null || id.trim().isEmpty()) return;
-        long now = System.currentTimeMillis();
-        synchronized (mediaCaptureLock) {
-            if (!id.equals(selectedOkTrackId)) {
-                capturedOkVideoUrl = null;
-                capturedOkAudioUrl = null;
-                capturedMediaUrl = null;
-                capturedMediaHeaders.clear();
-                capturedMediaPriority = 0;
-            }
-            selectedOkTrackId = id;
-            capturedOkId = id;
-            if (videoUrl != null && isOkChunkUrl(videoUrl)) {
-                capturedOkVideoUrl = videoUrl;
-                capturedMediaUrl = videoUrl;
-            }
-            if (audioUrl != null && isOkChunkUrl(audioUrl)) capturedOkAudioUrl = audioUrl;
-            capturedMediaReferer = (referer == null || referer.isEmpty()) ? BASE + "/" : referer;
-            if (capturedMediaReferer != null && !capturedMediaReferer.isEmpty())
-                capturedMediaHeaders.put("Referer", capturedMediaReferer);
-            capturedMediaUserAgent = userAgent;
-            if (userAgent != null && !userAgent.isEmpty()) capturedMediaHeaders.put("User-Agent", userAgent);
-            try {
-                Uri ref = Uri.parse(capturedMediaReferer);
-                if (ref.getScheme() != null && ref.getAuthority() != null)
-                    capturedMediaHeaders.put("Origin", ref.getScheme() + "://" + ref.getAuthority());
-            } catch (Exception ignored) { }
-            try {
-                if (capturedOkVideoUrl != null) {
-                    String cookie = android.webkit.CookieManager.getInstance().getCookie(capturedOkVideoUrl);
-                    if (cookie != null && !cookie.isEmpty()) capturedMediaHeaders.put("Cookie", cookie);
-                }
-            } catch (Exception ignored) { }
-            capturedMediaAt = now;
-            capturedMediaPriority = 4;
-        }
-        android.util.Log.i("RuFilmTV", "Selected OK.ru player id=" + id +
-            " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
-        maybeOfferMxPlayer(0L);
     }
 
     private boolean isMxPackageInstalled(String packageName) {
@@ -346,16 +293,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
-                if (capturedOkId == null || !capturedOkId.equals(id)) {
-                    capturedOkId = id;
-                    capturedOkVideoUrl = null;
-                    capturedOkAudioUrl = null;
-                    capturedMediaUrl = null;
-                    capturedMediaReferer = null;
-                    capturedMediaUserAgent = null;
-                    capturedMediaHeaders.clear();
-                    capturedMediaPriority = 0;
-                    selectedOkTrackId = id;
+                if(capturedOkId==null||!capturedOkId.equals(id)) {
+                    capturedOkId=id; capturedOkVideoUrl=null; capturedOkAudioUrl=null;
                 }
                 if("2".equals(type)) {
                     capturedOkVideoUrl=rawUrl; capturedMediaUrl=rawUrl; capturedMediaHeaders=headers;
@@ -414,7 +353,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         maybeOfferMxPlayer(0L);
     }
 
-    // MX Player external handoff is applied after media capture setup.
+    // Media3 is the only playback engine. Handoff automatically on HTML5 fullscreen.
     private void offerMxPlayer(long positionMs) {
         runOnUiThread(() -> {
             if (nativePlayerLaunching) return;
@@ -429,7 +368,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     }
 
     private boolean launchCapturedMedia() {
-        final String url, referer, userAgent, audioUrl, okId;
+        final String url, referer, userAgent, audioUrl;
         final HashMap<String, String> headers;
         synchronized (mediaCaptureLock) {
             long now = System.currentTimeMillis();
@@ -444,7 +383,6 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             } else { url = capturedMediaUrl; audioUrl = null; }
             referer = capturedMediaReferer;
             userAgent = capturedMediaUserAgent;
-            okId = capturedOkId;
             headers = new HashMap<>(capturedMediaHeaders);
             nativePlayerLaunching = true;
             lastNativePlayerLaunchAt = now;
@@ -454,7 +392,6 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
                 intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
                 if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);
-                if (okId != null) intent.putExtra(NativePlayerActivity.EXTRA_OK_ID, okId);
                 intent.putExtra(NativePlayerActivity.EXTRA_REFERER, referer);
                 intent.putExtra(NativePlayerActivity.EXTRA_USER_AGENT, userAgent);
                 intent.putExtra(NativePlayerActivity.EXTRA_HEADERS, headers);
@@ -528,10 +465,6 @@ once('''        @JavascriptInterface public boolean isNativeEnabled() { return "
         @JavascriptInterface public void armMxPlayIntent() { MainActivity.this.armMxPlayIntent(); }
         @JavascriptInterface public void captureMxMedia(String url, String referer, String userAgent) {
             MainActivity.this.captureMxMedia(url, referer, userAgent);
-        }
-        @JavascriptInterface public void selectOkTrack(String id, String videoUrl, String audioUrl,
-                String referer, String userAgent) {
-            MainActivity.this.selectOkTrack(id, videoUrl, audioUrl, referer, userAgent);
         }
         @JavascriptInterface public void originalPlayerStopped(String frameUrl, int mediaCount) {
             android.util.Log.i("RuFilmTV", "Original player stop acknowledged; media=" + mediaCount + ", frame=" + frameUrl);
@@ -710,8 +643,6 @@ bridge_fields = '''
             try {
                 org.json.JSONObject result = new org.json.JSONObject();
                 result.put("url", a.capturedMediaUrl);
-                result.put("audioUrl", a.capturedOkAudioUrl);
-                result.put("okId", a.capturedOkId);
                 result.put("referer", a.capturedMediaReferer);
                 result.put("userAgent", a.capturedMediaUserAgent);
                 result.put("headers", new org.json.JSONObject(a.capturedMediaHeaders));
@@ -760,7 +691,7 @@ if web_ctor and 'setAcceptThirdPartyCookies(web, true)' not in s:
         web.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 v.requestFocus();
-                // No touch-focus request: avoid scrolling the WebView to a focused page element.
+                v.requestFocusFromTouch();
             }
             return false;
         });
@@ -779,48 +710,13 @@ once('''        web=new WebView(this);web.setBackgroundColor(bg);''', '''       
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);''', "WebView TV focus");
 
-
-reset_method = r'''    // A playback session must never inherit media from a previous episode.
-    private void clearCapturedMediaState(String reason) {
-        synchronized (mediaCaptureLock) {
-            capturedMediaUrl = null;
-            capturedMediaReferer = null;
-            capturedMediaUserAgent = null;
-            capturedMediaHeaders.clear();
-            capturedOkVideoUrl = null;
-            capturedOkAudioUrl = null;
-            capturedOkId = null;
-            selectedOkTrackId = null;
-            capturedMediaAt = 0L;
-            capturedMediaPriority = 0;
-        }
-        mxPlayIntentUntil = 0L;
-        mxOfferTriggered = false;
-        externalLaunchPending = false;
-        lastNativePlayerLaunchAt = 0L;
-        nativePlayerLaunching = false;
-        playerMode = "original";
-        if (web != null) {
-            web.evaluateJavascript("(function(){function clear(w,n){if(n>6)return;try{w.postMessage({__rufilmClearOkCapture:true},'*');for(var i=0;i<w.frames.length;i++)clear(w.frames[i],n+1);}catch(e){}}clear(window,0);return true;})()", null);
-        }
-        android.util.Log.i("RuFilmTV-DIAG", "Playback capture state cleared: " + reason);
-    }
-'''
-if "private void clearCapturedMediaState(String reason)" not in s:
-    reset_anchor = re.search(r'(?m)^[ \t]*(?:@Override\s*)?(?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{', s)
-    if not reset_anchor:
-        reset_anchor = re.search(r'(?m)^[ \t]*(?:@Override\s*)?(?:public|protected)\s+void\s+onPause\s*\(\s*\)\s*\{', s)
-    if reset_anchor:
-        s = s[:reset_anchor.start()] + reset_method + "\n" + s[reset_anchor.start():]
-    else:
-        raise SystemExit("Could not find lifecycle insertion point for playback reset")
 # Release the launch guard when returning from NativePlayerActivity.
 # MainActivity receives onResume after the native player is closed.
 resume = re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)', s)
 if resume:
     body_end = resume.end()
     if 'nativePlayerLaunching = false;' not in s[body_end:body_end + 220]:
-        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            clearCapturedMediaState("native player exit");\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
+        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            synchronized (mediaCaptureLock) {\n                if (capturedOkId != null && capturedOkVideoUrl != null) {\n                    // OK.ru reuses the same buffered video request after Media3 exits.\n                    // Keep that video URL for this content id, but never reuse the old audio URL.\n                    capturedOkAudioUrl = null;\n                    capturedMediaAt = 0L;\n                    android.util.Log.i(\"RuFilmTV\", \"Retained OK video track id=\" + capturedOkId + \"; cleared old audio; waiting for fresh audio track\");\n                } else {\n                    capturedMediaUrl = null;\n                    capturedMediaReferer = null;\n                    capturedMediaUserAgent = null;\n                    capturedMediaHeaders.clear();\n                    capturedOkVideoUrl = null;\n                    capturedOkAudioUrl = null;\n                    capturedOkId = null;\n                    capturedMediaAt = 0L;\n                    capturedMediaPriority = 0;\n                    android.util.Log.i(\"RuFilmTV\", \"Cleared previous non-OK or incomplete media capture\");\n                }\n            }\n            mxPlayIntentUntil = 0L;\n            mxOfferTriggered = false;\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
 else:
     class_end = s.rfind('}')
     if class_end < 0:
@@ -828,17 +724,7 @@ else:
     s = s[:class_end] + '''
     @Override protected void onResume() {
         super.onResume();
-        boolean returningFromNativePlayer = nativePlayerLaunching;
-        if (web != null) web.onResume();
-        if (returningFromNativePlayer && customView != null) hideCustomView();
-        if (returningFromNativePlayer) clearCapturedMediaState("native player exit");
         nativePlayerLaunching = false;
-        syncOriginalPlayback(0L, false);
-        applyAudioSyncOffset(getAudioSyncOffsetMs());
-        if (returningFromNativePlayer && web != null) {
-            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);
-            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);
-        }
     }
 
 ''' + s[class_end:]
@@ -1285,7 +1171,7 @@ fullscreen_handoff = """            @Override public void onShowCustomView(View 
                 view.setOnTouchListener((target, event) -> {
                     if (event != null && event.getAction() == MotionEvent.ACTION_DOWN) {
                         target.requestFocus();
-                        // No touch-focus request: avoid scrolling the WebView to a focused page element.
+                        target.requestFocusFromTouch();
                     }
                     return false;
                 });"""
@@ -1425,7 +1311,7 @@ once("private Button cleanButton, filterButton, playerButton;",
      "private Button cleanButton, filterButton, playerButton, moreButton, refreshButton;",
      "app menu button field")
 once('        Button search=button("⌕",true);',
-     '        moreButton=button("Ещё",false); moreButton.setTextSize(10);\n        moreButton.setOnClickListener(v->showAppMenu());\n        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(58),dp(42));mp.leftMargin=dp(5);header.addView(moreButton,mp);\n        refreshButton=button("↻",false); refreshButton.setTextSize(21);\n        refreshButton.setContentDescription("Обновить страницу");\n        refreshButton.setOnClickListener(v->{ clearCapturedMediaState("page refresh"); if(web!=null){ web.reload(); web.requestFocus(); } });\n        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(42),dp(42));rp.leftMargin=dp(5);header.addView(refreshButton,rp);\n        Button search=button("⌕",true);',
+     '        moreButton=button("Ещё",false); moreButton.setTextSize(10);\n        moreButton.setOnClickListener(v->showAppMenu());\n        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(58),dp(42));mp.leftMargin=dp(5);header.addView(moreButton,mp);\n        refreshButton=button("↻",false); refreshButton.setTextSize(21);\n        refreshButton.setContentDescription("Обновить страницу");\n        refreshButton.setOnClickListener(v->{ if(web!=null){ web.reload(); web.requestFocus(); } });\n        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(42),dp(42));rp.leftMargin=dp(5);header.addView(refreshButton,rp);\n        Button search=button("⌕",true);',
      "app menu and refresh button")
 once("    private void showPlayerDialog() {",
      '''    private int getAudioSyncOffsetMs() {
