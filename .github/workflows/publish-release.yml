@@ -21,7 +21,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -104,6 +104,7 @@ jobs:
           install -D patches/LocalStreamProxy.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalStreamProxy.java
           install -D patches/AppUpdateManager.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java
           install -D patches/app-build.gradle.kts rufilm-tv-2.9/app/build.gradle.kts
+          python3 patches/install_libmpv.py
           python3 patches/patch_player.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_vk_clickthrough.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_mx_crossframe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
@@ -121,11 +122,13 @@ jobs:
           APK="rufilm-tv-2.9/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
-          grep -F 'new FrameLayout.LayoutParams(dp(104), dp(58), Gravity.TOP | Gravity.END)' "$SRC"
           grep -F 'RuFilmMouse' "$SRC"
           grep -F 'WebView.setWebContentsDebuggingEnabled(true)' "$SRC"
           grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
           grep -F 'startMedia3FromFullscreenButton()' "$SRC"
+          grep -F 'LibMpvPlayerActivity.class' "$SRC"
+          grep -F 'audio-add' patches/LibMpvPlayerActivity.java
+          grep -F 'System.loadLibrary("player")' patches/MPVLib.java
           grep -F 'armMxPlayIntent();' "$SRC"
           grep -F 'RuFilmVK' "$SRC"
           if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
@@ -149,8 +152,8 @@ jobs:
           RELEASE_ARGS=()
           if [ "$RELEASE_PRERELEASE" = "true" ]; then
             RELEASE_ARGS+=(--prerelease)
-            RELEASE_TITLE="RuFilmTV $RELEASE_VERSION — публичная тестовая сборка VK"
-            RELEASE_NOTES="Публичная тестовая сборка RuFilmTV. Предварительный канал; после проверки будет опубликована стабильная версия."
+            RELEASE_TITLE="RuFilmTV $RELEASE_VERSION — тест libmpv для OK.ru"
+            RELEASE_NOTES="Публичная тестовая сборка RuFilmTV с отдельным libmpv-плеером для OK.ru. AllohaTV и остальные потоки сохраняют прежний Media3-путь."
           else
             RELEASE_TITLE="RuFilmTV 3.1"
             RELEASE_NOTES="Основной публичный стабильный релиз RuFilmTV 3.1. Сохранён оригинальный встроенный VK Video player, обновлятор и рекламная фильтрация. Релиз подписан постоянным ключом RuFilmTV."

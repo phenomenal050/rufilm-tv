@@ -353,7 +353,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         maybeOfferMxPlayer(0L);
     }
 
-    // Media3 is the only playback engine. Handoff automatically on HTML5 fullscreen.
+    // OK.ru dual-track captures use libmpv; other providers keep the existing Media3 handoff.
     private void offerMxPlayer(long positionMs) {
         runOnUiThread(() -> {
             if (nativePlayerLaunching) return;
@@ -362,7 +362,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             playerMode = "original";
             if (!launched) {
                 nativePlayerLaunching = false;
-                Toast.makeText(this, "Не удалось перехватить видео для Media3. Оригинальный плеер оставлен на паузе.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Не удалось получить полный видеопоток. Оригинальный плеер оставлен без изменений.", Toast.LENGTH_LONG).show();
             }
         });
     }
@@ -389,7 +389,9 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         }
         runOnUiThread(() -> {
             try {
-                Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
+                Class<?> playerActivity = audioUrl != null ? LibMpvPlayerActivity.class : NativePlayerActivity.class;
+                if (audioUrl != null) android.util.Log.i("RuFilmTV", "Routing OK.ru dual-track stream to libmpv");
+                Intent intent = new Intent(MainActivity.this, playerActivity);
                 intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
                 if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);
                 intent.putExtra(NativePlayerActivity.EXTRA_REFERER, referer);
