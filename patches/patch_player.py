@@ -447,6 +447,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
                 intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
                 if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);
+                if (capturedOkId != null) intent.putExtra(NativePlayerActivity.EXTRA_OK_ID, capturedOkId);
                 intent.putExtra(NativePlayerActivity.EXTRA_REFERER, referer);
                 intent.putExtra(NativePlayerActivity.EXTRA_USER_AGENT, userAgent);
                 intent.putExtra(NativePlayerActivity.EXTRA_HEADERS, headers);
