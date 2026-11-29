@@ -46,12 +46,15 @@ methods = r'''    // Dedicated Chromium-backed screen for the original OK.ru/VK 
         mxPlayIntentUntil = 0L;
         mxOfferTriggered = true;
         final String js = "(function(){try{" +
-            "var a=[].slice.call(document.querySelectorAll('iframe[src]')).filter(function(f){try{" +
-            "var u=new URL(f.src,location.href),h=u.hostname.toLowerCase(),p=u.pathname+u.search;" +
-            "return ((h==='ok.ru'||h.endsWith('.ok.ru'))&&/video|embed/i.test(p))||((h==='vk.com'||h.endsWith('.vk.com'))&&/video_ext/i.test(p));" +
-            "}catch(e){return false;}});" +
-            "a.sort(function(x,y){var r=x.getBoundingClientRect(),q=y.getBoundingClientRect();return q.width*q.height-r.width*r.height;});" +
-            "if(a.length)return a[0].src;" +
+            "var all=[].slice.call(document.querySelectorAll('iframe'));var a=all.map(function(f){try{" +
+            "var raw=f.getAttribute('src')||f.getAttribute('data-src')||f.getAttribute('data-original')||f.src||'';" +
+            "var u=new URL(raw,location.href),h=u.hostname.toLowerCase(),p=u.pathname+u.search,r=f.getBoundingClientRect();" +
+            "if(!raw||r.width<160||r.height<90)return null;" +
+            "if((h==='ok.ru'||h.endsWith('.ok.ru'))&&( /video|embed/i.test(p)||true))return {url:u.href,area:r.width*r.height,kind:2};" +
+            "if((h==='vk.com'||h.endsWith('.vk.com'))&&/video_ext/i.test(p))return {url:u.href,area:r.width*r.height,kind:1};" +
+            "return null;}catch(e){return null;}}).filter(Boolean);" +
+            "a.sort(function(x,y){return y.kind-x.kind||y.area-x.area;});" +
+            "if(a.length)return a[0].url;" +
             "if((location.hostname==='ok.ru'||location.hostname.endsWith('.ok.ru'))&&/video|embed/i.test(location.pathname+location.search))return location.href;" +
             "return ''; }catch(e){return '';}})()";
         web.evaluateJavascript(js, raw -> {
