@@ -110,7 +110,6 @@ jobs:
           python3 patches/patch_vk_diagnostics.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_webview_inspector.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
-          python3 patches/patch_media3_toggle.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
 
       - name: Build signed release APK
         working-directory: rufilm-tv-2.9
@@ -126,12 +125,10 @@ jobs:
           grep -F 'RuFilmMouse' "$SRC"
           grep -F 'WebView.setWebContentsDebuggingEnabled(true)' "$SRC"
           grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
-          grep -F 'startMedia3FromFullscreenButton()' "$SRC"
-          grep -F 'media3ToggleButton=button(isMedia3Enabled()?"M3 ✓":"M3 ×",false);' "$SRC"
-          grep -F 'isMedia3Enabled()' "$SRC"
-          grep -F 'mxPlayIntentUntil <= now' "$SRC"
-          grep -F 'false && freshMediaCandidate && isMedia3Enabled()' "$SRC"
-          grep -F 'Only the app fullscreen button may arm Media3' "$SRC"
+          grep -F 'showPlayerChoiceDialog(positionMs)' "$SRC"
+          grep -F 'Запомнить выбор и больше не спрашивать' "$SRC"
+          grep -F 'getSharedPreferences("rufilm_player_choice", MODE_PRIVATE)' "$SRC"
+          grep -F 'Keep HTML5 fullscreen in the original website player' "$SRC"
           grep -F 'RuFilmVK' "$SRC"
           if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.app' versionCode='$RELEASE_VERSION_CODE' versionName='$RELEASE_VERSION'"
