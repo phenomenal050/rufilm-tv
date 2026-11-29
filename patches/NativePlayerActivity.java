@@ -804,9 +804,15 @@ public class NativePlayerActivity extends Activity {
         trackSelector = null;
         playerView = null;
         currentMediaUrl = null;
+        currentAudioUrl = null;
+        currentOkTrackId = null;
         currentReferer = null;
         currentUserAgent = null;
         currentHeaders.clear();
+        requestedStartPositionMs = 0L;
+        startPositionApplied = false;
+        fallbackToOriginalScheduled = false;
+        volumeBeforeMute = 1.0f;
     }
     @Override public void onBackPressed() { releasePlayer(); super.onBackPressed(); }
 }
