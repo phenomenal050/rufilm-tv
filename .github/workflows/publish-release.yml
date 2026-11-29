@@ -160,16 +160,12 @@ jobs:
             RELEASE_TITLE="RuFilmTV 3.1"
             RELEASE_NOTES="Основной публичный стабильный релиз RuFilmTV 3.1. Сохранён оригинальный встроенный VK Video player, обновлятор и рекламная фильтрация. Релиз подписан постоянным ключом RuFilmTV."
           fi
-          # Create and push the tag separately, then publish against the verified tag.
-          # This separates Git ref creation from the Releases API operation for clearer permissions.
-          if ! git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
-            git tag "$RELEASE_TAG" "$GITHUB_SHA"
-            git push origin "refs/tags/$RELEASE_TAG"
-          fi
+          # Let the GitHub Releases API create the tag from this exact source commit.
+          # Avoid a direct git push, which can be rejected by repository ref rules.
           gh release create "$RELEASE_TAG" \
             "$RUNNER_TEMP/release/$RELEASE_APK_NAME" \
             "$RUNNER_TEMP/release/$RELEASE_APK_NAME.sha256" \
-            --verify-tag \
+            --target "$GITHUB_SHA" \
             --title "$RELEASE_TITLE" \
             --notes "$RELEASE_NOTES" \
             "${RELEASE_ARGS[@]}"
