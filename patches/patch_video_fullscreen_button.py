@@ -21,11 +21,11 @@ once(
     "    private Button videoFullscreenButton, exitVideoFullscreenButton;\n"
     "    private FrameLayout videoFullscreenOverlay;\n"
     "    private int savedVideoFullscreenUi = 0;\n"
-    "    private boolean videoFullscreenMode = false;\\n"
-    "    private WebView chromiumPlayerWebView;\\n"
-    "    private FrameLayout chromiumPlayerOverlay;\\n"
-    "    private View chromiumCustomView;\\n"
-    "    private WebChromeClient.CustomViewCallback chromiumCustomViewCallback;\\n"
+    "    private boolean videoFullscreenMode = false;\n"
+    "    private WebView chromiumPlayerWebView;\n"
+    "    private FrameLayout chromiumPlayerOverlay;\n"
+    "    private View chromiumCustomView;\n"
+    "    private WebChromeClient.CustomViewCallback chromiumCustomViewCallback;\n"
     "    private int savedChromiumSystemUi = 0;",    "fullscreen state fields")
 
 once(
