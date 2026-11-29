@@ -36,7 +36,7 @@ public final class OkRuExtractor {
         try {
             String pageUrl = normalize(suppliedUrl);
             if (pageUrl == null) return null;
-            String html = request(pageUrl, "GET", null, headers, header(headers, "Referer"));
+            String html = request(pageUrl, "GET", null, headers, headers == null ? null : headers.get("Referer"));
             if (TextUtils.isEmpty(html)) return null;
             JSONObject player = findPlayer(html);
             if (player == null) { Log.w(TAG, "No parseable data-options"); return null; }
@@ -68,7 +68,7 @@ public final class OkRuExtractor {
                 if (f == null) continue;
                 String u = f.optString("url", "");
                 if (!http(u)) continue;
-                int score = quality(f.optString("name", ""), candidate);
+                int score = quality(f.optString("name", ""), u);
                 if (mp4 == null || score > best) { mp4=u; best=score; }
             }
             if (mp4 != null) return chosen(mp4, "video/mp4", title, provider, count);
