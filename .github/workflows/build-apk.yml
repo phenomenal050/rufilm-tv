@@ -126,7 +126,7 @@ jobs:
           grep -F 'restore();return;' patches/patch_player.py
           grep -F 'playerMode = "original"' patches/patch_player.py
           grep -F 'Media3 is the only playback engine' patches/patch_player.py
-          grep -F 'MainActivity.this.armMxPlayIntent();' patches/patch_player.py
+          grep -F 'Only the app fullscreen button may arm Media3' patches/patch_player.py
           grep -F 'launchCapturedMedia()' patches/patch_player.py
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
