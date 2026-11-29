@@ -43,6 +43,7 @@ import java.util.Map;
 public class NativePlayerActivity extends Activity {
     public static final String EXTRA_URL = "media_url";
     public static final String EXTRA_AUDIO_URL = "media_audio_url";
+    public static final String EXTRA_MIME_TYPE = "media_mime_type";
     public static final String EXTRA_REFERER = "media_referer";
     public static final String EXTRA_USER_AGENT = "media_user_agent";
     public static final String EXTRA_HEADERS = "media_headers";
@@ -355,8 +356,10 @@ public class NativePlayerActivity extends Activity {
         } else {
             String playbackUrl = createPlaybackUrl(rawUrl, headers, false);
             MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
+            String explicitMime = getIntent().getStringExtra(EXTRA_MIME_TYPE);
             String lower = rawUrl.toLowerCase(Locale.ROOT);
-            if (lower.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
+            if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);
+            else if (lower.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
             else if (lower.contains(".mpd")) item.setMimeType(MimeTypes.APPLICATION_MPD);
             player.setMediaItem(item.build());
         }

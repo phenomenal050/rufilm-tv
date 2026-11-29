@@ -21,8 +21,8 @@ android {
         applicationId = "tv.rufilm.app"
         minSdk = 23
         targetSdk = 28
-        versionCode = 178
-        versionName = "3.1.1-beta.92"
+        versionCode = 179
+        versionName = "3.1.1-beta.93"
     }
 
     if (hasStableSigning) {
