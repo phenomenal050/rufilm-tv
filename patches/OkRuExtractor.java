@@ -3,6 +3,7 @@ package tv.rufilm.app;
 import android.net.Uri;
 import android.text.TextUtils;
 import android.util.Log;
+import android.webkit.CookieManager;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
@@ -11,7 +12,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -36,7 +36,7 @@ public final class OkRuExtractor {
         try {
             String pageUrl = normalize(suppliedUrl);
             if (pageUrl == null) return null;
-            String html = request(pageUrl, "GET", null, headers, pageUrl);
+            String html = request(pageUrl, "GET", null, headers, header(headers, "Referer"));
             if (TextUtils.isEmpty(html)) return null;
             JSONObject player = findPlayer(html);
             if (player == null) { Log.w(TAG, "No parseable data-options"); return null; }
@@ -46,7 +46,7 @@ public final class OkRuExtractor {
             if (metadata == null) {
                 String metadataUrl = flash.optString("metadataUrl", "");
                 if (metadataUrl.isEmpty()) return null;
-                metadataUrl = URLDecoder.decode(metadataUrl, "UTF-8");
+                metadataUrl = Uri.decode(metadataUrl);
                 metadataUrl = new URL(new URL(pageUrl), metadataUrl).toExternalForm();
                 String location = flash.optString("location", "");
                 String body = location.isEmpty() ? "" : "st.location=" + URLEncoder.encode(location, "UTF-8");
@@ -117,6 +117,10 @@ public final class OkRuExtractor {
                 if(k.equals("host")||k.equals("content-length")||k.equals("connection")||k.equals("accept-encoding")) continue;
                 c.setRequestProperty(h.getKey(),h.getValue());
             }
+            try {
+                String scopedCookie = CookieManager.getInstance().getCookie(address);
+                if (scopedCookie != null && !scopedCookie.isEmpty()) c.setRequestProperty("Cookie", scopedCookie);
+            } catch (Exception ignored) { }
             if(!TextUtils.isEmpty(referer)) {
                 c.setRequestProperty("Referer",referer);
                 Uri r=Uri.parse(referer);
@@ -142,7 +146,8 @@ public final class OkRuExtractor {
     private static String normalize(String value) {
         if(!http(value))return null;
         Uri u=Uri.parse(value);String h=u.getHost(),p=u.getPath();
-        if(h==null||!(h.toLowerCase(Locale.ROOT).endsWith("ok.ru")||h.toLowerCase(Locale.ROOT).endsWith("odnoklassniki.ru")))return null;
+        String host = h == null ? "" : h.toLowerCase(Locale.ROOT);
+        if(!(host.equals("ok.ru")||host.endsWith(".ok.ru")||host.equals("odnoklassniki.ru")||host.endsWith(".odnoklassniki.ru")))return null;
         return p!=null&&p.matches("(?i).*/video(?:embed)?/[0-9-]+/?")?value:null;
     }
     private static boolean http(String s){return s!=null&&(s.startsWith("https://")||s.startsWith("http://"));}

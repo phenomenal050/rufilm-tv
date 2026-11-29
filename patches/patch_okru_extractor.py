@@ -66,6 +66,7 @@ pattern = re.compile(r"    private void startMedia3FromFullscreenButton\(\) \{.*
 replacement = r'''    private void startMedia3FromFullscreenButton() {
         if (nativePlayerLaunching) return;
         mxOfferTriggered = false;
+        synchronized (mediaCaptureLock) { capturedMediaMimeType = null; }
         startOkRuExtractorOrFallback();
     }
 
@@ -111,10 +112,17 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
                         armMxPlayIntent();
                         return;
                     }
+                    requestHeaders.remove("Cookie"); // Media3 resolves cookies for the actual CDN host.
+                    requestHeaders.put("Referer", okPage);
+                    try {
+                        Uri okUri = Uri.parse(okPage);
+                        if (okUri.getScheme() != null && okUri.getHost() != null)
+                            requestHeaders.put("Origin", okUri.getScheme() + "://" + okUri.getHost());
+                    } catch (Exception ignored) { }
                     synchronized (mediaCaptureLock) {
                         capturedMediaUrl = result.url;
                         capturedMediaMimeType = result.mimeType;
-                        capturedMediaReferer = pageReferer;
+                        capturedMediaReferer = okPage;
                         capturedMediaUserAgent = userAgent;
                         capturedMediaHeaders = new HashMap<>(requestHeaders);
                         capturedOkVideoUrl = null;
