@@ -348,7 +348,9 @@ public class NativePlayerActivity extends Activity {
             String videoPlaybackUrl = createPlaybackUrl(rawUrl, headers, true);
             String audioPlaybackUrl = createPlaybackUrl(audioRawUrl, headers, true);
             MediaItem videoItem = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl)).setMimeType("video/mp4").build();
-            MediaItem audioItem = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl)).setMimeType("audio/mp4").build();
+            // OK.ru audio tracks are not always MP4 (type=3/4 may be audio/webm).
+            // Let the progressive extractor sniff the actual container instead of forcing audio/mp4.
+            MediaItem audioItem = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl)).build();
             ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(this, httpFactory));
             player.setMediaSource(new MergingMediaSource(pf.createMediaSource(videoItem), pf.createMediaSource(audioItem)));
             android.util.Log.i("RuFilmTV", "OK dual-track handoff: separate signed video and audio tracks");

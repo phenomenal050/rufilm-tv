@@ -48,7 +48,7 @@ methods = r'''    // Launch the existing Media3 player from the dedicated fullsc
                     Toast.LENGTH_LONG).show();
                 android.util.Log.w("RuFilmTV", "Media3 button: no fresh captured media candidate");
             }
-        }, 1800L);
+        }, 8000L);
     }
 
     // App-level fullscreen fallback: expands the embedded VK/OK iframe itself,

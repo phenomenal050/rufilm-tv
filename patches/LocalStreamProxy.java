@@ -344,7 +344,8 @@ public final class LocalStreamProxy {
     private static boolean isOkChunkUrl(String target) {
         try {
             Uri u = Uri.parse(target); String host = u.getHost();
-            return host != null && host.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") &&
+            return host != null &&
+                (host.toLowerCase(Locale.ROOT).equals("vkuser.net") || host.toLowerCase(Locale.ROOT).endsWith(".vkuser.net")) &&
                 u.getQueryParameter("bytes") != null && u.getQueryParameter("sig") != null &&
                 u.getQueryParameter("id") != null &&
                 ("2".equals(u.getQueryParameter("type")) || "3".equals(u.getQueryParameter("type")) || "4".equals(u.getQueryParameter("type")));
@@ -402,7 +403,11 @@ public final class LocalStreamProxy {
             if(code<200||code>=300||win==null||win[0]!=start){current.disconnect();return false;}
             long total=win[2]; if(start>=total){current.disconnect();writeError(output,416,"Range Not Satisfiable");return true;}
             long finalEnd=end>=0?Math.min(end,total-1L):total-1L;
-            String type=current.getContentType(); int localStatus=range==null?200:206;
+            String type=current.getContentType();
+            if (start == 0L) Log.i(TAG, "OK CDN track opened host=" + Uri.parse(target).getHost() +
+                " type=" + Uri.parse(target).getQueryParameter("type") +
+                " contentType=" + type + " totalBytes=" + total + " http=" + code);
+            int localStatus=range==null?200:206;
             writeAscii(output,"HTTP/1.1 "+localStatus+(localStatus==206?" Partial Content":" OK")+"\r\n");
             if(type!=null)writeAscii(output,"Content-Type: "+type+"\r\n");
             writeAscii(output,"Accept-Ranges: bytes\r\nContent-Length: "+(finalEnd-start+1L)+"\r\n");

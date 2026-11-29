@@ -131,7 +131,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         try {
             Uri u=Uri.parse(rawUrl); String h=u.getHost();
             String type=u.getQueryParameter("type");
-            return h!=null&&h.toLowerCase(Locale.ROOT).endsWith(".vkuser.net")&&
+            return h!=null&&(h.equalsIgnoreCase("vkuser.net")||h.toLowerCase(Locale.ROOT).endsWith(".vkuser.net"))&&
                 u.getQueryParameter("bytes")!=null&&u.getQueryParameter("sig")!=null&&u.getQueryParameter("id")!=null&&
                 ("2".equals(type)||"3".equals(type)||"4".equals(type));
         } catch(Exception ignored){return false;}
@@ -191,7 +191,19 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
-                if(capturedOkId==null||!capturedOkId.equals(id)){capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;}
+                if(capturedOkId==null||!capturedOkId.equals(id)){
+                    capturedOkId=id;
+                    capturedOkVideoUrl=null;
+                    capturedOkAudioUrl=null;
+                    capturedMediaUrl=null;
+                    capturedMediaReferer=null;
+                    capturedMediaUserAgent=null;
+                    capturedMediaHeaders.clear();
+                    capturedMediaAt=0L;
+                    capturedMediaPriority=0;
+                    if (!nativePlayerLaunching) mxOfferTriggered=false;
+                    android.util.Log.i("RuFilmTV-DIAG", "New OK.ru request id; discarded previous episode capture");
+                }
                 if("2".equals(type)){
                     capturedOkVideoUrl=url;capturedMediaUrl=url;capturedMediaHeaders=safeHeaders;
                     capturedMediaReferer=(referer==null||referer.isEmpty())?BASE+"/":referer;
@@ -247,12 +259,15 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     private void maybeOfferMxPlayer(long positionMs) {
         if (System.currentTimeMillis() > mxPlayIntentUntil || mxOfferTriggered) return;
         synchronized (mediaCaptureLock) {
-            if (capturedMediaUrl == null || System.currentTimeMillis() - capturedMediaAt > 90000L) return;
-            // OK.ru exposes a one-second stub.mp4 before its signed A/V tracks.
-            // Never launch Media3 for an OK session until both fresh tracks exist.
-            if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
-                android.util.Log.i("RuFilmTV", "Waiting for complete OK.ru A/V pair id=" + capturedOkId +
-                    " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
+            if (capturedOkId != null) {
+                // OK.ru can request audio before video. Never use the previous episode's
+                // capturedMediaUrl as a fallback while the new A/V pair is incomplete.
+                if (capturedOkVideoUrl == null || capturedOkAudioUrl == null || capturedMediaUrl == null) {
+                    android.util.Log.i("RuFilmTV", "Waiting for complete OK.ru A/V pair id=" + capturedOkId +
+                        " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
+                    return;
+                }
+            } else if (capturedMediaUrl == null || System.currentTimeMillis() - capturedMediaAt > 90000L) {
                 return;
             }
         }
@@ -294,7 +309,17 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
                 if(capturedOkId==null||!capturedOkId.equals(id)) {
-                    capturedOkId=id; capturedOkVideoUrl=null; capturedOkAudioUrl=null;
+                    capturedOkId=id;
+                    capturedOkVideoUrl=null;
+                    capturedOkAudioUrl=null;
+                    capturedMediaUrl=null;
+                    capturedMediaReferer=null;
+                    capturedMediaUserAgent=null;
+                    capturedMediaHeaders.clear();
+                    capturedMediaAt=0L;
+                    capturedMediaPriority=0;
+                    if (!nativePlayerLaunching) mxOfferTriggered=false;
+                    android.util.Log.i("RuFilmTV-DIAG", "New OK.ru media id; discarded previous episode capture");
                 }
                 if("2".equals(type)) {
                     capturedOkVideoUrl=rawUrl; capturedMediaUrl=rawUrl; capturedMediaHeaders=headers;
@@ -362,7 +387,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             playerMode = "original";
             if (!launched) {
                 nativePlayerLaunching = false;
-                Toast.makeText(this, "Не удалось перехватить видео для Media3. Оригинальный плеер оставлен на паузе.", Toast.LENGTH_LONG).show();
+                mxOfferTriggered = false; // Allow the next fresh capture / user retry.
+                Toast.makeText(this, "Не удалось получить актуальные дорожки для Media3. Оригинальный плеер оставлен.", Toast.LENGTH_LONG).show();
             }
         });
     }
@@ -373,14 +399,19 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         synchronized (mediaCaptureLock) {
             long now = System.currentTimeMillis();
             if (!"native".equals(playerMode) || nativePlayerLaunching ||
-                    capturedMediaUrl == null || now - capturedMediaAt > 90000L) return false;
-            if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
-                android.util.Log.w("RuFilmTV", "Waiting for OK.ru audio track before Media3 handoff");
-                return false;
+                    capturedMediaAt == 0L || now - capturedMediaAt > 90000L) return false;
+            if (capturedOkId != null) {
+                if (capturedOkVideoUrl == null || capturedOkAudioUrl == null || capturedMediaUrl == null) {
+                    android.util.Log.w("RuFilmTV", "Refused incomplete OK.ru A/V pair id=" + capturedOkId);
+                    return false;
+                }
+                url = capturedOkVideoUrl;
+                audioUrl = capturedOkAudioUrl;
+            } else {
+                if (capturedMediaUrl == null) return false;
+                url = capturedMediaUrl;
+                audioUrl = null;
             }
-            if (capturedOkVideoUrl != null && capturedOkAudioUrl != null) {
-                url = capturedOkVideoUrl; audioUrl = capturedOkAudioUrl;
-            } else { url = capturedMediaUrl; audioUrl = null; }
             referer = capturedMediaReferer;
             userAgent = capturedMediaUserAgent;
             headers = new HashMap<>(capturedMediaHeaders);
