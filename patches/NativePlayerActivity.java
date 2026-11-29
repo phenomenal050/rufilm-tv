@@ -48,7 +48,6 @@ public class NativePlayerActivity extends Activity {
     public static final String EXTRA_HEADERS = "media_headers";
     public static final String EXTRA_EPISODE_SELECTORS = "episode_selectors";
     public static final String EXTRA_START_POSITION_MS = "start_position_ms";
-    public static final String EXTRA_OK_ID = "ok_track_id";
 
     private ExoPlayer player;
     private boolean fallbackToOriginalScheduled;
@@ -82,10 +81,6 @@ public class NativePlayerActivity extends Activity {
     };
 
     private String currentMediaUrl;
-    // Identifies the loopback proxy session owned by this Activity.
-    private final ArrayList<String> activeProxyUrls = new ArrayList<>();
-    private String currentOkTrackId;
-    private String currentAudioUrl;
     private String currentReferer;
     private String currentUserAgent;
     private HashMap<String, String> currentHeaders = new HashMap<>();
@@ -121,7 +116,6 @@ public class NativePlayerActivity extends Activity {
 
         String rawUrl = getIntent().getStringExtra(EXTRA_URL);
         currentMediaUrl = rawUrl;
-        currentOkTrackId = getIntent().getStringExtra(EXTRA_OK_ID);
         String referer = getIntent().getStringExtra(EXTRA_REFERER);
         String userAgent = getIntent().getStringExtra(EXTRA_USER_AGENT);
         currentReferer = referer;
@@ -350,7 +344,6 @@ public class NativePlayerActivity extends Activity {
         showAssistantControls();
 
         String audioRawUrl = getIntent().getStringExtra(EXTRA_AUDIO_URL);
-        currentAudioUrl = audioRawUrl;
         if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
             String videoPlaybackUrl = createPlaybackUrl(rawUrl, headers, true);
             String audioPlaybackUrl = createPlaybackUrl(audioRawUrl, headers, true);
@@ -433,7 +426,6 @@ public class NativePlayerActivity extends Activity {
         });
         player.prepare();
         syncHandler.postDelayed(syncRunnable, 1200L);
-        syncHandler.postDelayed(episodeSyncRunnable, 900L);
         assistantHandler.post(updateTimeline);
         scheduleAssistantHide();
     }
@@ -503,47 +495,11 @@ public class NativePlayerActivity extends Activity {
         if (!useOkProxy) return sourceUrl;
         try {
             String proxyUrl = LocalStreamProxy.start(sourceUrl, headers);
-            activeProxyUrls.add(proxyUrl);
             android.util.Log.i("RuFilmTV-DIAG", "OK LocalStreamProxy started for " + diagnosticUrl(sourceUrl));
             return proxyUrl;
         } catch (Exception e) {
             android.util.Log.e("RuFilmTV-DIAG", "OK LocalStreamProxy startup failed type=" + e.getClass().getName());
             return sourceUrl;
-        }
-    }
-
-    private final Runnable episodeSyncRunnable = new Runnable() {
-        @Override public void run() {
-            if (player == null || isFinishing()) return;
-            pollSelectedEpisode();
-            syncHandler.postDelayed(this, 750L);
-        }
-    };
-
-    private void pollSelectedEpisode() {
-        if (player == null) return;
-        try {
-            org.json.JSONObject snapshot = new org.json.JSONObject(MainActivity.getCapturedMediaSnapshot());
-            String id = snapshot.optString("okId", "");
-            String videoUrl = snapshot.optString("url", "");
-            String audioUrl = snapshot.optString("audioUrl", "");
-            if (id.isEmpty() || videoUrl.isEmpty() || audioUrl.isEmpty()) return;
-            if (id.equals(currentOkTrackId) && videoUrl.equals(currentMediaUrl) && audioUrl.equals(currentAudioUrl)) return;
-            HashMap<String, String> headers = new HashMap<>();
-            org.json.JSONObject jsonHeaders = snapshot.optJSONObject("headers");
-            if (jsonHeaders != null) {
-                java.util.Iterator<String> keys = jsonHeaders.keys();
-                while (keys.hasNext()) {
-                    String key = keys.next();
-                    headers.put(key, jsonHeaders.optString(key, ""));
-                }
-            }
-            String referer = snapshot.optString("referer", currentReferer == null ? "" : currentReferer);
-            String ua = snapshot.optString("userAgent", currentUserAgent == null ? "" : currentUserAgent);
-            android.util.Log.i("RuFilmTV", "Switching Media3 to selected OK.ru pair id=" + id);
-            switchCapturedStream(videoUrl, audioUrl, id, referer, ua, headers);
-        } catch (Exception e) {
-            android.util.Log.w("RuFilmTV", "Could not poll selected OK.ru episode", e);
         }
     }
 
@@ -573,21 +529,14 @@ public class NativePlayerActivity extends Activity {
             }
             String referer = snapshot.optString("referer", currentReferer == null ? "" : currentReferer);
             String ua = snapshot.optString("userAgent", currentUserAgent == null ? "" : currentUserAgent);
-            String audioUrl = snapshot.optString("audioUrl", "");
-            String okId = snapshot.optString("okId", "");
-            switchCapturedStream(updated, audioUrl, okId, referer, ua, headers);
+            switchCapturedStream(updated, referer, ua, headers);
         } catch (Exception e) {
             android.util.Log.w("RuFilmTV", "Could not refresh stream after episode selection", e);
         }
     }
 
-    private void switchCapturedStream(String url, String audioUrl, String okId,
-            String referer, String userAgent, HashMap<String, String> headers) {
+    private void switchCapturedStream(String url, String referer, String userAgent, HashMap<String, String> headers) {
         if (player == null || url == null || url.isEmpty()) return;
-        if (okId != null && !okId.isEmpty() && (audioUrl == null || audioUrl.isEmpty())) {
-            android.util.Log.w("RuFilmTV", "Refusing partial OK.ru episode switch without its audio track id=" + okId);
-            return;
-        }
         if (referer != null && !referer.isEmpty()) headers.put("Referer", referer);
         if (userAgent != null && !userAgent.isEmpty()) headers.put("User-Agent", userAgent);
         try {
@@ -603,28 +552,14 @@ public class NativePlayerActivity extends Activity {
             .setConnectTimeoutMs(20000)
             .setReadTimeoutMs(45000)
             .setDefaultRequestProperties(headers);
-        DefaultDataSource.Factory dataFactory = new DefaultDataSource.Factory(this, httpFactory);
-        stopActiveProxies();
-        if (okId != null && !okId.isEmpty() && audioUrl != null && !audioUrl.isEmpty()) {
-            String videoPlaybackUrl = createPlaybackUrl(url, headers, true);
-            String audioPlaybackUrl = createPlaybackUrl(audioUrl, headers, true);
-            ProgressiveMediaSource.Factory progressive = new ProgressiveMediaSource.Factory(dataFactory);
-            MediaItem videoItem = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl)).setMimeType("video/mp4").build();
-            MediaItem audioItem = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl)).setMimeType("audio/mp4").build();
-            player.setMediaSource(new MergingMediaSource(
-                progressive.createMediaSource(videoItem), progressive.createMediaSource(audioItem)));
-            android.util.Log.i("RuFilmTV", "Media3 switched both OK.ru tracks together id=" + okId);
-        } else {
-            String playbackUrl = createPlaybackUrl(url, headers, false);
-            MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
-            String lower = url.toLowerCase(Locale.ROOT);
-            if (lower.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
-            else if (lower.contains(".mpd")) item.setMimeType(MimeTypes.APPLICATION_MPD);
-            player.setMediaSource(new DefaultMediaSourceFactory(dataFactory).createMediaSource(item.build()));
-        }
+        DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this, httpFactory));
+        String playbackUrl = createPlaybackUrl(url, headers, false);
+        MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
+        String lower = url.toLowerCase(Locale.ROOT);
+        if (lower.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
+        else if (lower.contains(".mpd")) item.setMimeType(MimeTypes.APPLICATION_MPD);
+        player.setMediaSource(factory.createMediaSource(item.build()));
         currentMediaUrl = url;
-        currentAudioUrl = audioUrl;
-        currentOkTrackId = okId;
         currentReferer = referer;
         currentUserAgent = ua;
         currentHeaders = new HashMap<>(headers);
@@ -764,55 +699,15 @@ public class NativePlayerActivity extends Activity {
 
     @Override protected void onStop() { super.onStop(); releasePlayer(); }
     @Override protected void onDestroy() { releasePlayer(); super.onDestroy(); }
-    private void stopActiveProxies() {
-        for (String proxy : new ArrayList<>(activeProxyUrls)) {
-            try { LocalStreamProxy.stop(proxy); } catch (Exception ignored) { }
-        }
-        activeProxyUrls.clear();
-    }
-
     private void releasePlayer() {
         syncHandler.removeCallbacks(syncRunnable);
-        syncHandler.removeCallbacks(episodeSyncRunnable);
         assistantHandler.removeCallbacks(updateTimeline);
         assistantHandler.removeCallbacks(hideAssistantRunnable);
-
-        // Detach and fully reset this playback instance before the next video starts.
-        ExoPlayer oldPlayer = player;
-        player = null;
-        if (oldPlayer != null) {
-            MainActivity.syncOriginalPlayback(oldPlayer.getCurrentPosition(), false);
+        if (player != null) {
+            MainActivity.syncOriginalPlayback(player.getCurrentPosition(), false);
             if (playerView != null) playerView.setPlayer(null);
-            try {
-                oldPlayer.pause();
-                oldPlayer.stop();
-                oldPlayer.clearMediaItems();
-            } catch (Exception e) {
-                android.util.Log.w("RuFilmTV", "Media3 stop/clear failed", e);
-            } finally {
-                try {
-                    oldPlayer.release();
-                } catch (Exception e) {
-                    android.util.Log.w("RuFilmTV", "Media3 release failed", e);
-                }
-            }
+            player.release(); player = null;
         }
-
-        // Stop only the proxy session created by this Activity; do not affect a newer session.
-        stopActiveProxies();
-
-        trackSelector = null;
-        playerView = null;
-        currentMediaUrl = null;
-        currentAudioUrl = null;
-        currentOkTrackId = null;
-        currentReferer = null;
-        currentUserAgent = null;
-        currentHeaders.clear();
-        requestedStartPositionMs = 0L;
-        startPositionApplied = false;
-        fallbackToOriginalScheduled = false;
-        volumeBeforeMute = 1.0f;
     }
     @Override public void onBackPressed() { releasePlayer(); super.onBackPressed(); }
 }
