@@ -70,7 +70,7 @@ once("    private void showAppMenu() {", methods + "    private void showAppMenu
 
 # Do not auto-handoff HTML5 fullscreen to Media3 while the switch is OFF.
 once("                if (freshMediaCandidate) {\n                    startMedia3FromFullscreenButton();",
-     "                if (freshMediaCandidate && isMedia3Enabled()) {\n                    startMedia3FromFullscreenButton();",
+     "                if (false && freshMediaCandidate && isMedia3Enabled()) {\n                    startMedia3FromFullscreenButton();",
      "HTML5 fullscreen handoff gate")
 
 # Also guard all automatic and bridge-triggered launch paths.
@@ -79,7 +79,7 @@ once("    private void offerMxPlayer(long positionMs) {\n        runOnUiThread((
      "automatic offer gate")
 once('''            if (!"native".equals(playerMode) || nativePlayerLaunching ||
                     capturedMediaUrl == null || now - capturedMediaAt > 90000L) return false;''',
-     '''            if (!isMedia3Enabled() || !"native".equals(playerMode) || nativePlayerLaunching ||
+     '''            if (!isMedia3Enabled() || mxPlayIntentUntil <= now || !"native".equals(playerMode) || nativePlayerLaunching ||
                     capturedMediaUrl == null || now - capturedMediaAt > 90000L) return false;''',
      "final launch gate")
 
