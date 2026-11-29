@@ -97,6 +97,7 @@ jobs:
           grep -F 'logVkPointerEvent("WEBVIEW_TOUCH"' "$SRC"
           grep -F 'WebView.setWebContentsDebuggingEnabled(true)' "$SRC"
           grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
+          grep -F 'videoFullscreenButton.setOnClickListener(v->{if(isMedia3Enabled())startMedia3FromFullscreenButton();else enterVideoFullscreenMode();});' "$SRC"
           grep -F 'startMedia3FromFullscreenButton()' "$SRC"
           grep -F 'media3ToggleButton=button(isMedia3Enabled()?"M3 ✓":"M3 ×",false);' "$SRC"
           grep -F 'isMedia3Enabled()' "$SRC"
