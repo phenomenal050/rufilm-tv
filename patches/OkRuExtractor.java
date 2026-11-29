@@ -153,7 +153,7 @@ public final class OkRuExtractor {
     private static boolean http(String s){return s!=null&&(s.startsWith("https://")||s.startsWith("http://"));}
     private static String unescape(String s) {
         String v=s;
-        for(int i=0;i<2;i++)v=v.replace("&quot;","\\\"").replace("&#34;","\\\"").replace("&#x22;","\\\"")
+        for(int i=0;i<2;i++)v=v.replace("&quot;","\"").replace("&#34;","\"").replace("&#x22;","\"")
             .replace("&apos;","'").replace("&#39;","'").replace("&lt;","<").replace("&gt;",">").replace("&#x2F;","/").replace("&amp;","&");
         return v;
     }
