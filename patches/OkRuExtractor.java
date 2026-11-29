@@ -68,7 +68,7 @@ public final class OkRuExtractor {
                 if (f == null) continue;
                 String u = f.optString("url", "");
                 if (!http(u)) continue;
-                int score = quality(f.optString("name", ""));
+                int score = quality(f.optString("name", ""), candidate);
                 if (mp4 == null || score > best) { mp4=u; best=score; }
             }
             if (mp4 != null) return chosen(mp4, "video/mp4", title, provider, count);
@@ -157,9 +157,16 @@ public final class OkRuExtractor {
             .replace("&apos;","'").replace("&#39;","'").replace("&lt;","<").replace("&gt;",">").replace("&#x2F;","/").replace("&amp;","&");
         return v;
     }
-    private static int quality(String name) {
-        int score=0;Matcher m=Pattern.compile("(\\d{3,4})").matcher(name==null?"":name);
-        while(m.find())try{score=Math.max(score,Integer.parseInt(m.group(1)));}catch(Exception ignored){}
+    private static int quality(String name, String url) {
+        int score = 0;
+        Matcher resolution = Pattern.compile("(\\d{3,4})").matcher(name == null ? "" : name);
+        while (resolution.find()) try { score = Math.max(score, Integer.parseInt(resolution.group(1))); } catch (Exception ignored) { }
+        String combined = (name == null ? "" : name) + " " + (url == null ? "" : url);
+        Matcher type = Pattern.compile("(?:type[/=])(\\d)").matcher(combined);
+        if (type.find()) {
+            String[] order = {"4", "0", "1", "2", "3", "5", "6", "7"};
+            for (int i = 0; i < order.length; i++) if (order[i].equals(type.group(1))) score = Math.max(score, 10000 + i);
+        }
         return score;
     }
     private static String first(String a,String b){return !TextUtils.isEmpty(a)?a:b;}
