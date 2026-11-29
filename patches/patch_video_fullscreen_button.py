@@ -21,13 +21,18 @@ once(
     "    private Button videoFullscreenButton, exitVideoFullscreenButton;\n"
     "    private FrameLayout videoFullscreenOverlay;\n"
     "    private int savedVideoFullscreenUi = 0;\n"
-    "    private boolean videoFullscreenMode = false;",
+    "    private boolean videoFullscreenMode = false;
+    private WebView chromiumPlayerWebView;
+    private FrameLayout chromiumPlayerOverlay;
+    private View chromiumCustomView;
+    private WebChromeClient.CustomViewCallback chromiumCustomViewCallback;
+    private int savedChromiumSystemUi = 0;",
     "fullscreen state fields")
 
 once(
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
-    '        videoFullscreenButton=button("⛶",true);videoFullscreenButton.setTextSize(20);\n'
-    '        videoFullscreenButton.setContentDescription("Открыть видео на весь экран");\n'
+    '        videoFullscreenButton=button("▶",true);videoFullscreenButton.setTextSize(20);\n'
+    '        videoFullscreenButton.setContentDescription("Открыть OK.ru в Chromium-плеере");\n'
     '        videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());\n'
     '        LinearLayout.LayoutParams vfp=new LinearLayout.LayoutParams(dp(48),dp(42));vfp.leftMargin=dp(6);header.addView(videoFullscreenButton,vfp);\n'
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
@@ -35,91 +40,178 @@ once(
 once("        root.addView(header);", "        appHeader=header;\n        root.addView(header);", "save header")
 once("        root.addView(bar);", "        appTitleBar=bar;\n        root.addView(bar);", "save title bar")
 
-methods = r'''    // Launch the existing Media3 player from the dedicated fullscreen button.
-    // The existing capture pipeline supplies the current manifest URL and request headers.
+methods = r'''    // Dedicated Chromium-backed screen for the original OK.ru/VK embed.
+    // This deliberately bypasses media URL extraction and Media3 handoff.
     private void startMedia3FromFullscreenButton() {
-        if (nativePlayerLaunching) return;
-        mxOfferTriggered = false;
-        armMxPlayIntent();
-        web.postDelayed(() -> {
-            if (!isFinishing() && !nativePlayerLaunching && !mxOfferTriggered) {
-                Toast.makeText(this,
-                    "Не удалось получить видеопоток для Media3. Оставлен исходный плеер.",
-                    Toast.LENGTH_LONG).show();
-                android.util.Log.w("RuFilmTV", "Media3 button: no media candidate after 55s capture window");
+        if (chromiumPlayerOverlay != null || web == null) return;
+        mxPlayIntentUntil = 0L;
+        mxOfferTriggered = true;
+        final String js = "(function(){try{" +
+            "var a=[].slice.call(document.querySelectorAll('iframe[src]')).filter(function(f){try{" +
+            "var u=new URL(f.src,location.href),h=u.hostname.toLowerCase(),p=u.pathname+u.search;" +
+            "return ((h==='ok.ru'||h.endsWith('.ok.ru'))&&/video|embed/i.test(p))||((h==='vk.com'||h.endsWith('.vk.com'))&&/video_ext/i.test(p));" +
+            "}catch(e){return false;}});" +
+            "a.sort(function(x,y){var r=x.getBoundingClientRect(),q=y.getBoundingClientRect();return q.width*q.height-r.width*r.height;});" +
+            "if(a.length)return a[0].src;" +
+            "if((location.hostname==='ok.ru'||location.hostname.endsWith('.ok.ru'))&&/video|embed/i.test(location.pathname+location.search))return location.href;" +
+            "return ''; }catch(e){return '';}})()";
+        web.evaluateJavascript(js, raw -> {
+            String target = "";
+            try {
+                Object value = new org.json.JSONTokener(raw == null ? "\"\"" : raw).nextValue();
+                if (value instanceof String) target = (String)value;
+            } catch (Exception ignored) { }
+            if (target == null || target.isEmpty()) {
+                mxOfferTriggered = false;
+                Toast.makeText(this, "На странице не найден встроенный плеер OK.ru", Toast.LENGTH_LONG).show();
+                return;
             }
-        }, 55000L);
+            openChromiumPlayer(target, web.getUrl());
+        });
     }
 
-    // App-level fullscreen fallback: expands the embedded VK/OK iframe itself,
-    // without relying on the broken native controls inside the cross-origin player.
-    private void enterVideoFullscreenMode() {
-        if (web == null || videoFullscreenMode || customView != null) return;
-        videoFullscreenMode = true;
-        if (appHeader != null) appHeader.setVisibility(View.GONE);
-        if (appTitleBar != null) appTitleBar.setVisibility(View.GONE);
-        if (bottomNav != null) bottomNav.setVisibility(View.GONE);
-        savedVideoFullscreenUi = getWindow().getDecorView().getSystemUiVisibility();
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
-            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    private void openChromiumPlayer(String targetUrl, String refererUrl) {
+        if (chromiumPlayerOverlay != null || isFinishing()) return;
+        try {
+            android.net.Uri uri = android.net.Uri.parse(targetUrl);
+            String host = uri.getHost();
+            String h = host == null ? "" : host.toLowerCase(java.util.Locale.ROOT);
+            if (!(h.equals("ok.ru") || h.endsWith(".ok.ru") || h.equals("vk.com") || h.endsWith(".vk.com"))) {
+                mxOfferTriggered = false;
+                Toast.makeText(this, "Разрешены только видеоплееры OK.ru/VK", Toast.LENGTH_LONG).show();
+                return;
+            }
+            savedChromiumSystemUi = getWindow().getDecorView().getSystemUiVisibility();
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            FrameLayout decor = (FrameLayout)getWindow().getDecorView();
+            chromiumPlayerOverlay = new FrameLayout(this);
+            chromiumPlayerOverlay.setBackgroundColor(android.graphics.Color.BLACK);
+            decor.addView(chromiumPlayerOverlay, new FrameLayout.LayoutParams(-1, -1));
 
-        FrameLayout decor = (FrameLayout)getWindow().getDecorView();
-        videoFullscreenOverlay = new FrameLayout(this);
-        videoFullscreenOverlay.setClipChildren(false);
-        videoFullscreenOverlay.setClipToPadding(false);
-        exitVideoFullscreenButton = button("Выйти", false);
-        exitVideoFullscreenButton.setContentDescription("Выйти из полноэкранного режима видео");
-        exitVideoFullscreenButton.setOnClickListener(v -> exitVideoFullscreenMode());
-        FrameLayout.LayoutParams exitParams = new FrameLayout.LayoutParams(dp(104), dp(52), Gravity.TOP | Gravity.END);
-        exitParams.setMargins(0, dp(18), dp(18), 0);
-        videoFullscreenOverlay.addView(exitVideoFullscreenButton, exitParams);
-        decor.addView(videoFullscreenOverlay, new FrameLayout.LayoutParams(-1, -1));
+            chromiumPlayerWebView = new WebView(this);
+            chromiumPlayerWebView.setBackgroundColor(android.graphics.Color.BLACK);
+            chromiumPlayerWebView.setFocusable(true);
+            chromiumPlayerWebView.setFocusableInTouchMode(true);
+            chromiumPlayerWebView.setWebViewClient(new android.webkit.WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                    String target = request == null || request.getUrl() == null ? "" : request.getUrl().toString();
+                    String nextHost = android.net.Uri.parse(target).getHost();
+                    String next = nextHost == null ? "" : nextHost.toLowerCase(java.util.Locale.ROOT);
+                    return !(next.equals("ok.ru") || next.endsWith(".ok.ru") || next.equals("vk.com") ||
+                        next.endsWith(".vk.com") || next.endsWith(".okcdn.ru") || next.endsWith(".vkuser.net") ||
+                        next.endsWith(".mycdn.me") || next.endsWith(".vk-cdn.net") || next.endsWith(".vkuseraudio.net"));
+                }
+                @Override public void onReceivedError(WebView view, android.webkit.WebResourceRequest request, android.webkit.WebResourceError error) {
+                    if (request != null && request.isForMainFrame()) {
+                        android.util.Log.e("RuFilmTV-Chromium", "Main frame error=" + error.getErrorCode());
+                        Toast.makeText(MainActivity.this, "Не удалось загрузить страницу плеера", Toast.LENGTH_LONG).show();
+                    }
+                }
+                @Override public void onPageFinished(WebView view, String url) {
+                    android.util.Log.i("RuFilmTV-Chromium", "Loaded host=" + android.net.Uri.parse(url).getHost());
+                }
+                @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                    android.util.Log.e("RuFilmTV-Chromium", "Chromium renderer terminated");
+                    closeChromiumPlayer();
+                    return true;
+                }
+            });
+            chromiumPlayerWebView.setWebChromeClient(new android.webkit.WebChromeClient() {
+                @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+                    if (chromiumCustomView != null) {
+                        try { callback.onCustomViewHidden(); } catch (Exception ignored) { }
+                        return;
+                    }
+                    chromiumCustomView = view;
+                    chromiumCustomViewCallback = callback;
+                    chromiumPlayerWebView.setVisibility(View.GONE);
+                    chromiumPlayerOverlay.addView(view, new FrameLayout.LayoutParams(-1, -1));
+                    view.setFocusable(true);
+                    view.setFocusableInTouchMode(true);
+                    view.requestFocus();
+                }
+                @Override public void onHideCustomView() {
+                    if (chromiumCustomView != null && chromiumPlayerOverlay != null) chromiumPlayerOverlay.removeView(chromiumCustomView);
+                    chromiumCustomView = null;
+                    chromiumCustomViewCallback = null;
+                    if (chromiumPlayerWebView != null) {
+                        chromiumPlayerWebView.setVisibility(View.VISIBLE);
+                        chromiumPlayerWebView.requestFocus();
+                    }
+                }
+            });
+            android.webkit.WebSettings settings = chromiumPlayerWebView.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setDatabaseEnabled(true);
+            settings.setMediaPlaybackRequiresUserGesture(false);
+            settings.setJavaScriptCanOpenWindowsAutomatically(true);
+            settings.setSupportMultipleWindows(false);
+            settings.setLoadsImagesAutomatically(true);
+            settings.setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
+            settings.setUserAgentString(android.webkit.WebSettings.getDefaultUserAgent(this));
+            android.webkit.CookieManager cookies = android.webkit.CookieManager.getInstance();
+            cookies.setAcceptCookie(true);
+            cookies.setAcceptThirdPartyCookies(chromiumPlayerWebView, true);
+            cookies.flush();
+            chromiumPlayerOverlay.addView(chromiumPlayerWebView, new FrameLayout.LayoutParams(-1, -1));
 
-        web.postDelayed(() -> {
-            if (!videoFullscreenMode || web == null) return;
-            String js = "(function(){try{" +
-                "var old=document.getElementById('rufilm-app-video-fullscreen-style');if(old)old.remove();" +
-                "var nodes=[].slice.call(document.querySelectorAll('iframe,video')).filter(function(e){var r=e.getBoundingClientRect();" +
-                "if(r.width<120||r.height<70)return false;if(e.tagName==='VIDEO')return true;" +
-                "var u=(e.src||e.getAttribute('src')||'')+' '+(e.title||'');return /vk|ok\\.ru|video|player|embed/i.test(u);});" +
-                "nodes.sort(function(a,b){var x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return y.width*y.height-x.width*x.height;});" +
-                "var target=nodes[0];if(!target)return false;target.setAttribute('data-rufilm-app-video-fullscreen','1');" +
-                "target.scrollIntoView({block:'center',inline:'center'});" +
-                "var st=document.createElement('style');st.id='rufilm-app-video-fullscreen-style';" +
-                "st.textContent='html,body{background:#000!important;overflow:hidden!important}iframe[data-rufilm-app-video-fullscreen=\\\"1\\\"],video[data-rufilm-app-video-fullscreen=\\\"1\\\"]{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;min-width:100vw!important;min-height:100vh!important;margin:0!important;border:0!important;z-index:2147483647!important;object-fit:contain!important}';" +
-                "(document.head||document.documentElement).appendChild(st);return true;" +
-                "}catch(e){return false;}})()";
-            web.evaluateJavascript(js, null);
-            web.requestFocus();
-        }, 120L);
-    }
+            Button close = button("Назад", false);
+            close.setOnClickListener(v -> closeChromiumPlayer());
+            FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(dp(104), dp(58), Gravity.TOP | Gravity.END);
+            closeParams.setMargins(0, dp(14), dp(18), 0);
+            chromiumPlayerOverlay.addView(close, closeParams);
+            close.bringToFront();
 
-    private void exitVideoFullscreenMode() {
-        if (!videoFullscreenMode) return;
-        videoFullscreenMode = false;
-        if (web != null) web.evaluateJavascript("(function(){var s=document.getElementById('rufilm-app-video-fullscreen-style');if(s)s.remove();document.querySelectorAll('[data-rufilm-app-video-fullscreen]').forEach(function(e){e.removeAttribute('data-rufilm-app-video-fullscreen');});document.documentElement.style.removeProperty('overflow');document.body.style.removeProperty('overflow');})()", null);
-        if (videoFullscreenOverlay != null) {
-            ViewGroup parent = (ViewGroup)videoFullscreenOverlay.getParent();
-            if (parent != null) parent.removeView(videoFullscreenOverlay);
+            java.util.HashMap<String,String> headers = new java.util.HashMap<>();
+            if (refererUrl != null && !refererUrl.isEmpty()) headers.put("Referer", refererUrl);
+            android.util.Log.i("RuFilmTV-Chromium", "Opening OK.ru player host=" + h);
+            chromiumPlayerWebView.loadUrl(targetUrl, headers);
+            chromiumPlayerWebView.requestFocus();
+        } catch (Exception e) {
+            android.util.Log.e("RuFilmTV-Chromium", "Open failed", e);
+            closeChromiumPlayer();
+            Toast.makeText(this, "Не удалось открыть Chromium-плеер", Toast.LENGTH_LONG).show();
         }
-        videoFullscreenOverlay = null;
-        exitVideoFullscreenButton = null;
-        if (appHeader != null) appHeader.setVisibility(View.VISIBLE);
-        if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);
-        if (bottomNav != null) bottomNav.setVisibility(View.VISIBLE);
-        getWindow().getDecorView().setSystemUiVisibility(savedVideoFullscreenUi);
+    }
+
+    private void closeChromiumPlayer() {
+        if (chromiumCustomViewCallback != null) {
+            try { chromiumCustomViewCallback.onCustomViewHidden(); } catch (Exception ignored) { }
+        }
+        chromiumCustomViewCallback = null;
+        chromiumCustomView = null;
+        if (chromiumPlayerWebView != null) {
+            try {
+                chromiumPlayerWebView.stopLoading();
+                chromiumPlayerWebView.loadUrl("about:blank");
+                if (chromiumPlayerOverlay != null) chromiumPlayerOverlay.removeView(chromiumPlayerWebView);
+                chromiumPlayerWebView.removeAllViews();
+                chromiumPlayerWebView.destroy();
+            } catch (Exception ignored) { }
+            chromiumPlayerWebView = null;
+        }
+        if (chromiumPlayerOverlay != null) {
+            ViewGroup parent = (ViewGroup)chromiumPlayerOverlay.getParent();
+            if (parent != null) parent.removeView(chromiumPlayerOverlay);
+            chromiumPlayerOverlay = null;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(savedChromiumSystemUi);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        mxOfferTriggered = false;
         if (web != null) web.requestFocus();
     }
 
 '''
+
 once("    private int getAudioSyncOffsetMs() {", methods + "    private int getAudioSyncOffsetMs() {", "fullscreen methods")
 once(
     "    @Override public void onBackPressed(){if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}",
-    "    @Override public void onBackPressed(){if(videoFullscreenMode){exitVideoFullscreenMode();return;}if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}",
+    "    @Override public void onBackPressed(){if(chromiumPlayerOverlay!=null){closeChromiumPlayer();return;}if(videoFullscreenMode){exitVideoFullscreenMode();return;}if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}",
     "back exits app fullscreen")
 p.write_text(s, encoding="utf-8")
 print("Applied app-level video fullscreen button to", p)
