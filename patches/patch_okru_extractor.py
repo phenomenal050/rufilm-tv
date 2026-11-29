@@ -140,7 +140,7 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
     }
 
     // App-level fullscreen'''
-s, count = pattern.subn(replacement, s, count=1)
+s, count = pattern.subn(lambda match: replacement, s, count=1)
 if count != 1:
     raise SystemExit("Could not replace startMedia3FromFullscreenButton")
 path.write_text(s, encoding="utf-8")
