@@ -97,7 +97,7 @@ jobs:
           grep -F 'logVkPointerEvent("WEBVIEW_TOUCH"' "$SRC"
           grep -F 'WebView.setWebContentsDebuggingEnabled(true)' "$SRC"
           grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
-          grep -F 'startMxPlayerFromFullscreenButton()' "$SRC"
+          grep -F 'startMedia3FromFullscreenButton()' "$SRC"
           grep -F 'armMxPlayIntent();' "$SRC"
           grep -F 'new FrameLayout.LayoutParams(dp(104), dp(58), Gravity.TOP | Gravity.END)' "$SRC"
           if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
