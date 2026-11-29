@@ -1150,31 +1150,7 @@ if "private boolean isAdFilteringEnabled()" not in s:
 # Never hide the site's player or switch to Media3 on the Play/fullscreen gesture.
 fullscreen_anchor = """            @Override public void onShowCustomView(View view, CustomViewCallback callback){
                 if(customView!=null){callback.onCustomViewHidden();return;}"""
-fullscreen_handoff = """            @Override public void onShowCustomView(View view, CustomViewCallback callback){
-                if(customView!=null){callback.onCustomViewHidden();return;}
-                // Hand off HTML5 fullscreen requests from VK/OK and other embedded players to Media3.
-                boolean freshMediaCandidate;
-                synchronized (mediaCaptureLock) {
-                    freshMediaCandidate = capturedMediaUrl != null &&
-                        System.currentTimeMillis() - capturedMediaAt <= 15000L;
-                }
-                if (freshMediaCandidate) {
-                    startMedia3FromFullscreenButton();
-                    callback.onCustomViewHidden();
-                    android.util.Log.i("RuFilmTV", "HTML5 fullscreen intercepted: handing off to Media3");
-                    return;
-                }
-                // Preserve native Chromium/VK controls while explicitly restoring Android TV focus.
-                view.setFocusable(true);
-                view.setFocusableInTouchMode(true);
-                view.requestFocus();
-                view.setOnTouchListener((target, event) -> {
-                    if (event != null && event.getAction() == MotionEvent.ACTION_DOWN) {
-                        target.requestFocus();
-                        target.requestFocusFromTouch();
-                    }
-                    return false;
-                });"""
+fullscreen_handoff = fullscreen_anchor
 if fullscreen_handoff not in s:
     if fullscreen_anchor not in s:
         raise SystemExit("Could not find original WebChromeClient fullscreen anchor")
