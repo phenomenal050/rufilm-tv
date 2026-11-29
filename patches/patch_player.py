@@ -316,7 +316,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
                 if(capturedOkId==null||!capturedOkId.equals(id)) {
-                    capturedOkId=id; capturedOkVideoUrl=null; capturedOkAudioUrl=null;
+                    capturedOkId=id; capturedOkVideoUrl=null; capturedOkAudioUrl=null; capturedMediaUrl=null; capturedMediaHeaders.clear();
                 }
                 if("2".equals(type)) {
                     capturedOkVideoUrl=rawUrl; capturedMediaUrl=rawUrl; capturedMediaHeaders=headers;
