@@ -802,10 +802,13 @@ reset_method = r'''    // A playback session must never inherit media from a pre
     }
 '''
 if "private void clearCapturedMediaState(String reason)" not in s:
-    reset_anchor = re.search(r'(?m)^[ \\t]*(?:@Override\\s*)?(?:public|protected)\\s+void\\s+onResume\\s*\\(\\s*\\)\\s*\\{', s)
+    reset_anchor = re.search(r'(?m)^[ \t]*(?:@Override\s*)?(?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{', s)
+    if not reset_anchor:
+        reset_anchor = re.search(r'(?m)^[ \t]*(?:@Override\s*)?(?:public|protected)\s+void\s+onPause\s*\(\s*\)\s*\{', s)
     if reset_anchor:
         s = s[:reset_anchor.start()] + reset_method + "\n" + s[reset_anchor.start():]
     else:
+        raise SystemExit("Could not find lifecycle insertion point for playback reset")
         raise SystemExit("Could not find onResume insertion point for playback reset")
 # Release the launch guard when returning from NativePlayerActivity.
 # MainActivity receives onResume after the native player is closed.
@@ -821,7 +824,17 @@ else:
     s = s[:class_end] + '''
     @Override protected void onResume() {
         super.onResume();
+        boolean returningFromNativePlayer = nativePlayerLaunching;
+        if (web != null) web.onResume();
+        if (returningFromNativePlayer && customView != null) hideCustomView();
+        if (returningFromNativePlayer) clearCapturedMediaState("native player exit");
         nativePlayerLaunching = false;
+        syncOriginalPlayback(0L, false);
+        applyAudioSyncOffset(getAudioSyncOffsetMs());
+        if (returningFromNativePlayer && web != null) {
+            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);
+            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);
+        }
     }
 
 ''' + s[class_end:]
