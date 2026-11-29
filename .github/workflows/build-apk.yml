@@ -125,7 +125,7 @@ jobs:
           grep -F 'isOkDashManifestUrl' patches/patch_external_mx.py
           grep -F 'com.mxtech.videoplayer.pro' patches/patch_external_mx.py
           grep -F 'LocalStreamProxy.start(url, headers)' patches/patch_external_mx.py
-          grep -F 'appendQueryParameter("bytes"' patches/LocalStreamProxy.java
+          # Beta79 proxy baseline intentionally has no byte-range query parameter.
           grep -F 'MainActivity.this.armMxPlayIntent();' patches/patch_player.py
           grep -F 'launchCapturedMedia()' patches/patch_player.py
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
