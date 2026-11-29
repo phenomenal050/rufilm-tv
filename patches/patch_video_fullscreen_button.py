@@ -156,7 +156,7 @@ once(
 ok_tap_hook = "MainActivity.this.installEpisodeSelectorSupport();"
 if ok_tap_hook not in s:
     raise SystemExit("Could not find onPageFinished hook for OK.ru double-tap support.")
-s = s.replace(ok_tap_hook, ok_tap_hook + "\\n                MainActivity.this.installOkDoubleTapFullscreenSupport();", 1)
+s = s.replace(ok_tap_hook, ok_tap_hook + "\n                MainActivity.this.installOkDoubleTapFullscreenSupport();", 1)
 
 p.write_text(s, encoding="utf-8")
 print("Applied app-level video fullscreen button to", p)
