@@ -261,6 +261,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             }
             if (audioUrl != null && isOkChunkUrl(audioUrl)) capturedOkAudioUrl = audioUrl;
             capturedMediaReferer = (referer == null || referer.isEmpty()) ? BASE + "/" : referer;
+            if (capturedMediaReferer != null && !capturedMediaReferer.isEmpty())
+                capturedMediaHeaders.put("Referer", capturedMediaReferer);
             capturedMediaUserAgent = userAgent;
             if (userAgent != null && !userAgent.isEmpty()) capturedMediaHeaders.put("User-Agent", userAgent);
             try {
@@ -423,7 +425,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     }
 
     private boolean launchCapturedMedia() {
-        final String url, referer, userAgent, audioUrl;
+        final String url, referer, userAgent, audioUrl, okId;
         final HashMap<String, String> headers;
         synchronized (mediaCaptureLock) {
             long now = System.currentTimeMillis();
@@ -438,6 +440,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             } else { url = capturedMediaUrl; audioUrl = null; }
             referer = capturedMediaReferer;
             userAgent = capturedMediaUserAgent;
+            okId = capturedOkId;
             headers = new HashMap<>(capturedMediaHeaders);
             nativePlayerLaunching = true;
             lastNativePlayerLaunchAt = now;
@@ -447,7 +450,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
                 intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
                 if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);
-                if (capturedOkId != null) intent.putExtra(NativePlayerActivity.EXTRA_OK_ID, capturedOkId);
+                if (okId != null) intent.putExtra(NativePlayerActivity.EXTRA_OK_ID, okId);
                 intent.putExtra(NativePlayerActivity.EXTRA_REFERER, referer);
                 intent.putExtra(NativePlayerActivity.EXTRA_USER_AGENT, userAgent);
                 intent.putExtra(NativePlayerActivity.EXTRA_HEADERS, headers);
