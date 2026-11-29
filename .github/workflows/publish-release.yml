@@ -110,6 +110,7 @@ jobs:
           python3 patches/patch_vk_diagnostics.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_webview_inspector.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/patch_media3_toggle.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
 
       - name: Build signed release APK
         working-directory: rufilm-tv-2.9
@@ -126,6 +127,8 @@ jobs:
           grep -F 'WebView.setWebContentsDebuggingEnabled(true)' "$SRC"
           grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
           grep -F 'startMedia3FromFullscreenButton()' "$SRC"
+          grep -F 'showMedia3SettingsDialog();' "$SRC"
+          grep -F 'isMedia3Enabled()' "$SRC"
           grep -F 'armMxPlayIntent();' "$SRC"
           grep -F 'RuFilmVK' "$SRC"
           if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
