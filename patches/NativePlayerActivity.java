@@ -528,7 +528,7 @@ public class NativePlayerActivity extends Activity {
             String videoUrl = snapshot.optString("url", "");
             String audioUrl = snapshot.optString("audioUrl", "");
             if (id.isEmpty() || videoUrl.isEmpty() || audioUrl.isEmpty()) return;
-            if (id.equals(currentOkTrackId)) return;
+            if (id.equals(currentOkTrackId) && videoUrl.equals(currentMediaUrl) && audioUrl.equals(currentAudioUrl)) return;
             HashMap<String, String> headers = new HashMap<>();
             org.json.JSONObject jsonHeaders = snapshot.optJSONObject("headers");
             if (jsonHeaders != null) {
