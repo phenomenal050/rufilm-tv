@@ -65,16 +65,8 @@ methods = r'''
 '''
 once("    private void showAppMenu() {", methods + "    private void showAppMenu() {", "settings dialog insertion")
 
-once(
-    'String[] items = {"Чистый", "Цвет", "Фильтры",\n                "Синхронизация звука", "Проверить обновления", "Обновить списки рекламы"};',
-    'String[] items = {"Чистый", "Цвет", "Фильтры",\n                "Синхронизация звука", "Проверить обновления", "Обновить списки рекламы", "Плеер Media3"};',
-    "app menu item"
-)
-once(
-    '            else if (which == 5) updateFilterLists();',
-    '            else if (which == 5) updateFilterLists();\n            else if (which == 6) showMedia3SettingsDialog();',
-    "app menu action"
-)
+# Media3 is controlled directly from the top toolbar, not from the Ещё menu.
+
 
 # Do not auto-handoff HTML5 fullscreen to Media3 while the switch is OFF.
 once("                if (freshMediaCandidate) {\n                    startMedia3FromFullscreenButton();",
@@ -101,6 +93,19 @@ once('''    private void startMedia3FromFullscreenButton() {
         }
         if (nativePlayerLaunching) return;''',
      "fullscreen button fallback")
+
+
+# Add a direct ON/OFF control beside Search and Refresh in the top toolbar.
+once(
+    "private Button cleanButton, filterButton, playerButton, moreButton, refreshButton;",
+    "private Button cleanButton, filterButton, playerButton, moreButton, refreshButton, media3ToggleButton;",
+    "Media3 toolbar button field"
+)
+once(
+    '        Button search=button("⌕",true);',
+    '        Button search=button("⌕",true);\n        media3ToggleButton=button(isMedia3Enabled()?"M3 ✓":"M3 ×",false);\n        media3ToggleButton.setTextSize(12);\n        media3ToggleButton.setContentDescription("Переключить встроенный плеер Media3");\n        media3ToggleButton.setOnClickListener(v->{\n            boolean enabled=!isMedia3Enabled();\n            getSharedPreferences("rufilm_media3_settings", MODE_PRIVATE).edit().putBoolean("enabled",enabled).apply();\n            if(!enabled){mxPlayIntentUntil=0L;mxOfferTriggered=false;}\n            media3ToggleButton.setText(enabled?"M3 ✓":"M3 ×");\n            media3ToggleButton.setBackground(shape(enabled?0xff236b48:panel,13));\n            Toast.makeText(this,enabled?"Media3 включён":"Media3 выключен — используется плеер сайта",Toast.LENGTH_SHORT).show();\n        });\n        LinearLayout.LayoutParams m3p=new LinearLayout.LayoutParams(dp(58),dp(42));m3p.leftMargin=dp(5);header.addView(media3ToggleButton,m3p);\n        media3ToggleButton.setBackground(shape(isMedia3Enabled()?0xff236b48:panel,13));',
+    "Media3 toolbar control"
+)
 
 p.write_text(s, encoding="utf-8")
 print("Applied persistent Media3 on/off setting to", p)
