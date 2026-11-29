@@ -213,7 +213,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
-                if(capturedOkId==null||!capturedOkId.equals(id)){capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;}
+                if(capturedOkId==null||!capturedOkId.equals(id)){capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;capturedMediaUrl=null;capturedMediaHeaders.clear();}
                 if("2".equals(type)){
                     capturedOkVideoUrl=url;capturedMediaUrl=url;capturedMediaHeaders=safeHeaders;
                     capturedMediaReferer=(referer==null||referer.isEmpty())?BASE+"/":referer;
@@ -272,8 +272,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             if (capturedMediaUrl == null || System.currentTimeMillis() - capturedMediaAt > 90000L) return;
             // OK.ru exposes a one-second stub.mp4 before its signed A/V tracks.
             // Never launch Media3 for an OK session until both fresh tracks exist.
-            if (capturedOkId != null && (capturedOkVideoUrl == null || capturedOkAudioUrl == null)) {
-                android.util.Log.i("RuFilmTV", "Waiting for complete OK.ru A/V pair id=" + capturedOkId +
+            if (capturedOkId != null && capturedOkVideoUrl == null) {
+                android.util.Log.i("RuFilmTV", "Waiting for OK.ru video track id=" + capturedOkId +
                     " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
                 return;
             }
@@ -396,8 +396,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             long now = System.currentTimeMillis();
             if (!"native".equals(playerMode) || nativePlayerLaunching ||
                     capturedMediaUrl == null || now - capturedMediaAt > 90000L) return false;
-            if (capturedOkId != null && (capturedOkVideoUrl == null || capturedOkAudioUrl == null)) {
-                android.util.Log.w("RuFilmTV", "Waiting for complete OK.ru A/V pair before Media3 handoff");
+            if (capturedOkId != null && capturedOkVideoUrl == null) {
+                android.util.Log.w("RuFilmTV", "Waiting for OK.ru video track before Media3 handoff");
                 return false;
             }
             if (capturedOkVideoUrl != null && capturedOkAudioUrl != null) {
