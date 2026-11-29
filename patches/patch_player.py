@@ -23,6 +23,7 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private String capturedOkVideoUrl = null;
     private String capturedOkAudioUrl = null;
     private String capturedOkId = null;
+    private volatile String selectedOkTrackId = null;
     private long capturedMediaAt = 0L;
     private int capturedMediaPriority = 0; // HLS/DASH manifests outrank individual MP4 fragments.
     private long lastNativePlayerLaunchAt = 0L;
@@ -188,21 +189,30 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             try { userAgent = web.getSettings().getUserAgentString(); } catch (Exception ignored) { }
         }
         if (okChunk) {
-            Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
-            long now=System.currentTimeMillis();
-            synchronized(mediaCaptureLock) {
-                if(capturedOkId==null||!capturedOkId.equals(id)){capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;}
-                if("2".equals(type)){
-                    capturedOkVideoUrl=url;capturedMediaUrl=url;capturedMediaHeaders=safeHeaders;
-                    capturedMediaReferer=(referer==null||referer.isEmpty())?BASE+"/":referer;
-                    capturedMediaUserAgent=userAgent;
-                    android.util.Log.i("RuFilmTV","Captured OK video track id="+id);
-                }else if("3".equals(type)||"4".equals(type)){
-                    capturedOkAudioUrl=url;
-                    android.util.Log.i("RuFilmTV","Captured OK audio track id="+id+" type="+type);
+            Uri u = Uri.parse(url);
+            String id = u.getQueryParameter("id"), type = u.getQueryParameter("type");
+            long now = System.currentTimeMillis();
+            synchronized (mediaCaptureLock) {
+                if (selectedOkTrackId == null || !selectedOkTrackId.equals(id)) {
+                    android.util.Log.i("RuFilmTV-DIAG", "Ignored background OK.ru track id=" + id +
+                        " selected=" + selectedOkTrackId);
+                    return;
                 }
-                capturedMediaAt=now;capturedMediaPriority=4;
-                if(mxPlayIntentUntil>now)mxPlayIntentUntil=now+60000L;
+                capturedOkId = id;
+                if ("2".equals(type)) {
+                    capturedOkVideoUrl = url;
+                    capturedMediaUrl = url;
+                    capturedMediaHeaders = safeHeaders;
+                    capturedMediaReferer = (referer == null || referer.isEmpty()) ? BASE + "/" : referer;
+                    capturedMediaUserAgent = userAgent;
+                    android.util.Log.i("RuFilmTV", "Captured selected OK video track id=" + id);
+                } else if ("3".equals(type) || "4".equals(type)) {
+                    capturedOkAudioUrl = url;
+                    android.util.Log.i("RuFilmTV", "Captured selected OK audio track id=" + id + " type=" + type);
+                }
+                capturedMediaAt = now;
+                capturedMediaPriority = 4;
+                if (mxPlayIntentUntil > now) mxPlayIntentUntil = now + 60000L;
             }
             maybeOfferMxPlayer(0L);
             return;
@@ -230,6 +240,46 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         }
         maybeOfferMxPlayer(0L);
         // Launch only after the site's fullscreen request; keep episode selection available.
+    }
+
+    private void selectOkTrack(String id, String videoUrl, String audioUrl, String referer, String userAgent) {
+        if (id == null || id.trim().isEmpty()) return;
+        long now = System.currentTimeMillis();
+        synchronized (mediaCaptureLock) {
+            if (!id.equals(selectedOkTrackId)) {
+                capturedOkVideoUrl = null;
+                capturedOkAudioUrl = null;
+                capturedMediaUrl = null;
+                capturedMediaHeaders.clear();
+                capturedMediaPriority = 0;
+            }
+            selectedOkTrackId = id;
+            capturedOkId = id;
+            if (videoUrl != null && isOkChunkUrl(videoUrl)) {
+                capturedOkVideoUrl = videoUrl;
+                capturedMediaUrl = videoUrl;
+            }
+            if (audioUrl != null && isOkChunkUrl(audioUrl)) capturedOkAudioUrl = audioUrl;
+            capturedMediaReferer = (referer == null || referer.isEmpty()) ? BASE + "/" : referer;
+            capturedMediaUserAgent = userAgent;
+            if (userAgent != null && !userAgent.isEmpty()) capturedMediaHeaders.put("User-Agent", userAgent);
+            try {
+                Uri ref = Uri.parse(capturedMediaReferer);
+                if (ref.getScheme() != null && ref.getAuthority() != null)
+                    capturedMediaHeaders.put("Origin", ref.getScheme() + "://" + ref.getAuthority());
+            } catch (Exception ignored) { }
+            try {
+                if (capturedOkVideoUrl != null) {
+                    String cookie = android.webkit.CookieManager.getInstance().getCookie(capturedOkVideoUrl);
+                    if (cookie != null && !cookie.isEmpty()) capturedMediaHeaders.put("Cookie", cookie);
+                }
+            } catch (Exception ignored) { }
+            capturedMediaAt = now;
+            capturedMediaPriority = 4;
+        }
+        android.util.Log.i("RuFilmTV", "Selected OK.ru player id=" + id +
+            " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
+        maybeOfferMxPlayer(0L);
     }
 
     private boolean isMxPackageInstalled(String packageName) {
@@ -289,27 +339,32 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
         } catch (Exception ignored) { }
         if (okChunk) {
-            Uri u=Uri.parse(rawUrl);
-            String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
-            long now=System.currentTimeMillis();
-            synchronized(mediaCaptureLock) {
-                if(capturedOkId==null||!capturedOkId.equals(id)) {
-                    capturedOkId=id; capturedOkVideoUrl=null; capturedOkAudioUrl=null;
-                }
-                if("2".equals(type)) {
-                    capturedOkVideoUrl=rawUrl; capturedMediaUrl=rawUrl; capturedMediaHeaders=headers;
-                    capturedMediaReferer=(referer==null||referer.isEmpty())?BASE+"/":referer;
-                    capturedMediaUserAgent=userAgent;
-                    android.util.Log.i("RuFilmTV","Captured JS-discovered OK video track id="+id);
-                } else if("3".equals(type)||"4".equals(type)) {
-                    capturedOkAudioUrl=rawUrl;
-                    android.util.Log.i("RuFilmTV","Captured JS-discovered OK audio track id="+id+" type="+type);
-                } else {
-                    android.util.Log.w("RuFilmTV","Ignored unsupported JS-discovered OK track type="+type);
+            Uri u = Uri.parse(rawUrl);
+            String id = u.getQueryParameter("id"), type = u.getQueryParameter("type");
+            long now = System.currentTimeMillis();
+            synchronized (mediaCaptureLock) {
+                if (selectedOkTrackId == null || !selectedOkTrackId.equals(id)) {
+                    android.util.Log.i("RuFilmTV-DIAG", "Ignored background JS OK.ru track id=" + id +
+                        " selected=" + selectedOkTrackId);
                     return;
                 }
-                capturedMediaAt=now; capturedMediaPriority=4;
-                if(mxPlayIntentUntil>now)mxPlayIntentUntil=now+60000L;
+                capturedOkId = id;
+                if ("2".equals(type)) {
+                    capturedOkVideoUrl = rawUrl;
+                    capturedMediaUrl = rawUrl;
+                    capturedMediaHeaders = headers;
+                    capturedMediaReferer = (referer == null || referer.isEmpty()) ? BASE + "/" : referer;
+                    capturedMediaUserAgent = userAgent;
+                    android.util.Log.i("RuFilmTV", "Captured selected JS OK video track id=" + id);
+                } else if ("3".equals(type) || "4".equals(type)) {
+                    capturedOkAudioUrl = rawUrl;
+                    android.util.Log.i("RuFilmTV", "Captured selected JS OK audio track id=" + id + " type=" + type);
+                } else {
+                    return;
+                }
+                capturedMediaAt = now;
+                capturedMediaPriority = 4;
+                if (mxPlayIntentUntil > now) mxPlayIntentUntil = now + 60000L;
             }
             maybeOfferMxPlayer(0L);
             return;
@@ -465,6 +520,10 @@ once('''        @JavascriptInterface public boolean isNativeEnabled() { return "
         @JavascriptInterface public void armMxPlayIntent() { MainActivity.this.armMxPlayIntent(); }
         @JavascriptInterface public void captureMxMedia(String url, String referer, String userAgent) {
             MainActivity.this.captureMxMedia(url, referer, userAgent);
+        }
+        @JavascriptInterface public void selectOkTrack(String id, String videoUrl, String audioUrl,
+                String referer, String userAgent) {
+            MainActivity.this.selectOkTrack(id, videoUrl, audioUrl, referer, userAgent);
         }
         @JavascriptInterface public void originalPlayerStopped(String frameUrl, int mediaCount) {
             android.util.Log.i("RuFilmTV", "Original player stop acknowledged; media=" + mediaCount + ", frame=" + frameUrl);
@@ -643,6 +702,8 @@ bridge_fields = '''
             try {
                 org.json.JSONObject result = new org.json.JSONObject();
                 result.put("url", a.capturedMediaUrl);
+                result.put("audioUrl", a.capturedOkAudioUrl);
+                result.put("okId", a.capturedOkId);
                 result.put("referer", a.capturedMediaReferer);
                 result.put("userAgent", a.capturedMediaUserAgent);
                 result.put("headers", new org.json.JSONObject(a.capturedMediaHeaders));
