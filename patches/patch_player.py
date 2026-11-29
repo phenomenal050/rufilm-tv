@@ -15,6 +15,7 @@ once("import java.util.Locale;", "import java.util.Locale;\nimport java.util.Map
 once('    private boolean externalLaunchPending = false;', '''    private boolean externalLaunchPending = false;
     private volatile long mxPlayIntentUntil = 0L;
     private volatile boolean mxOfferTriggered = false;
+    private boolean playerChoiceDialogShowing = false;
     private final Object mediaCaptureLock = new Object();
     private String capturedMediaUrl = null;
     private String capturedMediaReferer = null;
@@ -239,6 +240,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
 
     // Arm a short capture window after a deliberate Play/fullscreen gesture.
     private void armMxPlayIntent() {
+        if (playerChoiceDialogShowing) return;
         mxPlayIntentUntil = System.currentTimeMillis() + 60000L;
         mxOfferTriggered = false;
         maybeOfferMxPlayer(0L);
@@ -261,7 +263,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     }
 
     private void showPlayerChoiceDialog(long positionMs) {
-        if (isFinishing()) return;
+        if (isFinishing() || playerChoiceDialogShowing) return;
         android.content.SharedPreferences settings =
             getSharedPreferences("rufilm_player_choice", MODE_PRIVATE);
         int savedChoice = settings.getInt("choice", -1); // 1 = Media3, 0 = original site player
@@ -271,6 +273,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         }
         if (savedChoice == 0) return;
 
+        playerChoiceDialogShowing = true;
         android.widget.CheckBox remember = new android.widget.CheckBox(this);
         remember.setText("Запомнить выбор и больше не спрашивать");
         remember.setTextColor(Color.WHITE);
@@ -295,6 +298,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             })
             .create();
         dialog.setOnShowListener(d -> remember.requestFocus());
+        dialog.setOnDismissListener(d -> playerChoiceDialogShowing = false);
         dialog.show();
     }
 
