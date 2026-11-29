@@ -809,7 +809,6 @@ if "private void clearCapturedMediaState(String reason)" not in s:
         s = s[:reset_anchor.start()] + reset_method + "\n" + s[reset_anchor.start():]
     else:
         raise SystemExit("Could not find lifecycle insertion point for playback reset")
-        raise SystemExit("Could not find onResume insertion point for playback reset")
 # Release the launch guard when returning from NativePlayerActivity.
 # MainActivity receives onResume after the native player is closed.
 resume = re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)', s)
