@@ -712,11 +712,11 @@ once('''        web=new WebView(this);web.setBackgroundColor(bg);''', '''       
 
 # Release the launch guard and clear every captured URL when returning from Media3.
 # A subsequent episode must be captured as a completely new playback session.
-resume = re.search(r'((?:public|protected)\\s+void\\s+onResume\\s*\\(\\s*\\)\\s*\\{)', s)
+resume = re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)', s)
 if resume:
     body_end = resume.end()
     if 'clearCapturedMediaState("native player exit");' not in s[body_end:body_end + 500]:
-        s = s[:body_end] + '\\n        boolean returningFromNativePlayer = nativePlayerLaunching;\\n        if (web != null) web.onResume();\\n        if (returningFromNativePlayer && customView != null) hideCustomView();\\n        if (returningFromNativePlayer) clearCapturedMediaState("native player exit");\\n        nativePlayerLaunching = false;\\n        syncOriginalPlayback(0L, false);\\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\\n        if (returningFromNativePlayer && web != null) {\\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\\n        }' + s[body_end:]
+        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) clearCapturedMediaState("native player exit");\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
 else:
     class_end = s.rfind('}')
     if class_end < 0:
@@ -1323,7 +1323,7 @@ once('        Button search=button("⌕",true);',
      '        moreButton=button("Ещё",false); moreButton.setTextSize(10);\n        moreButton.setOnClickListener(v->showAppMenu());\n        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(58),dp(42));mp.leftMargin=dp(5);header.addView(moreButton,mp);\n        refreshButton=button("↻",false); refreshButton.setTextSize(21);\n        refreshButton.setContentDescription("Обновить страницу");\n        refreshButton.setOnClickListener(v->{ clearCapturedMediaState("page refresh"); if(web!=null){ web.reload(); web.requestFocus(); } });\n        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(42),dp(42));rp.leftMargin=dp(5);header.addView(refreshButton,rp);\n        Button search=button("⌕",true);',
      "app menu and refresh button")
 once("    private void showPlayerDialog() {",
-     `    // Reset all media-capture data between independent playback sessions.
+     '''    // Reset all media-capture data between independent playback sessions.
     private void clearCapturedMediaState(String reason) {
         synchronized (mediaCaptureLock) {
             capturedMediaUrl = null;
@@ -1345,8 +1345,8 @@ once("    private void showPlayerDialog() {",
         android.util.Log.i("RuFilmTV-DIAG", "Playback session cleared: " + reason);
     }
 
-    private void showPlayerDialog() {`,
-     "playback session reset helper")
+    private void showPlayerDialog() {''',
+     "playback session reset helper")per")
 once("    private void showPlayerDialog() {",
      '''    private int getAudioSyncOffsetMs() {
         return getSharedPreferences("rufilm_audio_sync", MODE_PRIVATE).getInt("offset_ms", -275);
