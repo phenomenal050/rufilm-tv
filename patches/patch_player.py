@@ -28,28 +28,6 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private long lastNativePlayerLaunchAt = 0L;
     private boolean nativePlayerLaunching = false;''', "media fields")
 
-once("    // ABP-style network filtering; the cinema origin and ordinary media requests are exempt.", '''    private void clearCapturedMediaState(String reason) {
-        synchronized (mediaCaptureLock) {
-            capturedMediaUrl = null;
-            capturedMediaReferer = null;
-            capturedMediaUserAgent = null;
-            capturedMediaHeaders.clear();
-            capturedOkVideoUrl = null;
-            capturedOkAudioUrl = null;
-            capturedOkId = null;
-            capturedMediaAt = 0L;
-            capturedMediaPriority = 0;
-        }
-        mxPlayIntentUntil = 0L;
-        mxOfferTriggered = false;
-        externalLaunchPending = false;
-        lastNativePlayerLaunchAt = 0L;
-        playerMode = "original";
-        android.util.Log.i("RuFilmTV", "Media3 capture session cleared: " + reason);
-    }
-
-    // ABP-style network filtering; the cinema origin and ordinary media requests are exempt.''', "Media3 session cleanup helper")
-
 anchor = "    // ABP-style network filtering; the cinema origin and ordinary media requests are exempt."
 capture = '''    // Never let the ad filter intercept actual video manifests or media segments.
     private boolean isRuFilmMediaRequest(String url) {
@@ -213,7 +191,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
-                if(capturedOkId==null||!capturedOkId.equals(id)){capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;capturedMediaUrl=null;capturedMediaHeaders.clear();}
+                if(capturedOkId==null||!capturedOkId.equals(id)){capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;}
                 if("2".equals(type)){
                     capturedOkVideoUrl=url;capturedMediaUrl=url;capturedMediaHeaders=safeHeaders;
                     capturedMediaReferer=(referer==null||referer.isEmpty())?BASE+"/":referer;
@@ -272,8 +250,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             if (capturedMediaUrl == null || System.currentTimeMillis() - capturedMediaAt > 90000L) return;
             // OK.ru exposes a one-second stub.mp4 before its signed A/V tracks.
             // Never launch Media3 for an OK session until both fresh tracks exist.
-            if (capturedOkId != null && capturedOkVideoUrl == null) {
-                android.util.Log.i("RuFilmTV", "Waiting for OK.ru video track id=" + capturedOkId +
+            if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
+                android.util.Log.i("RuFilmTV", "Waiting for complete OK.ru A/V pair id=" + capturedOkId +
                     " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
                 return;
             }
@@ -316,7 +294,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
                 if(capturedOkId==null||!capturedOkId.equals(id)) {
-                    capturedOkId=id; capturedOkVideoUrl=null; capturedOkAudioUrl=null; capturedMediaUrl=null; capturedMediaHeaders.clear();
+                    capturedOkId=id; capturedOkVideoUrl=null; capturedOkAudioUrl=null;
                 }
                 if("2".equals(type)) {
                     capturedOkVideoUrl=rawUrl; capturedMediaUrl=rawUrl; capturedMediaHeaders=headers;
@@ -396,8 +374,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             long now = System.currentTimeMillis();
             if (!"native".equals(playerMode) || nativePlayerLaunching ||
                     capturedMediaUrl == null || now - capturedMediaAt > 90000L) return false;
-            if (capturedOkId != null && capturedOkVideoUrl == null) {
-                android.util.Log.w("RuFilmTV", "Waiting for OK.ru video track before Media3 handoff");
+            if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
+                android.util.Log.w("RuFilmTV", "Waiting for OK.ru audio track before Media3 handoff");
                 return false;
             }
             if (capturedOkVideoUrl != null && capturedOkAudioUrl != null) {
@@ -738,7 +716,7 @@ resume = re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)', s
 if resume:
     body_end = resume.end()
     if 'nativePlayerLaunching = false;' not in s[body_end:body_end + 220]:
-        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            clearCapturedMediaState("native player exit");\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
+        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            synchronized (mediaCaptureLock) {\n                if (capturedOkId != null && capturedOkVideoUrl != null) {\n                    // OK.ru reuses the same buffered video request after Media3 exits.\n                    // Keep that video URL for this content id, but never reuse the old audio URL.\n                    capturedOkAudioUrl = null;\n                    capturedMediaAt = 0L;\n                    android.util.Log.i(\"RuFilmTV\", \"Retained OK video track id=\" + capturedOkId + \"; cleared old audio; waiting for fresh audio track\");\n                } else {\n                    capturedMediaUrl = null;\n                    capturedMediaReferer = null;\n                    capturedMediaUserAgent = null;\n                    capturedMediaHeaders.clear();\n                    capturedOkVideoUrl = null;\n                    capturedOkAudioUrl = null;\n                    capturedOkId = null;\n                    capturedMediaAt = 0L;\n                    capturedMediaPriority = 0;\n                    android.util.Log.i(\"RuFilmTV\", \"Cleared previous non-OK or incomplete media capture\");\n                }\n            }\n            mxPlayIntentUntil = 0L;\n            mxOfferTriggered = false;\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
 else:
     class_end = s.rfind('}')
     if class_end < 0:
