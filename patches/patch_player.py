@@ -462,7 +462,7 @@ once('''          + "var ok=window.RuFilmPlayer&&window.RuFilmPlayer.openNative(
 once('''        @JavascriptInterface public boolean isNativeEnabled() { return "native".equals(playerMode); }''', '''        @JavascriptInterface public boolean isNativeEnabled() { return "native".equals(playerMode); }
         @JavascriptInterface public boolean openCaptured() { return launchCapturedMedia(); }
         @JavascriptInterface public void offerMxPlayer(long positionMs) { MainActivity.this.offerMxPlayer(positionMs); }
-        @JavascriptInterface public void armMxPlayIntent() { MainActivity.this.armMxPlayIntent(); }
+        @JavascriptInterface public void armMxPlayIntent() { /* Only the app fullscreen button may arm Media3. */ }
         @JavascriptInterface public void captureMxMedia(String url, String referer, String userAgent) {
             MainActivity.this.captureMxMedia(url, referer, userAgent);
         }
