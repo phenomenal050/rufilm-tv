@@ -210,7 +210,7 @@ methods = r'''    // Dedicated Chromium-backed screen for the original OK.ru/VK 
 once("    private int getAudioSyncOffsetMs() {", methods + "    private int getAudioSyncOffsetMs() {", "fullscreen methods")
 once(
     "    @Override public void onBackPressed(){if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}",
-    "    @Override public void onBackPressed(){if(chromiumPlayerOverlay!=null){closeChromiumPlayer();return;}if(videoFullscreenMode){exitVideoFullscreenMode();return;}if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}",
+    "    @Override public void onBackPressed(){if(chromiumPlayerOverlay!=null){closeChromiumPlayer();return;}if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}",
     "back exits app fullscreen")
 p.write_text(s, encoding="utf-8")
 print("Applied app-level video fullscreen button to", p)
