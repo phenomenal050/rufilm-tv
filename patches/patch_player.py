@@ -699,13 +699,9 @@ if web_ctor and 'setAcceptThirdPartyCookies(web, true)' not in s:
         if (android.os.Build.VERSION.SDK_INT >= 21)
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         try {
-            // Controlled desktop-UA experiment: make RuFilmTV and embedded OK/VK players
-            // request the Windows desktop site variant. The Android WebView engine remains Android.
-            web.getSettings().setUserAgentString("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-            android.util.Log.i("RuFilmTV-UA", "Windows Chrome desktop User-Agent enabled");
-        } catch (Exception uaError) {
-            android.util.Log.e("RuFilmTV-UA", "Could not set Windows desktop User-Agent", uaError);
-        }
+            String ua = web.getSettings().getUserAgentString();
+            if (ua != null) web.getSettings().setUserAgentString(ua.replace("; wv", "").replace("Version/4.0 ", ""));
+        } catch (Exception ignored) { }
 '''
     s = s[:web_ctor.end()] + setup + s[web_ctor.end():]
 
