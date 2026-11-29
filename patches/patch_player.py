@@ -796,6 +796,7 @@ reset_method = r'''    // A playback session must never inherit media from a pre
         }
         mxPlayIntentUntil = 0L;
         mxOfferTriggered = false;
+        externalLaunchPending = false;
         lastNativePlayerLaunchAt = 0L;
         nativePlayerLaunching = false;
         playerMode = "original";
