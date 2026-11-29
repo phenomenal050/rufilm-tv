@@ -68,12 +68,15 @@ java = r"""
 
             String js =
                 "(function(){try{if(window.__rufilmCrossFrameHook)return;var h=String(location.hostname||'').toLowerCase();if(/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru|userapi\\.com|vkuser\\.net|vk-cdn\\.net|vkuseraudio\\.net|mycdn\\.me)$/.test(h))return;window.__rufilmCrossFrameHook=true;" +
+                "var __rfOkIntentUntil=0;function __rfSelectOk(){try{var es=performance.getEntriesByType('resource'),m={};for(var i=0;i<es.length;i++){try{var u=new URL(es[i].name),h=(u.hostname||'').toLowerCase();if(!h.endsWith('.vkuser.net')||!u.searchParams.get('bytes')||!u.searchParams.get('sig'))continue;var id=u.searchParams.get('id'),t=u.searchParams.get('type');if(!id)continue;var o=m[id]||(m[id]={id:id,video:'',audio:'',at:0});if(t==='2'){o.video=es[i].name;o.at=i;}else if(t==='3'||t==='4')o.audio=es[i].name;}catch(x){}}var a=Object.keys(m).map(function(k){return m[k];}).filter(function(x){return !!x.video;});a.sort(function(x,y){return y.at-x.at;});if(a.length&&window.RuFilmPlayer&&window.RuFilmPlayer.selectOkTrack){var x=a[0];window.RuFilmPlayer.selectOkTrack(x.id,x.video,x.audio,String(location.href),String(navigator.userAgent));}}catch(x){}}" +
+                "document.addEventListener('click',function(e){var t=e.target;if(!t)return;var v=t.closest?t.closest('video,button,[role=button],[class*=play]'):null;if(!v)return;__rfOkIntentUntil=Date.now()+8000;[0,120,350,700,1300,2200].forEach(function(ms){setTimeout(function(){if(Date.now()<__rfOkIntentUntil)__rfSelectOk();},ms);});},true);" +
+                "document.addEventListener('play',function(e){if(e.target&&e.target.tagName==='VIDEO'&&Date.now()<__rfOkIntentUntil)__rfSelectOk();},true);" +
                 "function send(u,k){try{if(!u||!(u.indexOf('https://')===0||u.indexOf('http://')===0))return;" +
                 "var x=u.toLowerCase(),ok=false;['.m3u8','.mpd','.mp4','.m4v','.webm'].forEach(function(e){" +
                 "var p=x.indexOf(e);if(p>=0&&(p+e.length===x.length||['?','&','#'].indexOf(x.charAt(p+e.length))>=0))ok=true;});" +
                 "var okChunk=/^https?:\\/\\/[^/]*\\.vkuser\\.net\\/\\?(?=[^#]*[?&]bytes=)(?=[^#]*[?&]sig=)(?=[^#]*[?&]id=)(?=[^#]*[?&]ct=(?:11|12)(?:&|#|$))/.test(x);" +
                 "var okDash=/^https?:\\/\\/[^/]*\\.vkuser\\.net\\/\\?(?=[^#]*[?&]sig=)(?=[^#]*[?&]id=)(?=[^#]*[?&]ct=6(?:&|#|$))/.test(x);" +
-                "if(!ok&&!okChunk&&!okDash)return;var o=window.RuFilmCapture;if(o&&o.postMessage)o.postMessage(JSON.stringify({" +
+                "if(!ok&&!okChunk&&!okDash)return;if(okChunk&&Date.now()<__rfOkIntentUntil)__rfSelectOk();var o=window.RuFilmCapture;if(o&&o.postMessage)o.postMessage(JSON.stringify({" +
                 "function walk(v,d,k){if(d>4||v==null)return;if(typeof v==='string'){extract(v,k,d+1);return;}" +
                 "if(Array.isArray(v)){v.slice(0,300).forEach(function(x){walk(x,d+1,k);});return;}" +
                 "if(typeof v==='object'){Object.keys(v).slice(0,300).forEach(function(n){walk(v[n],d+1,k);});}}" +
