@@ -46,9 +46,9 @@ methods = r'''    // Launch the existing Media3 player from the dedicated fullsc
                 Toast.makeText(this,
                     "Не удалось получить видеопоток для Media3. Оставлен исходный плеер.",
                     Toast.LENGTH_LONG).show();
-                android.util.Log.w("RuFilmTV", "Media3 button: no fresh captured media candidate");
+                android.util.Log.w("RuFilmTV", "Media3 button: no media candidate after 55s capture window");
             }
-        }, 1800L);
+        }, 55000L);
     }
 
     // App-level fullscreen fallback: expands the embedded VK/OK iframe itself,
