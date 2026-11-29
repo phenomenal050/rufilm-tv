@@ -775,13 +775,38 @@ once('''        web=new WebView(this);web.setBackgroundColor(bg);''', '''       
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);''', "WebView TV focus");
 
+// Every playback is a separate session. Never reuse URLs, IDs, headers or pending intents.
+private void clearCapturedMediaState(String reason) {
+    synchronized (mediaCaptureLock) {
+        capturedMediaUrl = null;
+        capturedMediaReferer = null;
+        capturedMediaUserAgent = null;
+        capturedMediaHeaders.clear();
+        capturedOkVideoUrl = null;
+        capturedOkAudioUrl = null;
+        capturedOkId = null;
+        selectedOkTrackId = null;
+        capturedMediaAt = 0L;
+        capturedMediaPriority = 0;
+    }
+    mxPlayIntentUntil = 0L;
+    mxOfferTriggered = false;
+    lastNativePlayerLaunchAt = 0L;
+    nativePlayerLaunching = false;
+    playerMode = "original";
+    if (web != null) {
+        web.evaluateJavascript("(function(){function clear(w,n){if(n>6)return;try{w.postMessage({__rufilmClearOkCapture:true},'*');for(var i=0;i<w.frames.length;i++)clear(w.frames[i],n+1);}catch(e){}}clear(window,0);return true;})()", null);
+    }
+    android.util.Log.i("RuFilmTV-DIAG", "Playback capture state cleared: " + reason);
+}
+
 # Release the launch guard when returning from NativePlayerActivity.
 # MainActivity receives onResume after the native player is closed.
 resume = re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)', s)
 if resume:
     body_end = resume.end()
     if 'nativePlayerLaunching = false;' not in s[body_end:body_end + 220]:
-        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            synchronized (mediaCaptureLock) {\n                if (capturedOkId != null && capturedOkVideoUrl != null) {\n                    // OK.ru reuses the same buffered video request after Media3 exits.\n                    // Keep that video URL for this content id, but never reuse the old audio URL.\n                    capturedOkAudioUrl = null;\n                    capturedMediaAt = 0L;\n                    android.util.Log.i(\"RuFilmTV\", \"Retained OK video track id=\" + capturedOkId + \"; cleared old audio; waiting for fresh audio track\");\n                } else {\n                    capturedMediaUrl = null;\n                    capturedMediaReferer = null;\n                    capturedMediaUserAgent = null;\n                    capturedMediaHeaders.clear();\n                    capturedOkVideoUrl = null;\n                    capturedOkAudioUrl = null;\n                    capturedOkId = null;\n                    capturedMediaAt = 0L;\n                    capturedMediaPriority = 0;\n                    android.util.Log.i(\"RuFilmTV\", \"Cleared previous non-OK or incomplete media capture\");\n                }\n            }\n            mxPlayIntentUntil = 0L;\n            mxOfferTriggered = false;\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
+        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            if (customView != null) hideCustomView();\n            clearCapturedMediaState("native player exit");\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
 else:
     class_end = s.rfind('}')
     if class_end < 0:
@@ -1376,7 +1401,7 @@ once("private Button cleanButton, filterButton, playerButton;",
      "private Button cleanButton, filterButton, playerButton, moreButton, refreshButton;",
      "app menu button field")
 once('        Button search=button("⌕",true);',
-     '        moreButton=button("Ещё",false); moreButton.setTextSize(10);\n        moreButton.setOnClickListener(v->showAppMenu());\n        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(58),dp(42));mp.leftMargin=dp(5);header.addView(moreButton,mp);\n        refreshButton=button("↻",false); refreshButton.setTextSize(21);\n        refreshButton.setContentDescription("Обновить страницу");\n        refreshButton.setOnClickListener(v->{ if(web!=null){ web.reload(); web.requestFocus(); } });\n        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(42),dp(42));rp.leftMargin=dp(5);header.addView(refreshButton,rp);\n        Button search=button("⌕",true);',
+     '        moreButton=button("Ещё",false); moreButton.setTextSize(10);\n        moreButton.setOnClickListener(v->showAppMenu());\n        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(58),dp(42));mp.leftMargin=dp(5);header.addView(moreButton,mp);\n        refreshButton=button("↻",false); refreshButton.setTextSize(21);\n        refreshButton.setContentDescription("Обновить страницу");\n        refreshButton.setOnClickListener(v->{ clearCapturedMediaState("page refresh"); if(web!=null){ web.reload(); web.requestFocus(); } });\n        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(42),dp(42));rp.leftMargin=dp(5);header.addView(refreshButton,rp);\n        Button search=button("⌕",true);',
      "app menu and refresh button")
 once("    private void showPlayerDialog() {",
      '''    private int getAudioSyncOffsetMs() {
