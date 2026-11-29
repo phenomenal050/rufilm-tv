@@ -74,7 +74,7 @@ java = r"""
                 "function send(u,k){try{if(!u||!(u.indexOf('https://')===0||u.indexOf('http://')===0))return;" +
                 "var x=u.toLowerCase(),ok=false;['.m3u8','.mpd','.mp4','.m4v','.webm'].forEach(function(e){" +
                 "var p=x.indexOf(e);if(p>=0&&(p+e.length===x.length||['?','&','#'].indexOf(x.charAt(p+e.length))>=0))ok=true;});" +
-                "var okChunk=/^https?:\\/\\/[^/]*\\.vkuser\\.net\\/\\?(?=[^#]*[?&]bytes=)(?=[^#]*[?&]sig=)(?=[^#]*[?&]id=)(?=[^#]*[?&]ct=(?:11|12)(?:&|#|$))/.test(x);" +
+                "var okChunk=/^https?:\\/\\/[^/]*\\.vkuser\\.net\\/\\?(?=[^#]*[?&]bytes=)(?=[^#]*[?&]sig=)(?=[^#]*[?&]id=)(?=[^#]*[?&](?:ct=(?:11|12)|type=(?:2|3|4))(?:&|#|$))/.test(x);" +
                 "var okDash=/^https?:\\/\\/[^/]*\\.vkuser\\.net\\/\\?(?=[^#]*[?&]sig=)(?=[^#]*[?&]id=)(?=[^#]*[?&]ct=6(?:&|#|$))/.test(x);" +
                 "if(!ok&&!okChunk&&!okDash)return;if(okChunk&&Date.now()<__rfOkIntentUntil)__rfSelectOk();var o=window.RuFilmCapture;if(o&&o.postMessage)o.postMessage(JSON.stringify({" +
                 "function walk(v,d,k){if(d>4||v==null)return;if(typeof v==='string'){extract(v,k,d+1);return;}" +
