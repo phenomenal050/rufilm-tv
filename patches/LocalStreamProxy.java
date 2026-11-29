@@ -20,8 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -41,7 +39,6 @@ public final class LocalStreamProxy {
     private static volatile String sessionToken;
     private static volatile int localPort;
     private static volatile Map<String, String> sessionHeaders = new ConcurrentHashMap<>();
-    private static final Set<Socket> activeClients = ConcurrentHashMap.newKeySet();
 
     private LocalStreamProxy() {}
 
@@ -62,31 +59,11 @@ public final class LocalStreamProxy {
         return makeProxyUrl(sourceUrl);
     }
 
-    /** Stop the loopback proxy session belonging to this playback Activity. */
-    public static synchronized void stop(String proxyUrl) {
-        if (proxyUrl == null || sessionToken == null) return;
-        String token;
-        try { token = Uri.parse(proxyUrl).getLastPathSegment(); }
-        catch (Exception ignored) { return; }
-        if (token == null || !token.equals(sessionToken)) return;
-        Log.i(TAG, "Stopping playback proxy session");
-        ServerSocket oldServer = server;
-        server = null;
-        if (oldServer != null) try { oldServer.close(); } catch (IOException ignored) { }
-        for (Socket client : activeClients) try { client.close(); } catch (IOException ignored) { }
-        activeClients.clear();
-        sessionHeaders.clear();
-        sessionToken = null;
-        localPort = 0;
-        acceptThread = null;
-    }
-
     private static void acceptLoop(ServerSocket socket) {
         while (!socket.isClosed()) {
             try {
                 Socket client = socket.accept();
                 client.setSoTimeout(30000);
-                activeClients.add(client);
                 Thread worker = new Thread(() -> handle(client), "RuFilmTV-ProxyClient");
                 worker.setDaemon(true);
                 worker.start();
@@ -272,7 +249,6 @@ public final class LocalStreamProxy {
             Log.w(TAG, "Proxy request failed", e);
             try { writeError(client.getOutputStream(), 502, "Bad Gateway"); } catch (Exception ignored) {}
         } finally {
-            activeClients.remove(client);
             if (upstream != null) upstream.disconnect();
         }
     }
@@ -376,7 +352,7 @@ public final class LocalStreamProxy {
     }
     private static String withOkBytes(String target, long start, long end) throws IOException {
         Matcher m = Pattern.compile("([?&]bytes=)[^&]*").matcher(target);
-        if (!m.find()) return Uri.parse(target).buildUpon().appendQueryParameter("bytes", start + "-" + end).build().toString();
+        if (!m.find()) throw new IOException("OK CDN URL has no bytes parameter");
         return m.replaceFirst(Matcher.quoteReplacement(m.group(1) + start + "-" + end));
     }
     private static HttpURLConnection openOkChunk(String target, long start, long end) throws IOException {
