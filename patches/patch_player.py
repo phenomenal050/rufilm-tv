@@ -1346,7 +1346,7 @@ once("    private void showPlayerDialog() {",
     }
 
     private void showPlayerDialog() {''',
-     "playback session reset helper")per")
+     "playback session reset helper")
 once("    private void showPlayerDialog() {",
      '''    private int getAudioSyncOffsetMs() {
         return getSharedPreferences("rufilm_audio_sync", MODE_PRIVATE).getInt("offset_ms", -275);
