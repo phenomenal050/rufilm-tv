@@ -28,7 +28,7 @@ once(
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
     '        videoFullscreenButton=button("⛶",true);videoFullscreenButton.setTextSize(20);\n'
     '        videoFullscreenButton.setContentDescription("Открыть видео на весь экран");\n'
-    '        videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());\n'
+    '        videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());\n'
     '        LinearLayout.LayoutParams vfp=new LinearLayout.LayoutParams(dp(48),dp(42));vfp.leftMargin=dp(6);header.addView(videoFullscreenButton,vfp);\n'
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
     "fullscreen header button")
@@ -91,6 +91,7 @@ methods = r'''    private void startMedia3FromFullscreenButton() {
                 "if(!target&&frames.length>1)return false;" +
                 "if(!target&&videos.length===1)target=videos[0];" +
                 "if(!target)return false;" +
+                "target.setAttribute('data-rufilm-app-video-fullscreen','1');" +
                 "target.scrollIntoView({block:'center',inline:'center'});" +
                 "var st=document.createElement('style');st.id='rufilm-app-video-fullscreen-style';" +
                 "st.textContent='html,body{background:#000!important;overflow:hidden!important}iframe[data-rufilm-app-video-fullscreen=\\\"1\\\"],video[data-rufilm-app-video-fullscreen=\\\"1\\\"]{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;min-width:100vw!important;min-height:100vh!important;margin:0!important;border:0!important;z-index:2147483647!important;object-fit:contain!important}';" +
@@ -99,6 +100,31 @@ methods = r'''    private void startMedia3FromFullscreenButton() {
             web.evaluateJavascript(js, null);
             web.requestFocus();
         }, 120L);
+    }
+
+    private void installOkDoubleTapFullscreenSupport() {
+        if (web == null) return;
+        web.setOnTouchListener((v, event) -> {
+            if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                v.requestFocus();
+                v.requestFocusFromTouch();
+            } else if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
+                final float x = event.getX() / Math.max(0.1f, web.getScale());
+                final float y = event.getY() / Math.max(0.1f, web.getScale());
+                String js = "(function(x,y){try{" +
+                    "var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var u=(f.src||f.getAttribute('src')||'').toLowerCase(),r=f.getBoundingClientRect(),s=getComputedStyle(f);return (u.indexOf('ok.ru')>=0||u.indexOf('ok.me')>=0||u.indexOf('okcdn.ru')>=0)&&r.width>160&&r.height>90&&s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity||1)>0;});" +
+                    "var f=null;for(var i=0;i<fs.length;i++){var r=fs[i].getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){f=fs[i];break;}}if(!f)return false;" +
+                    "var r=f.getBoundingClientRect(),cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;" +
+                    "if(Math.abs(x-cx)>r.width*.22||Math.abs(y-cy)>r.height*.22){window.__rufilmOkLastTap=null;return false;}" +
+                    "var now=Date.now(),p=window.__rufilmOkLastTap,ok=!!p&&p.frame===f&&now-p.time<480&&Math.hypot(x-p.x,y-p.y)<65;" +
+                    "window.__rufilmOkLastTap={frame:f,time:now,x:x,y:y};if(ok){window.__rufilmLastActiveFrame=f;window.__rufilmOkLastTap=null;return true;}return false;" +
+                    "}catch(e){return false;}})(" + x + "," + y + ")";
+                web.evaluateJavascript(js, value -> {
+                    if ("true".equals(value) && !isFinishing() && !videoFullscreenMode) enterVideoFullscreenMode();
+                });
+            }
+            return false;
+        });
     }
 
     private void exitVideoFullscreenMode() {
@@ -125,5 +151,12 @@ once(
     "    @Override public void onBackPressed(){if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}",
     "    @Override public void onBackPressed(){if(videoFullscreenMode){exitVideoFullscreenMode();return;}if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}",
     "back exits app fullscreen")
+
+# Install OK.ru double-tap fullscreen after each page load, once the WebView exists.
+ok_tap_hook = "MainActivity.this.installEpisodeSelectorSupport();"
+if ok_tap_hook not in s:
+    raise SystemExit("Could not find onPageFinished hook for OK.ru double-tap support.")
+s = s.replace(ok_tap_hook, ok_tap_hook + "\\n                MainActivity.this.installOkDoubleTapFullscreenSupport();", 1)
+
 p.write_text(s, encoding="utf-8")
 print("Applied app-level video fullscreen button to", p)
