@@ -20,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -40,8 +39,6 @@ public final class LocalStreamProxy {
     private static volatile String sessionToken;
     private static volatile int localPort;
     private static volatile Map<String, String> sessionHeaders = new ConcurrentHashMap<>();
-    private static final Set<Socket> activeClients = ConcurrentHashMap.newKeySet();
-    private static final Set<HttpURLConnection> activeUpstreams = ConcurrentHashMap.newKeySet();
 
     private LocalStreamProxy() {}
 
@@ -62,46 +59,11 @@ public final class LocalStreamProxy {
         return makeProxyUrl(sourceUrl);
     }
 
-    /**
-     * Stop only the proxy session represented by the supplied loopback URL.
-     * A stale Activity therefore cannot tear down a newer playback session.
-     */
-    public static synchronized void stop(String proxyUrl) {
-        if (proxyUrl == null || sessionToken == null) return;
-        String token;
-        try {
-            token = Uri.parse(proxyUrl).getLastPathSegment();
-        } catch (Exception ignored) {
-            return;
-        }
-        if (token == null || !token.equals(sessionToken)) return;
-
-        Log.i(TAG, "Stopping playback proxy session");
-        ServerSocket oldServer = server;
-        server = null;
-        if (oldServer != null) {
-            try { oldServer.close(); } catch (IOException ignored) { }
-        }
-        for (Socket client : activeClients) {
-            try { client.close(); } catch (IOException ignored) { }
-        }
-        for (HttpURLConnection connection : activeUpstreams) {
-            try { connection.disconnect(); } catch (Exception ignored) { }
-        }
-        activeClients.clear();
-        activeUpstreams.clear();
-        sessionHeaders = new ConcurrentHashMap<>();
-        sessionToken = null;
-        localPort = 0;
-        acceptThread = null;
-    }
-
     private static void acceptLoop(ServerSocket socket) {
         while (!socket.isClosed()) {
             try {
                 Socket client = socket.accept();
                 client.setSoTimeout(30000);
-                activeClients.add(client);
                 Thread worker = new Thread(() -> handle(client), "RuFilmTV-ProxyClient");
                 worker.setDaemon(true);
                 worker.start();
@@ -149,24 +111,12 @@ public final class LocalStreamProxy {
             if (target == null || !(target.startsWith("http://") || target.startsWith("https://"))) {
                 writeError(output, 400, "Invalid upstream URL"); return;
             }
-            // DASH SegmentBase clients may append OK.ru's byte window to the rewritten
-            // local BaseURL. Move that parameter back onto the signed upstream URL.
-            String appendedBytes = local.getQueryParameter("bytes");
-            if (appendedBytes != null && !appendedBytes.isEmpty()) {
-                try {
-                    Uri targetUri = Uri.parse(target);
-                    if (targetUri.getQueryParameter("bytes") == null) {
-                        target = targetUri.buildUpon().appendQueryParameter("bytes", appendedBytes).build().toString();
-                    }
-                } catch (Exception ignored) { }
-            }
             // OK/VK CDN delivers signed MP4 tracks as byte windows encoded in
-            // the URL query. Present them as a range-addressable resource to external players.
+            // the URL query. Present those windows as one continuous file to Media3.
             if ("GET".equals(method) && isOkChunkUrl(target) &&
                     handleOkChunkedMedia(target, incoming, output)) return;
 
             upstream = (HttpURLConnection) new URL(target).openConnection();
-            activeUpstreams.add(upstream);
             upstream.setInstanceFollowRedirects(true);
             upstream.setConnectTimeout(20000);
             upstream.setReadTimeout(90000);
@@ -299,11 +249,7 @@ public final class LocalStreamProxy {
             Log.w(TAG, "Proxy request failed", e);
             try { writeError(client.getOutputStream(), 502, "Bad Gateway"); } catch (Exception ignored) {}
         } finally {
-            if (upstream != null) {
-                activeUpstreams.remove(upstream);
-                upstream.disconnect();
-            }
-            activeClients.remove(client);
+            if (upstream != null) upstream.disconnect();
         }
     }
 
@@ -335,9 +281,7 @@ public final class LocalStreamProxy {
         Matcher bm = base.matcher(mpd);
         StringBuffer b = new StringBuffer();
         while (bm.find()) {
-            // MPD XML encodes query separators as &amp;; decode before resolving the signed URL.
-            String reference = bm.group(2).trim().replace("&amp;", "&");
-            String absolute = new URL(new URL(baseUrl), reference).toExternalForm();
+            String absolute = new URL(new URL(baseUrl), bm.group(2).trim()).toExternalForm();
             bm.appendReplacement(b, Matcher.quoteReplacement(bm.group(1) + makeProxyUrl(absolute) + bm.group(3)));
         }
         bm.appendTail(b);
@@ -400,27 +344,22 @@ public final class LocalStreamProxy {
     private static boolean isOkChunkUrl(String target) {
         try {
             Uri u = Uri.parse(target); String host = u.getHost();
-            String contentType = u.getQueryParameter("ct");
             return host != null && host.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") &&
-                u.getQueryParameter("sig") != null && u.getQueryParameter("id") != null &&
-                ("11".equals(contentType) || "12".equals(contentType));
+                u.getQueryParameter("bytes") != null && u.getQueryParameter("sig") != null &&
+                u.getQueryParameter("id") != null &&
+                ("2".equals(u.getQueryParameter("type")) || "3".equals(u.getQueryParameter("type")) || "4".equals(u.getQueryParameter("type")));
         } catch (Exception ignored) { return false; }
     }
     private static String withOkBytes(String target, long start, long end) throws IOException {
         Matcher m = Pattern.compile("([?&]bytes=)[^&]*").matcher(target);
-        String value = start + "-" + end;
-        if (!m.find()) {
-            Uri u = Uri.parse(target);
-            return u.buildUpon().appendQueryParameter("bytes", value).build().toString();
-        }
-        return m.replaceFirst(Matcher.quoteReplacement(m.group(1) + value));
+        if (!m.find()) throw new IOException("OK CDN URL has no bytes parameter");
+        return m.replaceFirst(Matcher.quoteReplacement(m.group(1) + start + "-" + end));
     }
     private static HttpURLConnection openOkChunk(String target, long start, long end) throws IOException {
         String chunkUrl = withOkBytes(target, start, end);
         HttpURLConnection c = (HttpURLConnection)new URL(chunkUrl).openConnection();
         c.setInstanceFollowRedirects(true); c.setConnectTimeout(20000); c.setReadTimeout(90000);
         c.setUseCaches(false); c.setRequestMethod("GET");
-        activeUpstreams.add(c);
         c.setRequestProperty("Connection", "close"); c.setRequestProperty("Accept-Encoding", "identity");
         for (Map.Entry<String,String> h : sessionHeaders.entrySet()) {
             String k=h.getKey(); if(k==null||h.getValue()==null)continue;
@@ -437,12 +376,6 @@ public final class LocalStreamProxy {
         } catch(Exception ignored) {}
         return c;
     }
-    private static void disconnectTracked(HttpURLConnection connection) {
-        if (connection == null) return;
-        activeUpstreams.remove(connection);
-        connection.disconnect();
-    }
-
     private static long[] parseOkContentRange(String value) {
         if(value==null)return null;
         Matcher m=Pattern.compile("(?i)bytes\\s+(\\d+)-(\\d+)/(\\d+)").matcher(value.trim());
@@ -456,40 +389,30 @@ public final class LocalStreamProxy {
             if(n<0)throw new IOException("OK CDN ended a byte window early");out.write(buffer,0,n);left-=n;}
     }
     private static boolean handleOkChunkedMedia(String target,Map<String,String> incoming,OutputStream output)throws IOException {
-        long start=0L,end=-1L; String range=incoming.get("range"); boolean queryRange=false;
+        long start=0L,end=-1L; String range=incoming.get("range");
         if(range!=null){Matcher rm=Pattern.compile("(?i)bytes=(\\d+)-(\\d*)").matcher(range.trim());
             if(!rm.matches())return false;
             try{start=Long.parseLong(rm.group(1));if(!rm.group(2).isEmpty())end=Long.parseLong(rm.group(2));}
             catch(Exception ignored){return false;}}
-        else {
-            String bytes=Uri.parse(target).getQueryParameter("bytes");
-            if(bytes!=null){
-                Matcher bm=Pattern.compile("(\\d+)-(\\d*)").matcher(bytes.trim());
-                if(!bm.matches())return false;
-                try{start=Long.parseLong(bm.group(1));if(!bm.group(2).isEmpty())end=Long.parseLong(bm.group(2));}
-                catch(Exception ignored){return false;}
-                queryRange=true;
-            }
-        }
         HttpURLConnection current=null; boolean sent=false;
         try{
             long askEnd=end>=0?end:start+OK_CHUNK_SIZE-1L;
             current=openOkChunk(target,start,askEnd); int code=current.getResponseCode();
             long[] win=parseOkContentRange(current.getHeaderField("Content-Range"));
-            if(code<200||code>=300||win==null||win[0]!=start){disconnectTracked(current);return false;}
-            long total=win[2]; if(start>=total){disconnectTracked(current);writeError(output,416,"Range Not Satisfiable");return true;}
+            if(code<200||code>=300||win==null||win[0]!=start){current.disconnect();return false;}
+            long total=win[2]; if(start>=total){current.disconnect();writeError(output,416,"Range Not Satisfiable");return true;}
             long finalEnd=end>=0?Math.min(end,total-1L):total-1L;
-            String type=current.getContentType(); int localStatus=(range==null && !queryRange)?200:206;
+            String type=current.getContentType(); int localStatus=range==null?200:206;
             writeAscii(output,"HTTP/1.1 "+localStatus+(localStatus==206?" Partial Content":" OK")+"\r\n");
             if(type!=null)writeAscii(output,"Content-Type: "+type+"\r\n");
             writeAscii(output,"Accept-Ranges: bytes\r\nContent-Length: "+(finalEnd-start+1L)+"\r\n");
-            if(localStatus==206 || queryRange)writeAscii(output,"Content-Range: bytes "+start+"-"+finalEnd+"/"+total+"\r\n");
+            if(localStatus==206)writeAscii(output,"Content-Range: bytes "+start+"-"+finalEnd+"/"+total+"\r\n");
             writeAscii(output,"Cache-Control: no-store\r\nConnection: close\r\n\r\n"); output.flush(); sent=true;
             long cursor=start;
             while(cursor<=finalEnd){
                 long chunkEnd=Math.min(win[1],finalEnd); InputStream body=current.getInputStream();
                 try{copyOkBytes(body,output,chunkEnd-cursor+1L);}
-                finally{try{body.close();}catch(Exception ignored){}disconnectTracked(current);}
+                finally{try{body.close();}catch(Exception ignored){}current.disconnect();}
                 cursor=chunkEnd+1L;if(cursor>finalEnd)break;
                 long nextEnd=Math.min(cursor+OK_CHUNK_SIZE-1L,finalEnd);
                 current=openOkChunk(target,cursor,nextEnd);int nextCode=current.getResponseCode();
@@ -501,9 +424,9 @@ public final class LocalStreamProxy {
             return true;
         }catch(Exception e){
             if(sent){Log.w(TAG,"OK CDN range continuation failed",e);try{output.flush();}catch(Exception ignored){}return true;}
-            if(current!=null)disconnectTracked(current);
+            if(current!=null)current.disconnect();
             if(e instanceof IOException)throw(IOException)e;throw new IOException("OK CDN bridge failed",e);
-        }finally{if(current!=null)disconnectTracked(current);}
+        }finally{if(current!=null)current.disconnect();}
     }
 
     private static void writeError(OutputStream out, int code, String reason) throws IOException {
