@@ -49,14 +49,21 @@ public final class LocalStreamProxy {
             ServerSocket socket = new ServerSocket(0, 24, InetAddress.getByName("127.0.0.1"));
             server = socket;
             localPort = socket.getLocalPort();
-            sessionToken = UUID.randomUUID().toString().replace("-", "");
             acceptThread = new Thread(() -> acceptLoop(socket), "RuFilmTV-StreamProxy");
             acceptThread.setDaemon(true);
             acceptThread.start();
         }
+        // Every media handoff receives a fresh token: URLs from prior pages/sessions stop working.
+        sessionToken = UUID.randomUUID().toString().replace("-", "");
         sessionHeaders = new ConcurrentHashMap<>();
         if (headers != null) sessionHeaders.putAll(headers);
         return makeProxyUrl(sourceUrl);
+    }
+
+    public static synchronized void invalidateSession() {
+        sessionToken = UUID.randomUUID().toString().replace("-", "");
+        sessionHeaders = new ConcurrentHashMap<>();
+        Log.i(TAG, "Invalidated previous Media3 proxy session");
     }
 
     private static void acceptLoop(ServerSocket socket) {

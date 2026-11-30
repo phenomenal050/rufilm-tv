@@ -25,6 +25,8 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private String capturedOkId = null;
     private long capturedMediaAt = 0L;
     private int capturedMediaPriority = 0; // HLS/DASH manifests outrank individual MP4 fragments.
+    private String capturedMediaPageUrl = null;
+    private long mediaCaptureGeneration = 0L;
     private long lastNativePlayerLaunchAt = 0L;
     private boolean nativePlayerLaunching = false;''', "media fields")
 
@@ -138,9 +140,56 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     }
 
     // Capture HLS/DASH manifests and the request headers used by the WebView.
+    private boolean isOkRuPageUrl(String value) {
+        if (value == null || value.isEmpty()) return false;
+        try {
+            String host = Uri.parse(value).getHost();
+            if (host == null) return false;
+            host = host.toLowerCase(Locale.ROOT);
+            return host.equals("ok.ru") || host.endsWith(".ok.ru") ||
+                    host.equals("odnoklassniki.ru") || host.endsWith(".odnoklassniki.ru");
+        } catch (Exception ignored) { return false; }
+    }
+
+    private void resetCapturedMediaForPageIfNeeded() {
+        String page = null;
+        try { if (web != null) page = web.getUrl(); } catch (Exception ignored) { }
+        if (page == null || page.isEmpty()) return;
+        boolean changed = false;
+        synchronized (mediaCaptureLock) {
+            if (capturedMediaPageUrl == null) {
+                capturedMediaPageUrl = page;
+                return;
+            }
+            if (!page.equals(capturedMediaPageUrl)) {
+                capturedMediaUrl = null;
+                capturedMediaReferer = null;
+                capturedMediaUserAgent = null;
+                capturedMediaHeaders.clear();
+                capturedOkVideoUrl = null;
+                capturedOkAudioUrl = null;
+                capturedOkId = null;
+                capturedOkPageUrl = null;
+                capturedMediaMimeType = null;
+                capturedMediaAt = 0L;
+                capturedMediaPriority = 0;
+                capturedMediaPageUrl = page;
+                mediaCaptureGeneration++;
+                changed = true;
+                android.util.Log.i("RuFilmTV-DIAG", "Reset media state for new page generation=" + mediaCaptureGeneration);
+            }
+        }
+        if (changed) {
+            mxPlayIntentUntil = 0L;
+            mxOfferTriggered = false;
+            LocalStreamProxy.invalidateSession();
+        }
+    }
+
     private void captureMediaRequest(WebResourceRequest request) {
         if (request == null || request.getUrl() == null ||
                 !"GET".equalsIgnoreCase(request.getMethod())) return;
+        resetCapturedMediaForPageIfNeeded();
         String url = request.getUrl().toString();
         String lower = url.toLowerCase(Locale.ROOT);
         String mediaPath = request.getUrl().getPath();
@@ -210,6 +259,13 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         int priority = playlist ? 3 : 1;
         synchronized (mediaCaptureLock) {
             long now = System.currentTimeMillis();
+            if (capturedMediaMimeType != null && isOkRuPageUrl(capturedMediaReferer) && !isOkRuPageUrl(referer)) {
+                capturedMediaUrl = null; capturedMediaReferer = null; capturedMediaUserAgent = null;
+                capturedMediaHeaders.clear(); capturedMediaMimeType = null;
+                capturedOkVideoUrl = null; capturedOkAudioUrl = null; capturedOkId = null; capturedOkPageUrl = null;
+                capturedMediaAt = 0L; capturedMediaPriority = 0;
+                android.util.Log.i("RuFilmTV-DIAG", "Discarded OK.ru extractor source after switching provider");
+            }
             if (capturedOkId != null) {
                 capturedOkId = null; capturedOkVideoUrl = null; capturedOkAudioUrl = null;
                 capturedMediaPriority = 0;
@@ -261,6 +317,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     }
 
     private void captureMxMedia(String rawUrl, String referer, String userAgent) {
+        resetCapturedMediaForPageIfNeeded();
         if (rawUrl == null || !(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) return;
         String lower = rawUrl.toLowerCase(Locale.ROOT);
         String mediaPath = Uri.parse(rawUrl).getPath();
@@ -317,6 +374,13 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         int priority = (lower.contains(".m3u8") || lower.contains(".mpd")) ? 3 : 1;
         synchronized (mediaCaptureLock) {
             long now = System.currentTimeMillis();
+            if (capturedMediaMimeType != null && isOkRuPageUrl(capturedMediaReferer) && !isOkRuPageUrl(referer)) {
+                capturedMediaUrl = null; capturedMediaReferer = null; capturedMediaUserAgent = null;
+                capturedMediaHeaders.clear(); capturedMediaMimeType = null;
+                capturedOkVideoUrl = null; capturedOkAudioUrl = null; capturedOkId = null; capturedOkPageUrl = null;
+                capturedMediaAt = 0L; capturedMediaPriority = 0;
+                android.util.Log.i("RuFilmTV-DIAG", "Discarded OK.ru extractor source after JS provider switch");
+            }
             if (capturedOkId != null) {
                 capturedOkId = null; capturedOkVideoUrl = null; capturedOkAudioUrl = null;
                 capturedMediaPriority = 0;
@@ -372,8 +436,11 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         final HashMap<String, String> headers;
         synchronized (mediaCaptureLock) {
             long now = System.currentTimeMillis();
+            String activePage = null;
+            try { if (web != null) activePage = web.getUrl(); } catch (Exception ignored) { }
             if (!"native".equals(playerMode) || nativePlayerLaunching ||
-                    capturedMediaUrl == null || now - capturedMediaAt > 90000L) return false;
+                    capturedMediaUrl == null || now - capturedMediaAt > 90000L ||
+                    (capturedMediaPageUrl != null && activePage != null && !capturedMediaPageUrl.equals(activePage))) return false;
             if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
                 android.util.Log.w("RuFilmTV", "Waiting for OK.ru audio track before Media3 handoff");
                 return false;
@@ -647,6 +714,8 @@ bridge_fields = '''
                 result.put("userAgent", a.capturedMediaUserAgent);
                 result.put("headers", new org.json.JSONObject(a.capturedMediaHeaders));
                 result.put("capturedAt", a.capturedMediaAt);
+                result.put("pageUrl", a.capturedMediaPageUrl);
+                result.put("generation", a.mediaCaptureGeneration);
                 return result.toString();
             } catch (Exception e) { return "{}"; }
         }

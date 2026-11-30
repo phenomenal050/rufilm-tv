@@ -705,6 +705,7 @@ public class NativePlayerActivity extends Activity {
     @Override protected void onStop() { super.onStop(); releasePlayer(); }
     @Override protected void onDestroy() { releasePlayer(); super.onDestroy(); }
     private void releasePlayer() {
+        LocalStreamProxy.invalidateSession();
         syncHandler.removeCallbacks(syncRunnable);
         assistantHandler.removeCallbacks(updateTimeline);
         assistantHandler.removeCallbacks(hideAssistantRunnable);

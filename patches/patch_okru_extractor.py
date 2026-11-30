@@ -19,7 +19,8 @@ once(
     "    private String capturedOkId = null;",
     "    private String capturedOkId = null;\n"
     "    private String capturedOkPageUrl = null;\n"
-    "    private String capturedMediaMimeType = null;",
+    "    private String capturedMediaMimeType = null;\n"
+    "    private long okExtractorRequestSequence = 0L;",
     "OK.ru extractor state")
 
 # Record the OK.ru player iframe URL even if it is cross-origin and inaccessible to JS.
@@ -72,15 +73,19 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
 
     private void startOkRuExtractorOrFallback() {
         if (web == null) { armMxPlayIntent(); return; }
+        resetCapturedMediaForPageIfNeeded();
         final String pageReferer = web.getUrl() == null ? BASE + "/" : web.getUrl();
+        final long pageGeneration = mediaCaptureGeneration;
+        final long requestSequence = ++okExtractorRequestSequence;
         final String userAgent;
         try { userAgent = web.getSettings().getUserAgentString(); }
         catch (Exception ignored) { armMxPlayIntent(); return; }
         final String js = "(function(){try{" +
-            "var urls=[].slice.call(document.querySelectorAll('iframe')).map(function(f){return f.src||f.getAttribute('src')||'';});" +
-            "urls=urls.filter(function(u){return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(u);});" +
-            "if(urls.length)return urls[0];" +
-            "return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(location.href)?location.href:'';" +
+            "var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var u=f.src||f.getAttribute('src')||'';return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(u);});" +
+            "if(!fs.length)return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(location.href)?location.href:'';" +
+            "if(fs.length===1)return fs[0].src||fs[0].getAttribute('src')||'';" +
+            "fs.forEach(function(f){if(!f.__rufilmOkFocusHook){f.__rufilmOkFocusHook=true;f.addEventListener('focus',function(){window.__rufilmLastFocusedOkIframe=f;},true);}});var active=document.activeElement;if(fs.indexOf(active)>=0)window.__rufilmLastFocusedOkIframe=active;var remembered=fs.indexOf(active)>=0?active:window.__rufilmLastFocusedOkIframe,scored=fs.map(function(f){var r=f.getBoundingClientRect(),s=getComputedStyle(f),visible=r.width>120&&r.height>70&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';if(!visible)return {f:f,score:-1};var score=Math.min(r.width*r.height,10000000);if(f===active||f.matches(':focus'))score+=1000000000000;var n=f.parentElement;for(var k=0;k<5&&n;k++,n=n.parentElement){var c=((n.className&&String(n.className))||'')+' '+(n.getAttribute('aria-selected')||'')+' '+(n.getAttribute('data-active')||'')+' '+(n.getAttribute('data-selected')||'');if(/active|selected|current|playing/i.test(c)||n.getAttribute('aria-selected')==='true'||n.getAttribute('data-active')==='true'){score+=1000000000;break;}}return {f:f,score:score};});" +
+            "scored.sort(function(a,b){return b.score-a.score;});if(scored[0].score<0)return '__AMBIGUOUS__';if(scored.length>1&&scored[0].score===scored[1].score)return '__AMBIGUOUS__';return scored[0].f.src||scored[0].f.getAttribute('src')||'';" +
             "}catch(e){return '';}})()";
         web.evaluateJavascript(js, value -> {
             String candidate = "";
@@ -88,9 +93,22 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
                 Object decoded = new org.json.JSONTokener(value == null ? "\"\"" : value).nextValue();
                 if (decoded instanceof String) candidate = (String) decoded;
             } catch (Exception ignored) { }
-            if (candidate.isEmpty()) synchronized (mediaCaptureLock) { candidate = capturedOkPageUrl; }
+            if ("__AMBIGUOUS__".equals(candidate)) {
+                android.util.Log.w("RuFilmTV-OKExtractor", "Several OK.ru players are visible; refusing to guess the episode");
+                Toast.makeText(MainActivity.this, "Не удалось определить выбранную серию OK.ru. Сфокусируйте нужный оригинальный плеер и повторите.", Toast.LENGTH_LONG).show();
+                return;
+            }
             if (candidate == null || candidate.isEmpty()) {
-                android.util.Log.i("RuFilmTV-OKExtractor", "No OK.ru page URL; falling back to WebView network capture");
+                synchronized (mediaCaptureLock) {
+                    if (capturedMediaMimeType != null && isOkRuPageUrl(capturedMediaReferer)) {
+                        capturedMediaUrl = null; capturedMediaReferer = null; capturedMediaUserAgent = null;
+                        capturedMediaHeaders.clear(); capturedMediaMimeType = null;
+                        capturedOkVideoUrl = null; capturedOkAudioUrl = null; capturedOkId = null; capturedOkPageUrl = null;
+                        capturedMediaAt = 0L; capturedMediaPriority = 0;
+                        LocalStreamProxy.invalidateSession();
+                    }
+                }
+                android.util.Log.i("RuFilmTV-OKExtractor", "No OK.ru iframe on current page; using only current-page media capture");
                 armMxPlayIntent();
                 return;
             }
@@ -107,6 +125,11 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
                 OkRuExtractor.Result result = OkRuExtractor.extract(okPage, requestHeaders);
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
+                    if (extractionSequence != okExtractorRequestSequence || extractionGeneration != mediaCaptureGeneration ||
+                            web == null || !pageReferer.equals(web.getUrl())) {
+                        android.util.Log.i("RuFilmTV-OKExtractor", "Discarded result from an obsolete page/episode selection");
+                        return;
+                    }
                     if (result == null) {
                         android.util.Log.w("RuFilmTV-OKExtractor", "No supported format; using existing network capture");
                         armMxPlayIntent();
@@ -130,6 +153,7 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
                         capturedOkId = null;
                         capturedMediaAt = System.currentTimeMillis();
                         capturedMediaPriority = 5;
+                        capturedMediaPageUrl = pageReferer;
                     }
                     android.util.Log.i("RuFilmTV-OKExtractor", "Resolved " + result.mimeType +
                         "; formats=" + result.formatCount + "; title=" + result.title);
