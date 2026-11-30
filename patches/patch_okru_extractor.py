@@ -113,6 +113,8 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
                 return;
             }
             final String okPage = candidate;
+            // A new handoff is a new episode selection: never reuse an earlier OK.ru stream.
+            clearPreviousOkCaptureForSelection(okPage);
             final long extractionGeneration = pageGeneration;
             final long extractionSequence = requestSequence;
             final HashMap<String, String> requestHeaders = new HashMap<>();
@@ -169,5 +171,92 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
 s, count = pattern.subn(lambda match: replacement, s, count=1)
 if count != 1:
     raise SystemExit("Could not replace startMedia3FromFullscreenButton")
+
+# Bind OK.ru CDN capture to the iframe selected for this handoff. This guard is
+# intentionally limited to OK.ru chunks; non-OK providers (including AllohaTV)
+# keep the Beta96 capture path unchanged.
+helper = r"""
+    private boolean isSameOkRuPlayerPage(String referer, String selected) {
+        if (referer == null || referer.isEmpty() || selected == null || selected.isEmpty()) return true;
+        try {
+            Uri a = Uri.parse(referer), b = Uri.parse(selected);
+            String ah = a.getHost(), bh = b.getHost();
+            if (ah == null || bh == null) return true;
+            ah = ah.toLowerCase(Locale.ROOT); bh = bh.toLowerCase(Locale.ROOT);
+            if (!isOkRuPageUrl(ah.equals(bh) ? referer : selected)) return true;
+            String ap = a.getPath(), bp = b.getPath();
+            return ah.equals(bh) && ap != null && bp != null && ap.equals(bp);
+        } catch (Exception ignored) { return true; }
+    }
+
+    private void clearPreviousOkCaptureForSelection(String selectedPage) {
+        boolean clearProxy = false;
+        synchronized (mediaCaptureLock) {
+            boolean hadOkCapture = capturedOkId != null || capturedOkVideoUrl != null ||
+                    capturedOkAudioUrl != null || capturedOkPageUrl != null ||
+                    isOkRuPageUrl(capturedMediaReferer);
+            if (hadOkCapture) {
+                capturedMediaUrl = null;
+                capturedMediaReferer = null;
+                capturedMediaUserAgent = null;
+                capturedMediaHeaders.clear();
+                capturedOkVideoUrl = null;
+                capturedOkAudioUrl = null;
+                capturedOkId = null;
+                capturedMediaMimeType = null;
+                capturedMediaAt = 0L;
+                capturedMediaPriority = 0;
+                clearProxy = true;
+            }
+            capturedOkPageUrl = selectedPage;
+        }
+        mxPlayIntentUntil = 0L;
+        mxOfferTriggered = false;
+        if (clearProxy) LocalStreamProxy.invalidateSession();
+        android.util.Log.i("RuFilmTV-OKExtractor", "Started fresh OK.ru handoff for " +
+                (Uri.parse(selectedPage).getPath()));
+    }
+"""
+if "private void clearPreviousOkCaptureForSelection" not in s:
+    pos = s.find("    private void startMedia3FromFullscreenButton()")
+    if pos < 0: raise SystemExit("Could not locate fullscreen handoff method for helper insertion")
+    s = s[:pos] + helper + "\n" + s[pos:]
+
+# Reject a CDN track only when both referers are OK.ru player pages and their
+# paths do not match the selected iframe. Unknown/non-OK referers remain allowed.
+capture_start = s.find("private void captureMediaRequest")
+capture_end = s.find("private boolean isMxPackageInstalled", capture_start)
+if capture_start < 0 or capture_end <= capture_start: raise SystemExit("captureMediaRequest block missing")
+block = s[capture_start:capture_end]
+guard = """
+        if (okChunk && isOkRuPageUrl(referer) && capturedOkPageUrl != null &&
+                !isSameOkRuPlayerPage(referer, capturedOkPageUrl)) {
+            android.util.Log.i("RuFilmTV-OKExtractor", "Ignored OK CDN track from a different player iframe");
+            return;
+        }
+"""
+if "Ignored OK CDN track from a different player iframe" not in block:
+    marker = "        if (okChunk) {\n            Uri u=Uri.parse(url);"
+    if marker not in block: raise SystemExit("OK CDN capture branch missing")
+    block = block.replace(marker, guard + marker, 1)
+    s = s[:capture_start] + block + s[capture_end:]
+
+js_start = s.find("private void captureMxMedia")
+js_end = s.find("// Media3 is the only playback engine", js_start)
+if js_start < 0 or js_end <= js_start: raise SystemExit("captureMxMedia block missing")
+block = s[js_start:js_end]
+guard_js = """
+        if (okChunk && isOkRuPageUrl(referer) && capturedOkPageUrl != null &&
+                !isSameOkRuPlayerPage(referer, capturedOkPageUrl)) {
+            android.util.Log.i("RuFilmTV-OKExtractor", "Ignored JS OK CDN track from a different player iframe");
+            return;
+        }
+"""
+if "Ignored JS OK CDN track from a different player iframe" not in block:
+    marker = "        if (okChunk) {\n            Uri u=Uri.parse(rawUrl);"
+    if marker not in block: raise SystemExit("JS OK CDN capture branch missing")
+    block = block.replace(marker, guard_js + marker, 1)
+    s = s[:js_start] + block + s[js_end:]
+
 path.write_text(s, encoding="utf-8")
 print("Added yt-dlp-style OK.ru extractor handoff")
