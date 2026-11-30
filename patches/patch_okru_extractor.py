@@ -71,7 +71,13 @@ tracking_method = r'''    private void installOkRuIframeTracking() {
 
 '''
 if "private void installOkRuIframeTracking()" not in s:
-    helper_anchor = "pattern = re.compile(r\"    private void startMedia3FromFullscreenButton\\(\\) \\{.*?\\n    \\}\\n\\n    // App-level fullscreen\", re.DOTALL)"
+    helper_anchor = "pattern = re.compile("
+    helper_index = s.find(helper_anchor)
+    if helper_index < 0:
+        raise SystemExit("Could not find OK.ru extractor method insertion anchor")
+    s = s[:helper_index] + tracking_method + s[helper_index:]
+
+pattern = re.compile(r\"    private void startMedia3FromFullscreenButton\\(\\) \\{.*?\\n    \\}\\n\\n    // App-level fullscreen\", re.DOTALL)"
     if helper_anchor not in s:
         raise SystemExit("Could not find OK.ru extractor method insertion anchor")
     s = s.replace(helper_anchor, tracking_method + helper_anchor, 1)
