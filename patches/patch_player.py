@@ -155,31 +155,40 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         String page = null;
         try { if (web != null) page = web.getUrl(); } catch (Exception ignored) { }
         if (page == null || page.isEmpty()) return;
-        boolean changed = false;
+        boolean invalidateOkSession = false;
         synchronized (mediaCaptureLock) {
             if (capturedMediaPageUrl == null) {
                 capturedMediaPageUrl = page;
                 return;
             }
             if (!page.equals(capturedMediaPageUrl)) {
-                capturedMediaUrl = null;
-                capturedMediaReferer = null;
-                capturedMediaUserAgent = null;
-                capturedMediaHeaders.clear();
-                capturedOkVideoUrl = null;
-                capturedOkAudioUrl = null;
-                capturedOkId = null;
-                capturedOkPageUrl = null;
-                capturedMediaMimeType = null;
-                capturedMediaAt = 0L;
-                capturedMediaPriority = 0;
+                // Preserve the Beta79 capture lifecycle for non-OK providers such as Alloha.
+                // Page-generation invalidation is required for OK.ru because its signed
+                // audio/video tracks can otherwise survive a navigation and be replayed.
+                boolean hadOkSession = capturedOkId != null || capturedOkPageUrl != null ||
+                        isOkRuPageUrl(capturedMediaReferer) || isOkRuPageUrl(page);
                 capturedMediaPageUrl = page;
-                mediaCaptureGeneration++;
-                changed = true;
-                android.util.Log.i("RuFilmTV-DIAG", "Reset media state for new page generation=" + mediaCaptureGeneration);
+                if (hadOkSession) {
+                    capturedMediaUrl = null;
+                    capturedMediaReferer = null;
+                    capturedMediaUserAgent = null;
+                    capturedMediaHeaders.clear();
+                    capturedOkVideoUrl = null;
+                    capturedOkAudioUrl = null;
+                    capturedOkId = null;
+                    capturedOkPageUrl = null;
+                    capturedMediaMimeType = null;
+                    capturedMediaAt = 0L;
+                    capturedMediaPriority = 0;
+                    mediaCaptureGeneration++;
+                    invalidateOkSession = true;
+                    android.util.Log.i("RuFilmTV-DIAG", "Reset OK.ru media state for new page generation=" + mediaCaptureGeneration);
+                } else {
+                    android.util.Log.i("RuFilmTV-DIAG", "Page changed; preserving non-OK provider capture for Beta79 compatibility");
+                }
             }
         }
-        if (changed) {
+        if (invalidateOkSession) {
             mxPlayIntentUntil = 0L;
             mxOfferTriggered = false;
             LocalStreamProxy.invalidateSession();
