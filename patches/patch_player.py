@@ -246,6 +246,16 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             try { userAgent = web.getSettings().getUserAgentString(); } catch (Exception ignored) { }
         }
         if (okChunk) {
+            synchronized (mediaCaptureLock) {
+                if (selectedOkPageUrl != null && !isSameOkRuPlayerPage(referer, selectedOkPageUrl)) {
+                    android.util.Log.i("RuFilmTV-DIAG", "Ignored CDN track from non-selected OK.ru iframe");
+                    return;
+                }
+                if (selectedOkPageUrl != null && capturedMediaMimeType != null) {
+                    android.util.Log.i("RuFilmTV-DIAG", "Kept selected OK.ru extractor source");
+                    return;
+                }
+            }
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
@@ -355,6 +365,16 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
         } catch (Exception ignored) { }
         if (okChunk) {
+            synchronized (mediaCaptureLock) {
+                if (selectedOkPageUrl != null && !isSameOkRuPlayerPage(referer, selectedOkPageUrl)) {
+                    android.util.Log.i("RuFilmTV-DIAG", "Ignored JS CDN track from non-selected OK.ru iframe");
+                    return;
+                }
+                if (selectedOkPageUrl != null && capturedMediaMimeType != null) {
+                    android.util.Log.i("RuFilmTV-DIAG", "Kept selected OK.ru extractor source");
+                    return;
+                }
+            }
             Uri u=Uri.parse(rawUrl);
             String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
