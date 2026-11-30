@@ -227,20 +227,20 @@ if count != 1:
     raise SystemExit("Could not replace startMedia3FromFullscreenButton")
 
 once(
-    "        if (okChunk) {\\n             Uri u=Uri.parse(url); String id=u.getQueryParameter(\"id\"), type=u.getQueryParameter(\"type\");",
-    "        if (okChunk) {\\n             synchronized (mediaCaptureLock) {\\n                 if (selectedOkPageUrl != null && !isSameOkRuPlayerPage(referer, selectedOkPageUrl)) {\\n                     android.util.Log.i(\"RuFilmTV-DIAG\", \"Ignored CDN track from non-selected OK.ru iframe\");\\n                     return;\\n                 }\\n                 if (selectedOkPageUrl != null && capturedMediaMimeType != null) {\\n                     android.util.Log.i(\"RuFilmTV-DIAG\", \"Kept selected OK.ru extractor source\");\\n                     return;\\n                 }\\n             }\\n             Uri u=Uri.parse(url); String id=u.getQueryParameter(\"id\"), type=u.getQueryParameter(\"type\");",
+    "        if (okChunk) {\n             Uri u=Uri.parse(url); String id=u.getQueryParameter(\"id\"), type=u.getQueryParameter(\"type\");",
+    "        if (okChunk) {\n             synchronized (mediaCaptureLock) {\n                 if (selectedOkPageUrl != null && !isSameOkRuPlayerPage(referer, selectedOkPageUrl)) {\n                     android.util.Log.i(\"RuFilmTV-DIAG\", \"Ignored CDN track from non-selected OK.ru iframe\");\n                     return;\n                 }\n                 if (selectedOkPageUrl != null && capturedMediaMimeType != null) {\n                     android.util.Log.i(\"RuFilmTV-DIAG\", \"Kept selected OK.ru extractor source\");\n                     return;\n                 }\n             }\n             Uri u=Uri.parse(url); String id=u.getQueryParameter(\"id\"), type=u.getQueryParameter(\"type\");",
     "selected OK.ru network track filter")
 once(
-    "        if (okChunk) {\\n            Uri u=Uri.parse(rawUrl);",
-    "        if (okChunk) {\\n            synchronized (mediaCaptureLock) {\\n                if (selectedOkPageUrl != null && !isSameOkRuPlayerPage(referer, selectedOkPageUrl)) {\\n                    android.util.Log.i(\"RuFilmTV-DIAG\", \"Ignored JS CDN track from non-selected OK.ru iframe\");\\n                    return;\\n                }\\n                if (selectedOkPageUrl != null && capturedMediaMimeType != null) {\\n                    android.util.Log.i(\"RuFilmTV-DIAG\", \"Kept selected OK.ru extractor source\");\\n                    return;\\n                }\\n            }\\n            Uri u=Uri.parse(rawUrl);",
+    "        if (okChunk) {\n            Uri u=Uri.parse(rawUrl);",
+    "        if (okChunk) {\n            synchronized (mediaCaptureLock) {\n                if (selectedOkPageUrl != null && !isSameOkRuPlayerPage(referer, selectedOkPageUrl)) {\n                    android.util.Log.i(\"RuFilmTV-DIAG\", \"Ignored JS CDN track from non-selected OK.ru iframe\");\n                    return;\n                }\n                if (selectedOkPageUrl != null && capturedMediaMimeType != null) {\n                    android.util.Log.i(\"RuFilmTV-DIAG\", \"Kept selected OK.ru extractor source\");\n                    return;\n                }\n            }\n            Uri u=Uri.parse(rawUrl);",
     "selected OK.ru JS track filter")
 once(
-    "        if (web == null) { armMxPlayIntent(); return; }\\n        resetCapturedMediaForPageIfNeeded();",
-    "        if (web == null) { armMxPlayIntent(); return; }\\n        clearPreviousOkCaptureForNewSelection();\\n        resetCapturedMediaForPageIfNeeded();",
+    "        if (web == null) { armMxPlayIntent(); return; }\n        resetCapturedMediaForPageIfNeeded();",
+    "        if (web == null) { armMxPlayIntent(); return; }\n        clearPreviousOkCaptureForNewSelection();\n        resetCapturedMediaForPageIfNeeded();",
     "clear previous OK.ru capture on handoff")
 once(
     "            final String okPage = candidate;",
-    "            final String okPage = candidate;\\n            synchronized (mediaCaptureLock) {\\n                capturedMediaUrl = null; capturedMediaReferer = null; capturedMediaUserAgent = null;\\n                capturedMediaHeaders.clear(); capturedMediaMimeType = null;\\n                capturedOkVideoUrl = null; capturedOkAudioUrl = null; capturedOkId = null; capturedOkPageUrl = null;\\n                capturedMediaAt = 0L; capturedMediaPriority = 0; capturedMediaPageUrl = pageReferer;\\n                selectedOkPageUrl = okPage;\\n            }",
+    "            final String okPage = candidate;\n            synchronized (mediaCaptureLock) {\n                capturedMediaUrl = null; capturedMediaReferer = null; capturedMediaUserAgent = null;\n                capturedMediaHeaders.clear(); capturedMediaMimeType = null;\n                capturedOkVideoUrl = null; capturedOkAudioUrl = null; capturedOkId = null; capturedOkPageUrl = null;\n                capturedMediaAt = 0L; capturedMediaPriority = 0; capturedMediaPageUrl = pageReferer;\n                selectedOkPageUrl = okPage;\n            }",
     "bind capture to selected OK.ru iframe")
 
 path.write_text(s, encoding="utf-8")
