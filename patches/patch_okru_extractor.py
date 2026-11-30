@@ -63,6 +63,26 @@ once(
     "                if (mimeType != null) intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE, mimeType);",
     "MIME intent")
 
+tracking_method = r'''    private void installOkRuIframeTracking() {
+        if (web == null) return;
+        String js = "(function(){try{function hook(){var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var u=f.src||f.getAttribute('src')||'';return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(u);});fs.forEach(function(f){if(f.__rufilmOkTracked)return;f.__rufilmOkTracked=true;var mark=function(){window.__rufilmLastInteractedOkIframe=f;window.__rufilmLastInteractedOkAt=Date.now();};['pointerdown','mousedown','touchstart','focus'].forEach(function(e){f.addEventListener(e,mark,true);});});}hook();if(!window.__rufilmOkObserver&&document.documentElement){window.__rufilmOkObserver=new MutationObserver(hook);window.__rufilmOkObserver.observe(document.documentElement,{childList:true,subtree:true});}}catch(e){}})()";
+        web.evaluateJavascript(js, null);
+    }
+
+'''
+if "private void installOkRuIframeTracking()" not in s:
+    helper_anchor = "pattern = re.compile(r\"    private void startMedia3FromFullscreenButton\\(\\) \\{.*?\\n    \\}\\n\\n    // App-level fullscreen\", re.DOTALL)"
+    if helper_anchor not in s:
+        raise SystemExit("Could not find OK.ru extractor method insertion anchor")
+    s = s.replace(helper_anchor, tracking_method + helper_anchor, 1)
+
+if "MainActivity.this.installOkRuIframeTracking();" not in s:
+    page_finished = re.search(r'(public\\s+void\\s+onPageFinished\\s*\\([^)]*\\)\\s*\\{)', s)
+    if not page_finished:
+        raise SystemExit("Could not find onPageFinished for OK.ru iframe tracking")
+    insert = page_finished.group(1) + "\\n                MainActivity.this.installOkRuIframeTracking();"
+    s = s[:page_finished.start()] + insert + s[page_finished.end():]
+
 pattern = re.compile(r"    private void startMedia3FromFullscreenButton\(\) \{.*?\n    \}\n\n    // App-level fullscreen", re.DOTALL)
 replacement = r'''    private void startMedia3FromFullscreenButton() {
         if (nativePlayerLaunching) return;
@@ -84,8 +104,7 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
             "var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var u=f.src||f.getAttribute('src')||'';return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(u);});" +
             "if(!fs.length)return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(location.href)?location.href:'';" +
             "if(fs.length===1)return fs[0].src||fs[0].getAttribute('src')||'';" +
-            "fs.forEach(function(f){if(!f.__rufilmOkFocusHook){f.__rufilmOkFocusHook=true;f.addEventListener('focus',function(){window.__rufilmLastFocusedOkIframe=f;},true);}});var active=document.activeElement;if(fs.indexOf(active)>=0)window.__rufilmLastFocusedOkIframe=active;var remembered=fs.indexOf(active)>=0?active:window.__rufilmLastFocusedOkIframe,scored=fs.map(function(f){var r=f.getBoundingClientRect(),s=getComputedStyle(f),visible=r.width>120&&r.height>70&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';if(!visible)return {f:f,score:-1};var score=Math.min(r.width*r.height,10000000);if(f===active||f.matches(':focus'))score+=1000000000000;var n=f.parentElement;for(var k=0;k<5&&n;k++,n=n.parentElement){var c=((n.className&&String(n.className))||'')+' '+(n.getAttribute('aria-selected')||'')+' '+(n.getAttribute('data-active')||'')+' '+(n.getAttribute('data-selected')||'');if(/active|selected|current|playing/i.test(c)||n.getAttribute('aria-selected')==='true'||n.getAttribute('data-active')==='true'){score+=1000000000;break;}}return {f:f,score:score};});" +
-            "scored.sort(function(a,b){return b.score-a.score;});if(scored[0].score<0)return '__AMBIGUOUS__';if(scored.length>1&&scored[0].score===scored[1].score)return '__AMBIGUOUS__';return scored[0].f.src||scored[0].f.getAttribute('src')||'';" +
+            "var active=document.activeElement,remembered=window.__rufilmLastInteractedOkIframe,age=Date.now()-(window.__rufilmLastInteractedOkAt||0);if(remembered&&fs.indexOf(remembered)>=0&&age<300000){var rr=remembered.getBoundingClientRect(),ss=getComputedStyle(remembered);if(rr.width>120&&rr.height>70&&ss.display!=='none'&&ss.visibility!=='hidden'&&ss.opacity!=='0')return remembered.src||remembered.getAttribute('src')||'';}if(fs.indexOf(active)>=0)return active.src||active.getAttribute('src')||'';var visible=fs.filter(function(f){var r=f.getBoundingClientRect(),s=getComputedStyle(f);return r.width>120&&r.height>70&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';});if(visible.length===1)return visible[0].src||visible[0].getAttribute('src')||'';return '__AMBIGUOUS__';" +
             "}catch(e){return '';}})()";
         web.evaluateJavascript(js, value -> {
             String candidate = "";
