@@ -77,18 +77,6 @@ if "private void installOkRuIframeTracking()" not in s:
         raise SystemExit("Could not find OK.ru extractor method insertion anchor")
     s = s[:helper_index] + tracking_method + s[helper_index:]
 
-pattern = re.compile(r\"    private void startMedia3FromFullscreenButton\\(\\) \\{.*?\\n    \\}\\n\\n    // App-level fullscreen\", re.DOTALL)"
-    if helper_anchor not in s:
-        raise SystemExit("Could not find OK.ru extractor method insertion anchor")
-    s = s.replace(helper_anchor, tracking_method + helper_anchor, 1)
-
-if "MainActivity.this.installOkRuIframeTracking();" not in s:
-    page_finished = re.search(r'(public\s+void\s+onPageFinished\s*\([^)]*\)\s*\{)', s)
-    if not page_finished:
-        raise SystemExit("Could not find onPageFinished for OK.ru iframe tracking")
-    insert = page_finished.group(1) + "\n                MainActivity.this.installOkRuIframeTracking();"
-    s = s[:page_finished.start()] + insert + s[page_finished.end():]
-
 pattern = re.compile(r"    private void startMedia3FromFullscreenButton\(\) \{.*?\n    \}\n\n    // App-level fullscreen", re.DOTALL)
 replacement = r'''    private void startMedia3FromFullscreenButton() {
         if (nativePlayerLaunching) return;
