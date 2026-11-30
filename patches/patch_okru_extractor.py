@@ -77,10 +77,10 @@ if "private void installOkRuIframeTracking()" not in s:
     s = s.replace(helper_anchor, tracking_method + helper_anchor, 1)
 
 if "MainActivity.this.installOkRuIframeTracking();" not in s:
-    page_finished = re.search(r'(public\\s+void\\s+onPageFinished\\s*\\([^)]*\\)\\s*\\{)', s)
+    page_finished = re.search(r'(public\s+void\s+onPageFinished\s*\([^)]*\)\s*\{)', s)
     if not page_finished:
         raise SystemExit("Could not find onPageFinished for OK.ru iframe tracking")
-    insert = page_finished.group(1) + "\\n                MainActivity.this.installOkRuIframeTracking();"
+    insert = page_finished.group(1) + "\n                MainActivity.this.installOkRuIframeTracking();"
     s = s[:page_finished.start()] + insert + s[page_finished.end():]
 
 pattern = re.compile(r"    private void startMedia3FromFullscreenButton\(\) \{.*?\n    \}\n\n    // App-level fullscreen", re.DOTALL)
