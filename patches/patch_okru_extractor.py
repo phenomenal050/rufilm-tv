@@ -113,6 +113,8 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
                 return;
             }
             final String okPage = candidate;
+            final long extractionGeneration = pageGeneration;
+            final long extractionSequence = requestSequence;
             final HashMap<String, String> requestHeaders = new HashMap<>();
             requestHeaders.put("User-Agent", userAgent);
             requestHeaders.put("Referer", pageReferer);
