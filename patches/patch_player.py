@@ -440,7 +440,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             try { if (web != null) activePage = web.getUrl(); } catch (Exception ignored) { }
             if (!"native".equals(playerMode) || nativePlayerLaunching ||
                     capturedMediaUrl == null || now - capturedMediaAt > 90000L ||
-                    (capturedMediaPageUrl != null && activePage != null && !capturedMediaPageUrl.equals(activePage))) return false;
+                    ((capturedOkId != null || isOkRuPageUrl(capturedMediaReferer)) &&
+                     capturedMediaPageUrl != null && activePage != null && !capturedMediaPageUrl.equals(activePage))) return false;
             if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
                 android.util.Log.w("RuFilmTV", "Waiting for OK.ru audio track before Media3 handoff");
                 return false;
