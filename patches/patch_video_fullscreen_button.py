@@ -114,6 +114,7 @@ methods = r'''    private void startMedia3FromFullscreenButton() {
                 String js = "(function(x,y){try{" +
                     "var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var u=(f.src||f.getAttribute('src')||'').toLowerCase(),r=f.getBoundingClientRect(),s=getComputedStyle(f);return (u.indexOf('ok.ru')>=0||u.indexOf('ok.me')>=0||u.indexOf('okcdn.ru')>=0)&&r.width>160&&r.height>90&&s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity||1)>0;});" +
                     "var f=null;for(var i=0;i<fs.length;i++){var r=fs[i].getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){f=fs[i];break;}}if(!f)return false;" +
+                    "if(/(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(f.src||'')){window.__rufilmTouchedOkIframe=f;window.__rufilmTouchedOkIframeAt=Date.now();}" +
                     "var r=f.getBoundingClientRect(),cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;" +
                     "if(Math.abs(x-cx)>r.width*.22||Math.abs(y-cy)>r.height*.22){window.__rufilmOkLastTap=null;return false;}" +
                     "var now=Date.now(),p=window.__rufilmOkLastTap;" +
