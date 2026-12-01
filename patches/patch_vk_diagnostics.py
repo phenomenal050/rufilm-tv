@@ -215,11 +215,9 @@ if 'private void logVkPointerEvent(' not in source:
 if 'logVkPointerEvent("WEBVIEW_TOUCH"' not in source:
     web_anchor = '        android.webkit.CookieManager.getInstance().setAcceptCookie(true);'
     web_listener = '''        web.setOnTouchListener((v, event) -> {
+            // Avoid forcing touch focus: WebView/Chromium may scroll a focused
+            // iframe or control into view after an otherwise ordinary tap.
             logVkPointerEvent("WEBVIEW_TOUCH", event, v);
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                v.requestFocus();
-                v.requestFocusFromTouch();
-            }
             return false;
         });
 '''
