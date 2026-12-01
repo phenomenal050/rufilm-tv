@@ -258,5 +258,64 @@ if "Ignored JS OK CDN track from a different player iframe" not in block:
     block = block.replace(marker, guard_js + marker, 1)
     s = s[:js_start] + block + s[js_end:]
 
+
+# Clear stale OK.ru state on every top-level page load, including same-URL refreshes.
+# This deliberately leaves WebView cookies, local storage and non-OK provider state alone.
+reload_helper = r"""
+    private void resetOkRuCaptureForPageReload(String pageUrl) {
+        boolean invalidate = false;
+        synchronized (mediaCaptureLock) {
+            boolean hadOkState = capturedOkPageUrl != null || capturedOkId != null ||
+                    capturedOkVideoUrl != null || capturedOkAudioUrl != null ||
+                    isOkRuPageUrl(capturedMediaReferer);
+            if (!hadOkState) return;
+            capturedMediaUrl = null;
+            capturedMediaReferer = null;
+            capturedMediaUserAgent = null;
+            capturedMediaHeaders.clear();
+            capturedOkVideoUrl = null;
+            capturedOkAudioUrl = null;
+            capturedOkId = null;
+            capturedOkPageUrl = null;
+            capturedMediaMimeType = null;
+            capturedMediaAt = 0L;
+            capturedMediaPriority = 0;
+            capturedMediaPageUrl = pageUrl;
+            mediaCaptureGeneration++;
+            invalidate = true;
+        }
+        if (invalidate) {
+            okExtractorRequestSequence++;
+            mxPlayIntentUntil = 0L;
+            mxOfferTriggered = false;
+            LocalStreamProxy.invalidateSession();
+            android.util.Log.i("RuFilmTV-OKExtractor",
+                    "Cleared stale OK.ru capture after page reload; generation=" + mediaCaptureGeneration);
+        }
+    }
+"""
+if "private void resetOkRuCaptureForPageReload" not in s:
+    pos = s.find("    private void startMedia3FromFullscreenButton()")
+    if pos < 0:
+        raise SystemExit("Could not locate fullscreen handoff for reload reset helper")
+    s = s[:pos] + reload_helper + "\n" + s[pos:]
+
+if "resetOkRuCaptureForPageReload(url)" not in s:
+    page_started = re.search(r'(public\s+void\s+onPageStarted\s*\([^)]*\)\s*\{)', s)
+    if page_started:
+        insert_at = page_started.end()
+        s = s[:insert_at] + "\n                MainActivity.this.resetOkRuCaptureForPageReload(url);" + s[insert_at:]
+    else:
+        page_finished = re.search(r'(public\s+void\s+onPageFinished\s*\([^)]*\)\s*\{)', s)
+        if not page_finished:
+            raise SystemExit("Could not find WebViewClient page callback for OK.ru reload reset")
+        callback = """            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                MainActivity.this.resetOkRuCaptureForPageReload(url);
+                super.onPageStarted(view, url, favicon);
+            }
+
+            """
+        s = s[:page_finished.start()] + callback + s[page_finished.start():]
+
 path.write_text(s, encoding="utf-8")
 print("Added yt-dlp-style OK.ru extractor handoff")
