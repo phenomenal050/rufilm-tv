@@ -1,9 +1,9 @@
 plugins { id("com.android.application") }
 
-val stableKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-val stableKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-val stableKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
-val stableKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+val stableKeystorePath = System.getenv("ANDROID_NATIVE_KEYSTORE_PATH")
+val stableKeystorePassword = System.getenv("ANDROID_NATIVE_KEYSTORE_PASSWORD")
+val stableKeyAlias = System.getenv("ANDROID_NATIVE_KEY_ALIAS")
+val stableKeyPassword = System.getenv("ANDROID_NATIVE_KEY_PASSWORD")
 val hasStableSigning = !stableKeystorePath.isNullOrBlank() &&
     !stableKeystorePassword.isNullOrBlank() &&
     !stableKeyAlias.isNullOrBlank() &&
@@ -18,7 +18,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tv.rufilm.app"
+        applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
         versionCode = 193
@@ -27,7 +27,7 @@ android {
 
     if (hasStableSigning) {
         signingConfigs {
-            create("stable") {
+            create("native") {
                 storeFile = file(stableKeystorePath!!)
                 storePassword = stableKeystorePassword
                 keyAlias = stableKeyAlias
@@ -38,7 +38,7 @@ android {
 
     buildTypes {
         getByName("debug") {
-            if (hasStableSigning) signingConfig = signingConfigs.getByName("stable")
+            if (hasStableSigning) signingConfig = signingConfigs.getByName("native")
         }
         getByName("release") {
             isMinifyEnabled = false
@@ -57,4 +57,4 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
 }
 
-// beta.69: reject OK.ru placeholder stream before Media3 handoff
+// Native test build: separate package ID and dedicated signing key.\n// Stable RuFilmTV (tv.rufilm.app) remains untouched.
