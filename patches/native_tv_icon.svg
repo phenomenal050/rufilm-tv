@@ -1,21 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
 <defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#29213f"/><stop offset=".55" stop-color="#111018"/><stop offset="1" stop-color="#24143e"/></linearGradient>
- <linearGradient id="metal" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#fff"/><stop offset=".38" stop-color="#c9c8d4"/><stop offset=".72" stop-color="#777487"/><stop offset="1" stop-color="#e5e2ef"/></linearGradient>
- <linearGradient id="play" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#e8ddff"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
- <radialGradient id="glow"><stop stop-color="#9b4dff" stop-opacity=".75"/><stop offset="1" stop-color="#9b4dff" stop-opacity="0"/></radialGradient>
- <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="13"/></filter>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#063e43"/><stop offset=".52" stop-color="#031c22"/><stop offset="1" stop-color="#001014"/></linearGradient>
+ <linearGradient id="mountain" x2="0.8" y2="1"><stop stop-color="#8adce0"/><stop offset=".38" stop-color="#236b75"/><stop offset="1" stop-color="#092e37"/></linearGradient>
+ <linearGradient id="play" x2="1" y2="1"><stop stop-color="#aafff4"/><stop offset=".48" stop-color="#16d9ce"/><stop offset="1" stop-color="#008c91"/></linearGradient>
+ <linearGradient id="edge" x2="1" y2="1"><stop stop-color="#39fff0"/><stop offset="1" stop-color="#087f8a"/></linearGradient>
+ <radialGradient id="mist"><stop stop-color="#8cfbfa" stop-opacity=".55"/><stop offset="1" stop-color="#1bd3d0" stop-opacity="0"/></radialGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="15"/></filter>
 </defs>
-<rect width="512" height="512" rx="112" fill="url(#bg)"/>
-<circle cx="355" cy="355" r="180" fill="url(#glow)" filter="url(#shadow)"/>
-<g transform="translate(64 112)">
- <rect x="0" y="0" width="384" height="288" rx="48" fill="#08070d" stroke="url(#metal)" stroke-width="17"/>
- <rect x="88" y="24" width="208" height="240" rx="25" fill="#0c0914" stroke="#6f687f" stroke-opacity=".5" stroke-width="3"/>
- <g fill="#17121f" stroke="#c8c5d2" stroke-width="5">
-  <rect x="17" y="30" width="45" height="43" rx="12"/><rect x="17" y="122" width="45" height="43" rx="12"/><rect x="17" y="214" width="45" height="43" rx="12"/>
-  <rect x="322" y="30" width="45" height="43" rx="12"/><rect x="322" y="122" width="45" height="43" rx="12"/><rect x="322" y="214" width="45" height="43" rx="12"/>
- </g>
- <path d="M163 78 Q154 72 154 88 V200 Q154 216 169 207 L259 153 Q273 144 259 135 Z" fill="#a855f7" opacity=".55" filter="url(#shadow)"/>
- <path d="M163 78 Q154 72 154 88 V200 Q154 216 169 207 L259 153 Q273 144 259 135 Z" fill="url(#play)" stroke="#fff" stroke-opacity=".8" stroke-width="3"/>
+<rect width="512" height="512" rx="92" fill="url(#bg)"/>
+<circle cx="245" cy="285" r="260" fill="url(#mist)" filter="url(#blur)"/>
+<path d="M0 245 L95 135 143 197 235 92 298 174 378 75 512 218 V512 H0Z" fill="url(#mountain)" opacity=".9"/>
+<path d="M198 139 L235 92 266 132 245 124 230 146 215 133Z M340 115 L378 75 418 122 394 108 376 128 359 111Z" fill="#d7ffff" opacity=".8"/>
+<path d="M0 265 Q80 210 160 265 T320 260 T512 245 V512 H0Z" fill="#062b30" opacity=".92"/>
+<g fill="#03171c">
+ <path d="M18 310 L49 205 80 310Z M26 278 L49 170 72 278Z M70 326 L101 220 132 326Z M110 320 L140 190 170 320Z"/>
+ <path d="M365 326 L397 205 429 326Z M400 320 L432 175 464 320Z M448 334 L480 218 512 334Z"/>
 </g>
+<g fill="#0a4148" opacity=".95">
+ <path d="M42 340 L66 250 90 340Z M92 348 L118 235 144 348Z M330 345 L357 245 384 345Z M420 350 L448 238 476 350Z"/>
+</g>
+<path d="M0 302 Q130 270 255 309 T512 292" fill="none" stroke="#b7ffff" stroke-opacity=".35" stroke-width="30" filter="url(#blur)"/>
+<path d="M0 348 Q125 322 255 350 T512 338 V512 H0Z" fill="#031b20" opacity=".88"/>
+<path d="M0 390 Q130 370 255 392 T512 380" fill="none" stroke="#32d6d2" stroke-opacity=".18" stroke-width="3"/>
+<rect x="10" y="10" width="492" height="492" rx="84" fill="none" stroke="url(#edge)" stroke-width="7"/>
+<path d="M198 118 Q190 105 190 132 V283 Q190 310 216 294 L342 220 Q367 205 342 190Z" fill="#00d8d0" opacity=".28" filter="url(#blur)"/>
+<path d="M198 118 Q190 105 190 132 V283 Q190 310 216 294 L342 220 Q367 205 342 190Z" fill="url(#play)" stroke="#c8fffb" stroke-opacity=".8" stroke-width="4"/>
+<path d="M226 157 L318 207 Q331 214 318 222 L226 276Z" fill="#eaffff" opacity=".82"/>
+<text x="256" y="385" text-anchor="middle" font-family="DejaVu Sans,Arial,sans-serif" font-size="56" font-style="italic" font-weight="700" letter-spacing="-3" fill="#fff">RuFilm<tspan fill="#13e1d7">TV</tspan></text>
+<text x="256" y="430" text-anchor="middle" font-family="DejaVu Sans,Arial,sans-serif" font-size="18" font-weight="500" letter-spacing="2.1" fill="#eaffff">ТВОЙ ОНЛАЙН КИНОТЕАТР</text>
 </svg>
