@@ -57,7 +57,7 @@ jobs:
             echo "::error::Persistent Android signing secrets are missing. Refusing to create an APK with a temporary debug key."
             exit 1
           fi
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/rufilm-native.jks"
+          printf '%s\n' "$KEYSTORE_B64" | sed '/^-----/d' | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/rufilm-native.jks"
           test -s "$RUNNER_TEMP/rufilm-native.jks"
           keytool -list -v -keystore "$RUNNER_TEMP/rufilm-native.jks" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
           echo "ANDROID_NATIVE_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-native.jks" >> "$GITHUB_ENV"
