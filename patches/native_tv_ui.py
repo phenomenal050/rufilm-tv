@@ -21,17 +21,17 @@ once('import android.widget.LinearLayout;', 'import android.widget.LinearLayout;
 # declaration structurally instead of requiring one historical color tuple.
 import re
 palette_pattern = re.compile(
-    r'private final int bg = Color\\.rgb\\([^;]+?panel = Color\\.rgb\\([^;]+?'
-    r'accent = Color\\.rgb\\([^;]+?muted = Color\\.rgb\\([^;]+?;',
+    r'private final int bg = Color\.rgb\([^;]+?panel = Color\.rgb\([^;]+?'
+    r'accent = Color\.rgb\([^;]+?muted = Color\.rgb\([^;]+?;',
     re.S
 )
 palette_match = palette_pattern.search(s)
 if palette_match:
     palette = palette_match.group(0)
-    palette = re.sub(r'bg = Color\\.rgb\\([^)]*\\)', 'bg = Color.rgb(18,19,24)', palette, count=1)
-    palette = re.sub(r'panel = Color\\.rgb\\([^)]*\\)', 'panel = Color.rgb(31,32,41)', palette, count=1)
-    palette = re.sub(r'accent = Color\\.rgb\\([^)]*\\)', 'accent = Color.rgb(139,92,246)', palette, count=1)
-    palette = re.sub(r'muted = Color\\.rgb\\([^)]*\\)', 'muted = Color.rgb(166,164,180)', palette, count=1)
+    palette = re.sub(r'bg = Color\.rgb\([^)]*\)', 'bg = Color.rgb(18,19,24)', palette, count=1)
+    palette = re.sub(r'panel = Color\.rgb\([^)]*\)', 'panel = Color.rgb(31,32,41)', palette, count=1)
+    palette = re.sub(r'accent = Color\.rgb\([^)]*\)', 'accent = Color.rgb(139,92,246)', palette, count=1)
+    palette = re.sub(r'muted = Color\.rgb\([^)]*\)', 'muted = Color.rgb(166,164,180)', palette, count=1)
     s = s[:palette_match.start()] + palette + s[palette_match.end():]
 elif 'accent = Color.rgb(139,92,246)' not in s:
     raise SystemExit("Required native TV palette declaration missing")
