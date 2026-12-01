@@ -11,7 +11,7 @@ on:
       - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -70,6 +70,7 @@ jobs:
           python3 -m pip install --quiet pillow cairosvg
           python3 patches/brand_tv.py
           python3 patches/update_support.py
+          python3 patches/native_tv_brand.py
       - name: Apply verified Media3 compilation fixes
         run: |
           install -D patches/NativePlayerActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
@@ -160,3 +161,27 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish Native test build to the in-app updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_TAG="native-v${APP_VERSION_NAME}-${APP_VERSION_CODE}"
+          RELEASE_NAME="RuFilmTV-Native-${APP_VERSION_NAME}.apk"
+          mkdir -p "$RUNNER_TEMP/native-release"
+          cp "$APK" "$RUNNER_TEMP/native-release/$RELEASE_NAME"
+          cd "$RUNNER_TEMP/native-release"
+          sha256sum "$RELEASE_NAME" > "$RELEASE_NAME.sha256"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Native updater release $RELEASE_TAG already exists. Increment versionCode before publishing another build."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" \
+            "$RELEASE_NAME" "$RELEASE_NAME.sha256" \
+            --title "RuFilmTV Native ${APP_VERSION_NAME} (build ${APP_VERSION_CODE})" \
+            --notes "Тестовая сборка RuFilmTV Native. Доступна в приложении через Обновления → Тестовые сборки. Установка проверяет applicationId, versionCode, SHA-256 и сертификат подписи." \
+            --prerelease \
+            --target "$GITHUB_SHA"
+          echo "Published prerelease $RELEASE_TAG for the in-app test updater."
