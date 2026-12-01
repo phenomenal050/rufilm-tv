@@ -23,30 +23,7 @@ once(
     "    private long okExtractorRequestSequence = 0L;",
     "OK.ru extractor state")
 
-# Record the OK.ru player iframe URL even if it is cross-origin and inaccessible to JS.
-start = s.find("private void captureMediaRequest")
-end = s.find("private boolean isMxPackageInstalled", start)
-if start < 0 or end <= start:
-    raise SystemExit("Could not locate captureMediaRequest")
-block = s[start:end]
-anchor = "        String lower = url.toLowerCase(Locale.ROOT);"
-addition = anchor + """
-        try {
-            Uri pageUri = request.getUrl();
-            String pageHost = pageUri.getHost();
-            String pagePath = pageUri.getPath();
-            if (pageHost != null && pageHost.toLowerCase(Locale.ROOT).endsWith("ok.ru") &&
-                    pagePath != null && pagePath.matches("(?i).*/video(?:embed)?/[0-9-]+/?")) {
-                synchronized (mediaCaptureLock) { capturedOkPageUrl = url; }
-                android.util.Log.i("RuFilmTV-OKExtractor", "Remembered OK.ru player page " + pagePath);
-            }
-        } catch (Exception ignored) { }
-"""
-if "capturedOkPageUrl = url;" not in block:
-    if anchor not in block:
-        raise SystemExit("Could not locate media URL parsing in captureMediaRequest")
-    block = block.replace(anchor, addition, 1)
-    s = s[:start] + block + s[end:]
+# The selected iframe is set only by the explicit Media3 handoff, never by background requests.
 
 # Carry the extractor's explicit MIME type through the existing player launch.
 once(
@@ -84,8 +61,10 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
             "var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var u=f.src||f.getAttribute('src')||'';return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(u);});" +
             "if(!fs.length)return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(location.href)?location.href:'';" +
             "if(fs.length===1)return fs[0].src||fs[0].getAttribute('src')||'';" +
-            "fs.forEach(function(f){if(!f.__rufilmOkFocusHook){f.__rufilmOkFocusHook=true;f.addEventListener('focus',function(){window.__rufilmLastFocusedOkIframe=f;},true);}});var active=document.activeElement;if(fs.indexOf(active)>=0)window.__rufilmLastFocusedOkIframe=active;var remembered=fs.indexOf(active)>=0?active:window.__rufilmLastFocusedOkIframe,scored=fs.map(function(f){var r=f.getBoundingClientRect(),s=getComputedStyle(f),visible=r.width>120&&r.height>70&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';if(!visible)return {f:f,score:-1};var score=Math.min(r.width*r.height,10000000);if(f===active||f.matches(':focus'))score+=1000000000000;var n=f.parentElement;for(var k=0;k<5&&n;k++,n=n.parentElement){var c=((n.className&&String(n.className))||'')+' '+(n.getAttribute('aria-selected')||'')+' '+(n.getAttribute('data-active')||'')+' '+(n.getAttribute('data-selected')||'');if(/active|selected|current|playing/i.test(c)||n.getAttribute('aria-selected')==='true'||n.getAttribute('data-active')==='true'){score+=1000000000;break;}}return {f:f,score:score};});" +
-            "scored.sort(function(a,b){return b.score-a.score;});if(scored[0].score<0)return '__AMBIGUOUS__';if(scored.length>1&&scored[0].score===scored[1].score)return '__AMBIGUOUS__';return scored[0].f.src||scored[0].f.getAttribute('src')||'';" +
+            // With several episode players, only the iframe that currently owns WebView focus is eligible.
+            // Never guess from iframe size, visibility, DOM order, or parent CSS classes.
+            "var active=document.activeElement;if(fs.indexOf(active)<0)return '__AMBIGUOUS__';" +
+            "return active.src||active.getAttribute('src')||'';" +
             "}catch(e){return '';}})()";
         web.evaluateJavascript(js, value -> {
             String candidate = "";
@@ -229,8 +208,8 @@ capture_end = s.find("private boolean isMxPackageInstalled", capture_start)
 if capture_start < 0 or capture_end <= capture_start: raise SystemExit("captureMediaRequest block missing")
 block = s[capture_start:capture_end]
 guard = """
-        if (okChunk && isOkRuPageUrl(referer) && capturedOkPageUrl != null &&
-                !isSameOkRuPlayerPage(referer, capturedOkPageUrl)) {
+        if (okChunk && capturedOkPageUrl != null &&
+                (!isOkRuPageUrl(referer) || !isSameOkRuPlayerPage(referer, capturedOkPageUrl))) {
             android.util.Log.i("RuFilmTV-OKExtractor", "Ignored OK CDN track from a different player iframe");
             return;
         }
@@ -246,8 +225,8 @@ js_end = s.find("// Media3 is the only playback engine", js_start)
 if js_start < 0 or js_end <= js_start: raise SystemExit("captureMxMedia block missing")
 block = s[js_start:js_end]
 guard_js = """
-        if (okChunk && isOkRuPageUrl(referer) && capturedOkPageUrl != null &&
-                !isSameOkRuPlayerPage(referer, capturedOkPageUrl)) {
+        if (okChunk && capturedOkPageUrl != null &&
+                (!isOkRuPageUrl(referer) || !isSameOkRuPlayerPage(referer, capturedOkPageUrl))) {
             android.util.Log.i("RuFilmTV-OKExtractor", "Ignored JS OK CDN track from a different player iframe");
             return;
         }
