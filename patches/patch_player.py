@@ -575,7 +575,7 @@ episode_support = r'''
             "if(/сезон|season/i.test(t))el.setAttribute('aria-label','Выбор сезона');" +
             "else if(/серия|эпизод|episode/i.test(t))el.setAttribute('aria-label','Выбор серии');" +
             "el.style.minHeight='40px';el.style.fontSize='16px';}}" +
-            "function installMxOffer(){var docs=[];try{function rememberOkFrame(e){var f=e&&e.target;if(f&&f.tagName==='IFRAME'&&/(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\//i.test(f.src||'')){window.__rufilmTouchedOkIframe=f;window.__rufilmTouchedOkIframeAt=Date.now();}}['focusin','pointerdown','click'].forEach(function(n){document.addEventListener(n,rememberOkFrame,true);});document.addEventListener('click',function(e){var f=e.target&&e.target.closest?e.target.closest('iframe'):null;if(f&&/vk|alloha|stravers/i.test(f.src||'')){try{var z=window.RuFilmPlayer;if(z&&z.armMxPlayIntent)z.armMxPlayIntent();}catch(q){}}},true);}catch(q){}function collect(w,depth){if(depth>5)return;try{var d=w.document;if(d&&docs.indexOf(d)<0)docs.push(d);for(var i=0;i<w.frames.length;i++)try{collect(w.frames[i],depth+1);}catch(e){}}catch(e){}}" +
+            "function installMxOffer(){var docs=[];try{document.addEventListener('click',function(e){var f=e.target&&e.target.closest?e.target.closest('iframe'):null;if(f&&/vk|alloha|stravers/i.test(f.src||'')){try{var z=window.RuFilmPlayer;if(z&&z.armMxPlayIntent)z.armMxPlayIntent();}catch(q){}}},true);}catch(q){}function collect(w,depth){if(depth>5)return;try{var d=w.document;if(d&&docs.indexOf(d)<0)docs.push(d);for(var i=0;i<w.frames.length;i++)try{collect(w.frames[i],depth+1);}catch(e){}}catch(e){}}" +
             "function bindDoc(d){try{var w=d.defaultView||window;[].slice.call(d.querySelectorAll('video')).forEach(function(v){if(v.__rufilmMxOfferHook)return;v.__rufilmMxOfferHook=true;v.__rufilmMxOfferShown=false;" +
             "v.addEventListener('play',function(){if(v.__rufilmMxOfferShown)return;v.__rufilmMxOfferShown=true;try{var b=w.RuFilmPlayer||window.RuFilmPlayer;if(b){if(b.captureMxMedia)b.captureMxMedia(String(v.currentSrc||v.src||''),String(w.location.href||location.href),String(w.navigator.userAgent||navigator.userAgent));if(b.armMxPlayIntent)b.armMxPlayIntent();}}catch(e){}},true);" +
             "v.addEventListener('emptied',function(){v.__rufilmMxOfferShown=false;});});if(!d.__rufilmMxOfferObserver&&d.documentElement){d.__rufilmMxOfferObserver=new MutationObserver(function(){bindDoc(d);});d.__rufilmMxOfferObserver.observe(d.documentElement,{childList:true,subtree:true});}}catch(e){}}" +
@@ -771,15 +771,6 @@ if web_ctor and 'setAcceptThirdPartyCookies(web, true)' not in s:
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
                 v.requestFocus();
                 v.requestFocusFromTouch();
-                // Resolve the exact iframe under the user's touch, including cross-origin OK.ru frames.
-                try {
-                    float density = getResources().getDisplayMetrics().density;
-                    float zoom = web.getScale();
-                    float cssX = event.getX() / (density * zoom);
-                    float cssY = event.getY() / (density * zoom);
-                    String hitScript = "(function(){try{var e=document.elementFromPoint(" + cssX + "," + cssY + ");while(e){if(e.tagName==='IFRAME'&&/(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\//i.test(e.src||'')){window.__rufilmTouchedOkIframe=e;window.__rufilmTouchedOkIframeAt=Date.now();return;}e=e.parentElement;}}catch(z){}})();";
-                    web.evaluateJavascript(hitScript, null);
-                } catch (Exception ignored) { }
             }
             return false;
         });
