@@ -80,7 +80,7 @@ anchor = '    private void showPlayerDialog() {'
 method = '''    private void showCatalogFilter(String key) {
         if (web == null) return;
         if ("all".equals(key)) {
-            navigate(0);
+            web.loadUrl(BASE + "/all-video");
             return;
         }
         String js = "(function(){try{var key=" + org.json.JSONObject.quote(key) + ";"
@@ -89,7 +89,7 @@ method = '''    private void showCatalogFilter(String key) {
           + "if(!t||!h||seen[h]||h==='javascript:void(0)')return;seen[h]=1;out.push({t:t,h:h});}"
           + "document.querySelectorAll('select').forEach(function(sel){var n=((sel.name||'')+' '+(sel.id||'')+' '+(sel.getAttribute('aria-label')||'')).toLowerCase();"
           + "var ok=(key==='category'?/cat|category|type|video|do/.test(n):key==='country'?/country|nation|stran/.test(n):key==='genre'?/genre|janr/.test(n):/year|god/.test(n));"
-          + "if(ok)Array.from(sel.options).forEach(function(o){if(o.value)add(o.text, o.value);});});"
+          + "if(ok)Array.from(sel.options).forEach(function(o,i){if(o.value)add(o.text, '__select__'+key+'|'+i+'|'+o.value);});});"
           + "document.querySelectorAll('a[href]').forEach(function(a){var z=((a.innerText||a.textContent||'')+' '+a.href).toLowerCase();"
           + "var ok=(key==='category'?/category|cat=|\\\\/category|фильм|сериал|мульт|видео/.test(z):key==='country'?/country|strana|страна/.test(z):key==='genre'?/genre|janr|жанр/.test(z):/year|god=|год/.test(z));"
           + "if(ok)add(a.innerText||a.textContent,a.href);});"
@@ -113,7 +113,19 @@ method = '''    private void showCatalogFilter(String key) {
                 new AlertDialog.Builder(this).setTitle(catalogFilterTitle(key))
                     .setItems(labels, (dialog, which) -> {
                         String target = urls[which];
-                        if (target.matches("(?i)^https?://.*")) web.loadUrl(target);
+                        if (target.startsWith("__select__")) {
+                            String[] parts = target.split("\\|", 3);
+                            if (parts.length == 3) {
+                                String jsValue = org.json.JSONObject.quote(parts[2]);
+                                String js = "(function(){var k=" + org.json.JSONObject.quote(parts[1]) +
+                                    ";var sels=[].slice.call(document.querySelectorAll('select'));var sel=sels.find(function(x){" +
+                                    "var n=((x.name||'')+' '+(x.id||'')+' '+(x.getAttribute('aria-label')||'')).toLowerCase();" +
+                                    "return (k==='category'?/cat|category|type|video|do/.test(n):k==='country'?/country|nation|stran/.test(n):k==='genre'?/genre|janr/.test(n):/year|god/.test(n));});" +
+                                    "if(!sel)return false;sel.selectedIndex=" + parts[1] + ";sel.value=" + jsValue +
+                                    ";sel.dispatchEvent(new Event('change',{bubbles:true}));return true;})()";
+                                web.evaluateJavascript(js, null);
+                            }
+                        } else if (target.matches("(?i)^https?://.*")) web.loadUrl(target);
                         else if (target.startsWith("/")) web.loadUrl(BASE + target);
                         else Toast.makeText(this, "Не удалось открыть выбранный фильтр", Toast.LENGTH_SHORT).show();
                     }).setNegativeButton("Закрыть", null).show();
