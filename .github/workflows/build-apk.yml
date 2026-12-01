@@ -47,10 +47,10 @@ jobs:
           gradle-version: '8.9'
       - name: Configure persistent signing key (required)
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_NATIVE_SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_NATIVE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
@@ -60,11 +60,11 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/rufilm-release.jks"
           test -s "$RUNNER_TEMP/rufilm-release.jks"
           keytool -list -v -keystore "$RUNNER_TEMP/rufilm-release.jks" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-release.jks" >> "$GITHUB_ENV"
-          echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          echo "Persistent RuFilmTV signing key loaded and validated."
+          echo "ANDROID_NATIVE_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-native.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "Dedicated RuFilmTV Native signing key loaded and validated."
       - name: Install RuFilmTV branding and Android TV assets
         run: |
           python3 -m pip install --quiet pillow cairosvg
@@ -144,7 +144,7 @@ jobs:
           test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
           echo "APP_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
-          echo "APK_ARTIFACT_NAME=RuFilmTV-$VERSION_NAME-APK" >> "$GITHUB_ENV"
+          echo "APK_ARTIFACT_NAME=RuFilmTV-Native-$VERSION_NAME-APK" >> "$GITHUB_ENV"
       - name: Build APK with persistent signing key
         working-directory: rufilm-tv-2.9
         run: gradle --no-daemon assembleDebug
@@ -152,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.app' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.native' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
