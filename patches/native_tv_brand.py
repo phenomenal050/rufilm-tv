@@ -5,6 +5,7 @@ from PIL import Image
 import xml.etree.ElementTree as ET
 
 root = Path("rufilm-tv-2.9/app/src/main")
+# Brand assets are rendered from the approved violet cinema banner and matching play mark.
 res = root / "res"
 def render(svg_name, png_name, size):
     cairosvg.svg2png(url=str(Path("patches") / svg_name), write_to=f"/tmp/{png_name}", output_width=size, output_height=size if size == 512 else 720)
