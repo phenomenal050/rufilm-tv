@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#29213f"/><stop offset=".55" stop-color="#111018"/><stop offset="1" stop-color="#24143e"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#fff"/><stop offset=".38" stop-color="#c9c8d4"/><stop offset=".72" stop-color="#777487"/><stop offset="1" stop-color="#e5e2ef"/></linearGradient>
+ <linearGradient id="play" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#e8ddff"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#9b4dff" stop-opacity=".75"/><stop offset="1" stop-color="#9b4dff" stop-opacity="0"/></radialGradient>
+ <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="13"/></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<circle cx="355" cy="355" r="180" fill="url(#glow)" filter="url(#shadow)"/>
+<g transform="translate(64 112)">
+ <rect x="0" y="0" width="384" height="288" rx="48" fill="#08070d" stroke="url(#metal)" stroke-width="17"/>
+ <rect x="88" y="24" width="208" height="240" rx="25" fill="#0c0914" stroke="#6f687f" stroke-opacity=".5" stroke-width="3"/>
+ <g fill="#17121f" stroke="#c8c5d2" stroke-width="5">
+  <rect x="17" y="30" width="45" height="43" rx="12"/><rect x="17" y="122" width="45" height="43" rx="12"/><rect x="17" y="214" width="45" height="43" rx="12"/>
+  <rect x="322" y="30" width="45" height="43" rx="12"/><rect x="322" y="122" width="45" height="43" rx="12"/><rect x="322" y="214" width="45" height="43" rx="12"/>
+ </g>
+ <path d="M163 78 Q154 72 154 88 V200 Q154 216 169 207 L259 153 Q273 144 259 135 Z" fill="#a855f7" opacity=".55" filter="url(#shadow)"/>
+ <path d="M163 78 Q154 72 154 88 V200 Q154 216 169 207 L259 153 Q273 144 259 135 Z" fill="url(#play)" stroke="#fff" stroke-opacity=".8" stroke-width="3"/>
+</g>
+</svg>
