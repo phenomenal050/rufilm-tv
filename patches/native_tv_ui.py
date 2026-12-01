@@ -119,7 +119,7 @@ method = '''    private void showCatalogFilter(String key) {
                     .setItems(labels, (dialog, which) -> {
                         String target = urls[which];
                         if (target.startsWith("__select__")) {
-                            String[] parts = target.split("\\|", 3);
+                            String[] parts = target.split("\\\\|", 3);
                             if (parts.length == 3) {
                                 String jsValue = org.json.JSONObject.quote(parts[2]);
                                 String js = "(function(){var k=" + org.json.JSONObject.quote(parts[1]) +
