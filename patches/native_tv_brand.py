@@ -25,7 +25,7 @@ fg_dir = res / "mipmap-xxxhdpi"
 fg_dir.mkdir(parents=True, exist_ok=True)
 foreground.resize((192,192), Image.Resampling.LANCZOS).save(fg_dir / "ic_launcher_foreground.png")
 
-# Android 8+ launchers (including Android TV) prioritize these adaptive XML resources
+# Android 8+ launchers (including Android TV) prioritize these adaptive XML resources.\n# This branch-specific icon patch is applied before every Native build.
 # over the density PNGs. Explicitly replace them so the old launcher artwork cannot win.
 adaptive_dir = res / "mipmap-anydpi-v26"
 adaptive_dir.mkdir(parents=True, exist_ok=True)
