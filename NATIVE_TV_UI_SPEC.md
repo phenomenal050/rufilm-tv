@@ -28,6 +28,20 @@ The native shell must expose these six destinations, in this order:
 
 Search and Settings remain accessible as utility actions and must not displace these six destinations.
 
+## Existing 4.0.0 navigation and live site mapping
+
+The exported 4.0.0 `MainActivity.java` confirms the six current destinations and routes:
+- Главная → `/`
+- Фильмы → `/films`
+- Сериалы → `/serials`
+- Мультфильмы → `/cartoon`
+- ТВ → `/tv-show`
+- Трейлеры → `/trailers`
+
+The current app already has these six labels in its native navigation bar, while the page content itself is rendered in a WebView. The native migration must preserve the routes and replace the content presentation incrementally.
+
+The live `/films` and `/all-video` pages expose the original site filter groups. The category group includes the content types (films, series, cartoons, TV programmes and trailers); country, genre and year groups provide real linked values. `/all-video` is the site's all-content listing. Preserve the site's actual link destinations/selection semantics rather than inventing local filter IDs.
+
 ## Catalog filter model
 
 For catalog destinations that support the filters, preserve the original site's concepts:
