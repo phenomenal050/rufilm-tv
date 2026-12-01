@@ -174,7 +174,7 @@ jobs:
           cp "$APK" "$RUNNER_TEMP/native-release/$RELEASE_NAME"
           cd "$RUNNER_TEMP/native-release"
           sha256sum "$RELEASE_NAME" > "$RELEASE_NAME.sha256"
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Native updater release $RELEASE_TAG already exists. Increment versionCode before publishing another build."
             exit 1
           fi
@@ -183,5 +183,6 @@ jobs:
             --title "RuFilmTV Native ${APP_VERSION_NAME} (build ${APP_VERSION_CODE})" \
             --notes "Тестовая сборка RuFilmTV Native. Доступна в приложении через Обновления → Тестовые сборки. Установка проверяет applicationId, versionCode, SHA-256 и сертификат подписи." \
             --prerelease \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA"
           echo "Published prerelease $RELEASE_TAG for the in-app test updater."
