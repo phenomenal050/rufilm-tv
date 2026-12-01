@@ -1,6 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<defs><linearGradient id="play" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8cff"/><stop offset=".48" stop-color="#b64aff"/><stop offset="1" stop-color="#6d2cff"/></linearGradient><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter></defs>
-<path d="M112 68 Q112 28 151 50 L421 211 Q463 236 421 261 L151 422 Q112 445 112 404Z" fill="#a42aff" opacity=".42" filter="url(#glow)"/>
-<path d="M112 68 Q112 28 151 50 L421 211 Q463 236 421 261 L151 422 Q112 445 112 404Z" fill="url(#play)" stroke="#f7d8ff" stroke-opacity=".8" stroke-width="8" stroke-linejoin="round"/>
-<path d="M202 139 L349 226 Q365 236 349 246 L202 333Z" fill="#160a25"/>
+<!-- Full approved icon artwork kept inside the adaptive-icon safe zone. -->
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#063e43"/><stop offset=".52" stop-color="#031c22"/><stop offset="1" stop-color="#001014"/></linearGradient>
+ <linearGradient id="mountain" x2="0.8" y2="1"><stop stop-color="#8adce0"/><stop offset=".38" stop-color="#236b75"/><stop offset="1" stop-color="#092e37"/></linearGradient>
+ <linearGradient id="play" x2="1" y2="1"><stop stop-color="#aafff4"/><stop offset=".48" stop-color="#16d9ce"/><stop offset="1" stop-color="#008c91"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<path d="M0 245 L95 135 143 197 235 92 298 174 378 75 512 218 V512 H0Z" fill="url(#mountain)"/>
+<path d="M198 139 L235 92 266 132 245 124 230 146 215 133Z M340 115 L378 75 418 122 394 108 376 128 359 111Z" fill="#d7ffff" opacity=".8"/>
+<path d="M0 265 Q80 210 160 265 T320 260 T512 245 V512 H0Z" fill="#062b30"/>
+<g fill="#03171c"><path d="M18 310 L49 205 80 310Z M26 278 L49 170 72 278Z M70 326 L101 220 132 326Z M110 320 L140 190 170 320Z M365 326 L397 205 429 326Z M400 320 L432 175 464 320Z M448 334 L480 218 512 334Z"/></g>
+<path d="M0 302 Q130 270 255 309 T512 292" fill="none" stroke="#b7ffff" stroke-opacity=".35" stroke-width="30" filter="url(#blur)"/>
+<path d="M0 348 Q125 322 255 350 T512 338 V512 H0Z" fill="#031b20" opacity=".9"/>
+<path d="M198 118 Q190 105 190 132 V283 Q190 310 216 294 L342 220 Q367 205 342 190Z" fill="url(#play)" stroke="#c8fffb" stroke-opacity=".8" stroke-width="4"/>
+<path d="M226 157 L318 207 Q331 214 318 222 L226 276Z" fill="#eaffff" opacity=".82"/>
+<text x="256" y="385" text-anchor="middle" font-family="DejaVu Sans,Arial,sans-serif" font-size="56" font-style="italic" font-weight="700" letter-spacing="-3" fill="#fff">RuFilm<tspan fill="#13e1d7">TV</tspan></text>
+<text x="256" y="430" text-anchor="middle" font-family="DejaVu Sans,Arial,sans-serif" font-size="18" font-weight="500" letter-spacing="2.1" fill="#eaffff">ТВОЙ ОНЛАЙН КИНОТЕАТР</text>
 </svg>
