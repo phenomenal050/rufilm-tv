@@ -14,6 +14,8 @@ def once(old, new, label):
         raise SystemExit("Required native TV patch anchor missing: " + label)
     s = s.replace(old, new, 1)
 
+once('import android.widget.LinearLayout;', 'import android.widget.LinearLayout;\nimport android.widget.HorizontalScrollView;', 'HorizontalScrollView import')
+
 # Selected concept 7: restrained charcoal/violet, not the old red-heavy styling.
 once(
 'private final int bg = Color.rgb(17,19,22), panel = Color.rgb(33,36,40),\n        accent = Color.rgb(215,52,69), muted = Color.rgb(173,176,183);',
