@@ -50,11 +50,7 @@ once('filterButton.setText("Фильтры");', 'filterButton.setText("Рекл�
      'ad filter completion label')
 
 # Add a compact native filter strip between the page title row and the web catalog.
-once(
-'        root.addView(bar);\n\n        web=new WebView(this);',
-'''        root.addView(bar);
-
-        // Native catalog filter controls. Values are read from the currently loaded
+filter_block = '''        // Native catalog filter controls. Values are read from the currently loaded
         // RuFilmTV page; this layer does not invent country/genre/year options.
         HorizontalScrollView catalogFilters = new HorizontalScrollView(this);
         catalogFilters.setHorizontalScrollBarEnabled(false);
@@ -77,10 +73,12 @@ once(
         }
         catalogFilters.addView(filterStrip);
         root.addView(catalogFilters, new LinearLayout.LayoutParams(-1, dp(48)));
-
-        web=new WebView(this);''',
-'catalog filter strip'
-)
+'''
+if "HorizontalScrollView catalogFilters" not in s:
+    pos=s.find("        root.addView(bar);")
+    if pos<0: raise SystemExit("Could not locate title bar insertion point")
+    end=pos+len("        root.addView(bar);")
+    s=s[:end]+"\n\n"+filter_block+s[end:]
 
 # Native filter dialog. It reads real links and select options from the current page.
 anchor = '    private void showPlayerDialog() {'
