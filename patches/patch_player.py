@@ -767,13 +767,7 @@ if web_ctor and 'setAcceptThirdPartyCookies(web, true)' not in s:
     setup = '''
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
-        web.setOnTouchListener((v, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                v.requestFocus();
-                v.requestFocusFromTouch();
-            }
-            return false;
-        });
+        // Do not force WebView focus on touch; allow Chromium to manage focus naturally.
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
         if (android.os.Build.VERSION.SDK_INT >= 21)
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
