@@ -105,10 +105,9 @@ methods = r'''    private void startMedia3FromFullscreenButton() {
     private void installOkTripleTapFullscreenSupport() {
         if (web == null) return;
         web.setOnTouchListener((v, event) -> {
-            if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
-                v.requestFocus();
-                v.requestFocusFromTouch();
-            } else if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
+            // Do not force requestFocusFromTouch on every tap. Let WebView handle
+            // normal focus itself so Chromium does not auto-scroll the focused node.
+            if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
                 final float x = event.getX() / Math.max(0.1f, web.getScale());
                 final float y = event.getY() / Math.max(0.1f, web.getScale());
                 String js = "(function(x,y){try{" +
