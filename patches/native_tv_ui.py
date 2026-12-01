@@ -33,8 +33,15 @@ if palette_match:
     palette = re.sub(r'accent = Color\.rgb\([^)]*\)', 'accent = Color.rgb(139,92,246)', palette, count=1)
     palette = re.sub(r'muted = Color\.rgb\([^)]*\)', 'muted = Color.rgb(166,164,180)', palette, count=1)
     s = s[:palette_match.start()] + palette + s[palette_match.end():]
-elif 'accent = Color.rgb(139,92,246)' not in s:
-    raise SystemExit("Required native TV palette declaration missing")
+else:
+    # Fallback for upstream player patches that reformat the declaration.
+    # Replace the known 4.0.0 palette values independently of declaration layout.
+    s = s.replace('Color.rgb(17,19,22)', 'Color.rgb(18,19,24)', 1)
+    s = s.replace('Color.rgb(33,36,40)', 'Color.rgb(31,32,41)', 1)
+    s = s.replace('Color.rgb(215,52,69)', 'Color.rgb(139,92,246)', 1)
+    s = s.replace('Color.rgb(173,176,183)', 'Color.rgb(166,164,180)', 1)
+    if 'accent = Color.rgb(139,92,246)' not in s:
+        raise SystemExit("Required native TV palette declaration missing")
 
 # Make it explicit that this button manages ad-filter lists, not catalog filters.
 once('filterButton=button("Фильтры",false);', 'filterButton=button("Реклама",false);',
