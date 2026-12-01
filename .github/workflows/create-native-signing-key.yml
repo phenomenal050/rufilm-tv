@@ -2,6 +2,11 @@ name: Create RuFilmTV Native signing key
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - experiment/native-tv
+    paths:
+      - .github/workflows/create-native-signing-key.yml
 
 permissions:
   contents: read
