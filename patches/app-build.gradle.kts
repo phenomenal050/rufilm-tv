@@ -42,7 +42,7 @@ android {
         }
         getByName("release") {
             isMinifyEnabled = false
-            if (hasStableSigning) signingConfig = signingConfigs.getByName("stable")
+            if (hasStableSigning) signingConfig = signingConfigs.getByName("native")
         }
     }
 }
