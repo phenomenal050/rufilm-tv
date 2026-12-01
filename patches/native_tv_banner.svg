@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08050f"/><stop offset=".58" stop-color="#080411"/><stop offset="1" stop-color="#17052d"/></linearGradient>
+ <radialGradient id="spot"><stop stop-color="#a42aff" stop-opacity=".75"/><stop offset="1" stop-color="#5c12c8" stop-opacity="0"/></radialGradient>
+ <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ed35ff"/><stop offset=".5" stop-color="#8525ff"/><stop offset="1" stop-color="#4112b9"/></linearGradient>
+ <linearGradient id="seat" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#26113f"/><stop offset="1" stop-color="#07050c"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="34"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#bg)"/>
+<ellipse cx="1050" cy="140" rx="420" ry="310" fill="url(#spot)" filter="url(#blur)"/>
+<path d="M0 0 H420 Q210 170 0 230Z" fill="#6c13d2" opacity=".48"/>
+<path d="M0 0 H260 Q160 120 0 180Z" fill="#a51bff" opacity=".35"/>
+<path d="M0 480 Q230 590 570 720 H0Z" fill="url(#violet)" opacity=".8"/>
+<path d="M0 510 Q190 595 390 720" fill="none" stroke="#d94aff" stroke-opacity=".55" stroke-width="2"/>
+<path d="M0 548 Q185 635 310 720" fill="none" stroke="#5e21d7" stroke-width="18" opacity=".3"/>
+<g opacity=".8">
+ <path d="M940 490 Q955 430 1010 430 Q1065 430 1075 490 L1085 570 L930 570Z" fill="url(#seat)" stroke="#55218b" stroke-width="3"/>
+ <path d="M1050 440 Q1065 375 1125 375 Q1185 375 1195 440 L1208 545 L1040 545Z" fill="url(#seat)" stroke="#64239f" stroke-width="3"/>
+ <path d="M1165 395 Q1180 330 1238 330 Q1290 330 1300 395 L1310 520 L1155 520Z" fill="url(#seat)" stroke="#6c27a9" stroke-width="3"/>
+ <path d="M800 560 Q815 500 870 500 Q925 500 935 560 L945 640 L790 640Z" fill="url(#seat)" stroke="#39145f" stroke-width="3"/>
+ <path d="M935 600 Q950 535 1008 535 Q1065 535 1075 600 L1085 690 L920 690Z" fill="url(#seat)" stroke="#4d1c7d" stroke-width="3"/>
+ <path d="M1090 575 Q1105 510 1165 510 Q1225 510 1235 575 L1248 690 L1075 690Z" fill="url(#seat)" stroke="#65239b" stroke-width="3"/>
+ <path d="M720 645 Q730 590 785 590 Q840 590 850 645 L860 720 L710 720Z" fill="#09050e" stroke="#35134f" stroke-width="3"/>
+ <path d="M860 670 Q875 610 930 610 Q985 610 995 670 L1005 720 L850 720Z" fill="#09050e" stroke="#46166e" stroke-width="3"/>
+</g>
+<g transform="translate(142 255)">
+ <path d="M0 26 Q0 -10 34 9 L230 124 Q260 142 230 160 L34 275 Q0 294 0 258Z" fill="url(#violet)"/>
+ <path d="M72 75 L182 139 Q198 148 182 157 L72 221Z" fill="#090511"/>
+ <path d="M0 26 Q0 -10 34 9 L230 124 Q260 142 230 160 L34 275 Q0 294 0 258Z" fill="none" stroke="#f6caff" stroke-opacity=".35" stroke-width="3"/>
+</g>
+<path d="M410 275 V555" stroke="#d8cde7" stroke-opacity=".55" stroke-width="2"/>
+<text x="465" y="430" font-family="DejaVu Sans,Arial,sans-serif" font-size="112" font-weight="700" letter-spacing="-5" fill="#ffffff">RuFilm</text>
+<text x="845" y="430" font-family="DejaVu Sans,Arial,sans-serif" font-size="112" font-weight="700" letter-spacing="-5" fill="url(#violet)">TV</text>
+<path d="M470 480 H520 M1035 480 H1085" stroke="#c9b8d8" stroke-opacity=".7" stroke-width="2"/>
+<text x="545" y="492" font-family="DejaVu Sans,Arial,sans-serif" font-size="25" letter-spacing="13" fill="#e8e0ef">ОНЛАЙН КИНОТЕАТР</text>
+<path d="M680 560 Q890 615 1280 460" fill="none" stroke="#7d21d7" stroke-opacity=".18" stroke-width="26"/>
+</svg>
