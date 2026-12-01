@@ -61,10 +61,11 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
             "var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var u=f.src||f.getAttribute('src')||'';return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(u);});" +
             "if(!fs.length)return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(location.href)?location.href:'';" +
             "if(fs.length===1)return fs[0].src||fs[0].getAttribute('src')||'';" +
-            // With several episode players, only the iframe that currently owns WebView focus is eligible.
-            // Never guess from iframe size, visibility, DOM order, or parent CSS classes.
-            "var active=document.activeElement;if(fs.indexOf(active)<0)return '__AMBIGUOUS__';" +
-            "return active.src||active.getAttribute('src')||'';" +
+            // Focus can remain on a previously used player. Use the exact iframe recorded under the user's touch.
+            // If no recent, still-present iframe was touched, refuse to guess.
+            "var touched=window.__rufilmTouchedOkIframe,at=window.__rufilmTouchedOkIframeAt||0,age=Date.now()-at;" +
+            "if(touched&&fs.indexOf(touched)>=0&&age>=0&&age<120000)return touched.src||touched.getAttribute('src')||'';" +
+            "return '__AMBIGUOUS__';" +
             "}catch(e){return '';}})()";
         web.evaluateJavascript(js, value -> {
             String candidate = "";
