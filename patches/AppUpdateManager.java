@@ -141,7 +141,8 @@ public final class AppUpdateManager {
                 for (int i = 0; i < releases.length(); i++) {
                     JSONObject candidate = releases.optJSONObject(i);
                     if (candidate == null || !candidate.optBoolean("prerelease", false) ||
-                        candidate.optBoolean("draft", false)) {
+                        candidate.optBoolean("draft", false) ||
+                        !candidate.optString("tag_name", "").startsWith("native-v")) {
                         continue;
                     }
                     String publishedAt = candidate.optString("published_at", "");
