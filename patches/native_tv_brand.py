@@ -20,7 +20,7 @@ for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxh
         icon.resize((size,size), Image.Resampling.LANCZOS).save(folder / "ic_launcher.png")
         icon.resize((size,size), Image.Resampling.LANCZOS).save(folder / "ic_launcher_round.png")
 
-# Adaptive foreground: transparent canvas with only the approved play symbol.
+# Adaptive foreground carries the complete approved forest artwork, wordmark and tagline.
 foreground = render("native_tv_icon_foreground.svg", "rufilm-native-icon-foreground.png", 512, 512)
 fg_dir = res / "mipmap-xxxhdpi"
 fg_dir.mkdir(parents=True, exist_ok=True)
@@ -46,7 +46,7 @@ colors.mkdir(parents=True, exist_ok=True)
 color_file = colors / "native_launcher_colors.xml"
 color_file.write_text('''<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="native_launcher_background">#090511</color>
+    <color name="native_launcher_background">#031b20</color>
 </resources>
 ''', encoding="utf-8")
 
@@ -85,4 +85,4 @@ for activity in list(app):
         activity.set(a + "icon", "@mipmap/ic_launcher")
         activity.set(a + "banner", "@drawable/rufilm_tv_banner")
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
-print("Native adaptive launcher icon (API 26+), legacy icon and 16:9 ATV banner installed.")
+print("Native forest branding installed: full icon artwork and uncropped 16:9 Android TV banner.")
