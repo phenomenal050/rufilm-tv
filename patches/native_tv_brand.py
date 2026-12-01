@@ -2,32 +2,42 @@
 from pathlib import Path
 import cairosvg
 from PIL import Image
+import xml.etree.ElementTree as ET
 
-res = Path("rufilm-tv-2.9/app/src/main/res")
-svg = Path("patches/native_tv_icon.svg")
-if not svg.exists():
-    raise SystemExit("Native TV icon SVG is missing")
+root = Path("rufilm-tv-2.9/app/src/main")
+res = root / "res"
+def render(svg_name, png_name, size):
+    cairosvg.svg2png(url=str(Path("patches") / svg_name), write_to=f"/tmp/{png_name}", output_width=size, output_height=size if size == 512 else 720)
+    return Image.open(f"/tmp/{png_name}").convert("RGBA")
 
-tmp = Path("/tmp/rufilm-native-icon.png")
-cairosvg.svg2png(url=str(svg), write_to=str(tmp), output_width=512, output_height=512)
-art = Image.open(tmp).convert("RGBA")
-
-# Full launcher icon, including its dark-violet background.
-background = Image.new("RGBA", (512, 512), "#17131f")
-background.alpha_composite(art)
+# Square launcher mark and wide 16:9 Android TV banner share the approved violet cinema identity.
+icon = render("native_tv_icon.svg", "rufilm-native-icon.png", 512)
 for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)]:
     for folder_name in (f"mipmap-{density}", f"mipmap-night-{density}"):
         folder = res / folder_name
         folder.mkdir(parents=True, exist_ok=True)
-        background.resize((size,size), Image.Resampling.LANCZOS).save(folder / "ic_launcher.png")
+        icon.resize((size,size), Image.Resampling.LANCZOS).save(folder / "ic_launcher.png")
+# Android adaptive icon foreground uses the same mark; existing adaptive XML supplies the dark background.
+fg = icon.resize((192,192), Image.Resampling.LANCZOS)
+(res / "mipmap-xxxhdpi").mkdir(parents=True, exist_ok=True)
+fg.save(res / "mipmap-xxxhdpi" / "ic_launcher_foreground.png")
 
-# Adaptive icon foreground: keep the artwork inside the Android safe zone.
-fg = Image.new("RGBA", (512,512), (0,0,0,0))
-art_fit = art.resize((430,430), Image.Resampling.LANCZOS)
-fg.alpha_composite(art_fit, (41,41))
-for folder_name, filename in (("mipmap-xxxhdpi", "ic_launcher_foreground.png"),
-                               ("mipmap-night-xxxhdpi", "ic_launcher_foreground_dark.png")):
-    folder = res / folder_name
-    folder.mkdir(parents=True, exist_ok=True)
-    fg.resize((192,192), Image.Resampling.LANCZOS).save(folder / filename)
-print("Dedicated charcoal-violet Native TV launcher icon installed.")
+banner_path = Path("/tmp/rufilm-native-banner.png")
+cairosvg.svg2png(url="patches/native_tv_banner.svg", write_to=str(banner_path), output_width=1280, output_height=720)
+banner = Image.open(banner_path).convert("RGB")
+banner_dir = res / "drawable-nodpi"
+banner_dir.mkdir(parents=True, exist_ok=True)
+banner.save(banner_dir / "rufilm_tv_banner.webp", "WEBP", quality=92, method=6)
+
+manifest = root / "AndroidManifest.xml"
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+tree = ET.parse(manifest)
+app = tree.getroot().find("application")
+if app is None:
+    raise SystemExit("Android application element not found")
+a = "{http://schemas.android.com/apk/res/android}"
+app.set(a + "icon", "@mipmap/ic_launcher")
+app.set(a + "roundIcon", "@mipmap/ic_launcher")
+app.set(a + "banner", "@drawable/rufilm_tv_banner")
+tree.write(manifest, encoding="utf-8", xml_declaration=True)
+print("Native launcher icon and 16:9 Android TV banner installed.")
