@@ -122,13 +122,13 @@ method = '''    private void showCatalogFilter(String key) {
                             String[] parts = target.split("\\\\|", 3);
                             if (parts.length == 3) {
                                 String jsValue = org.json.JSONObject.quote(parts[2]);
-                                String js = "(function(){var k=" + org.json.JSONObject.quote(parts[1]) +
+                                String jsApply = "(function(){var k=" + org.json.JSONObject.quote(parts[1]) +
                                     ";var sels=[].slice.call(document.querySelectorAll('select'));var sel=sels.find(function(x){" +
                                     "var n=((x.name||'')+' '+(x.id||'')+' '+(x.getAttribute('aria-label')||'')).toLowerCase();" +
                                     "return (k==='category'?/cat|category|type|video|do/.test(n):k==='country'?/country|nation|stran/.test(n):k==='genre'?/genre|janr/.test(n):/year|god/.test(n));});" +
                                     "if(!sel)return false;sel.selectedIndex=" + parts[1] + ";sel.value=" + jsValue +
                                     ";sel.dispatchEvent(new Event('change',{bubbles:true}));return true;})()";
-                                web.evaluateJavascript(js, null);
+                                web.evaluateJavascript(jsApply, null);
                             }
                         } else if (target.matches("(?i)^https?://.*")) web.loadUrl(target);
                         else if (target.startsWith("/")) web.loadUrl(BASE + target);
