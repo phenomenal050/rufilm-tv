@@ -1,0 +1,48 @@
+name: Create RuFilmTV Native signing key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse to create a signing key in a public repository
+        if: ${{ !github.event.repository.private }}
+        run: |
+          echo "::error::This repository is public. Temporarily make it private before generating a signing key."
+          exit 1
+
+      - name: Generate a persistent Android keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          STORE_PASS="$(openssl rand -base64 36 | tr -d '/+=' | cut -c1-32)"
+          KEY_PASS="$(openssl rand -base64 36 | tr -d '/+=' | cut -c1-32)"
+          keytool -genkeypair -v \
+            -keystore rufilm-native.jks \
+            -storetype JKS \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -alias rufilm-native \
+            -keyalg RSA -keysize 4096 -validity 10000 \
+            -dname "CN=RuFilmTV Native, OU=Android, O=RuFilmTV, L=Unknown, ST=Unknown, C=KZ"
+          base64 -w 0 rufilm-native.jks > rufilm-native-base64.txt
+          {
+            echo "ANDROID_NATIVE_KEYSTORE_PASSWORD=$STORE_PASS"
+            echo "ANDROID_NATIVE_KEY_ALIAS=rufilm-native"
+            echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASS"
+          } > rufilm-native-credentials.txt
+
+      - name: Upload key files (private repository only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuFilmTV-Native-Signing-Key
+          path: |
+            rufilm-native.jks
+            rufilm-native-base64.txt
+            rufilm-native-credentials.txt
+          retention-days: 1
