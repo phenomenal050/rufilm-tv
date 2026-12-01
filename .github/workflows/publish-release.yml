@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "Release tag to publish (must match versionName in patches/app-build.gradle.kts)"
         required: true
-        default: "v3.1.0"
+        default: "v4.0.0"
         type: string
   push:
     branches: [main, beta]
@@ -151,11 +151,11 @@ jobs:
           RELEASE_ARGS=()
           if [ "$RELEASE_PRERELEASE" = "true" ]; then
             RELEASE_ARGS+=(--prerelease)
-            RELEASE_TITLE="RuFilmTV $RELEASE_VERSION — публичная тестовая сборка VK"
+            RELEASE_TITLE="RuFilmTV $RELEASE_VERSION — стабильный релиз"
             RELEASE_NOTES="Публичная тестовая сборка RuFilmTV. Предварительный канал; после проверки будет опубликована стабильная версия."
           else
-            RELEASE_TITLE="RuFilmTV 3.1"
-            RELEASE_NOTES="Основной публичный стабильный релиз RuFilmTV 3.1. Сохранён оригинальный встроенный VK Video player, обновлятор и рекламная фильтрация. Релиз подписан постоянным ключом RuFilmTV."
+            RELEASE_TITLE="RuFilmTV $RELEASE_VERSION"
+            RELEASE_NOTES="Основной публичный стабильный релиз RuFilmTV $RELEASE_VERSION. Сохранены проверенные функции приложения, встроенный VK Video player, Media3, обновлятор и рекламная фильтрация. Релиз подписан постоянным ключом RuFilmTV."
           fi
           gh release create "$RELEASE_TAG" \
             "$RUNNER_TEMP/release/$RELEASE_APK_NAME" \
