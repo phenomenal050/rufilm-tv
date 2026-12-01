@@ -25,8 +25,9 @@ for density, size in [("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxh
 fg = Image.new("RGBA", (512,512), (0,0,0,0))
 art_fit = art.resize((430,430), Image.Resampling.LANCZOS)
 fg.alpha_composite(art_fit, (41,41))
-for folder_name in ("mipmap-xxxhdpi", "mipmap-night-xxxhdpi"):
+for folder_name, filename in (("mipmap-xxxhdpi", "ic_launcher_foreground.png"),
+                               ("mipmap-night-xxxhdpi", "ic_launcher_foreground_dark.png")):
     folder = res / folder_name
     folder.mkdir(parents=True, exist_ok=True)
-    fg.resize((192,192), Image.Resampling.LANCZOS).save(folder / "ic_launcher_foreground.png")
+    fg.resize((192,192), Image.Resampling.LANCZOS).save(folder / filename)
 print("Dedicated charcoal-violet Native TV launcher icon installed.")
