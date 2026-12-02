@@ -292,16 +292,16 @@ methods = r'''
         if (title == null || title.trim().isEmpty()) title = "Фильм";
         String description = data.optString("description", "");
         String meta = data.optString("meta", "");
-        // Prefer the page's portrait poster; the catalog thumbnail is a wide 16:9 still.
-        String posterUrl = data.optString("poster", "");
-        if (posterUrl == null || posterUrl.trim().isEmpty()) posterUrl = selectedNativeFilmPoster;
+        // Always reuse the exact 16:9 thumbnail selected from the native catalog.
+        String posterUrl = selectedNativeFilmPoster;
+        if (posterUrl == null || posterUrl.trim().isEmpty()) posterUrl = data.optString("poster", "");
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.HORIZONTAL);
         hero.setGravity(Gravity.TOP);
         ImageView poster = new ImageView(this);
-        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(shape(panel, 12));
-        hero.addView(poster, new LinearLayout.LayoutParams(dp(220), dp(320)));
+        hero.addView(poster, new LinearLayout.LayoutParams(dp(220), dp(124)));
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setPadding(dp(26), dp(8), 0, 0);
@@ -312,9 +312,10 @@ methods = r'''
             facts.setPadding(0, dp(12), 0, dp(8));
             info.addView(facts, new LinearLayout.LayoutParams(-1, -2));
         }
-        Button watch = button("СМОТРЕТЬ", true);
-        watch.setFocusable(true);
-        watch.setOnClickListener(v -> showNativeFilmSourceDialog());
+        Button watch = button("ВЫБЕРИТЕ СЕРИЮ", false);
+        watch.setFocusable(false);
+        watch.setEnabled(false);
+        watch.setContentDescription("Сначала выберите сезон и серию");
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(dp(210), dp(48));
         wp.topMargin = dp(18);
         info.addView(watch, wp);
