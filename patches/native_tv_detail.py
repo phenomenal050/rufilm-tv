@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import sys
+
+p = Path(sys.argv[1])
+s = p.read_text(encoding="utf-8")
+
+def once(old, new, label):
+    global s
+    if new in s:
+        return
+    if old not in s:
+        raise SystemExit("Native detail patch anchor missing: " + label)
+    s = s.replace(old, new, 1)
+
+once('    private FrameLayout nativeCatalogLayer;\n',
+     '    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n',
+     'detail layer field')
+
+once('''        contentFrame.addView(nativeCatalogLayer, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(contentFrame, new LinearLayout.LayoutParams(-1, 0, 1));''',
+'''        contentFrame.addView(nativeCatalogLayer, new FrameLayout.LayoutParams(-1, -1));
+        nativeFilmDetailLayer = new FrameLayout(this);
+        nativeFilmDetailLayer.setBackgroundColor(bg);
+        nativeFilmDetailLayer.setVisibility(View.GONE);
+        contentFrame.addView(nativeFilmDetailLayer, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(contentFrame, new LinearLayout.LayoutParams(-1, 0, 1));''',
+     'detail layer creation')
+
+once('''                if (isNativeFilmsCatalogUrl(url)) {
+                    if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.VISIBLE);
+                    view.setVisibility(View.INVISIBLE);
+                    showNativeCatalogLoading();
+                } else {
+                    if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
+                    view.setVisibility(View.VISIBLE);
+                }''',
+'''                if (isNativeFilmsCatalogUrl(url)) {
+                    if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.GONE);
+                    if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.VISIBLE);
+                    view.setVisibility(View.INVISIBLE);
+                    showNativeCatalogLoading();
+                } else if (isNativeFilmDetailUrl(url)) {
+                    if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
+                    if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.VISIBLE);
+                    view.setVisibility(View.INVISIBLE);
+                    showNativeFilmDetailLoading();
+                } else {
+                    if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
+                    if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.GONE);
+                    view.setVisibility(View.VISIBLE);
+                }''',
+     'page start routing')
+
+once('''                    if (isNativeFilmsCatalogUrl(url)) {
+                        loadNativeFilmsFromPage(view);
+                    } else {
+                        if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
+                        view.setVisibility(View.VISIBLE);
+                    }''',
+'''                    if (isNativeFilmsCatalogUrl(url)) {
+                        loadNativeFilmsFromPage(view);
+                    } else if (isNativeFilmDetailUrl(url)) {
+                        loadNativeFilmDetailFromPage(view);
+                    } else {
+                        if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
+                        if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.GONE);
+                        view.setVisibility(View.VISIBLE);
+                    }''',
+     'page finish routing')
+
+anchor = '    private boolean isSameOkRuPlayerPage(String referer, String selected) {'
+methods = r'''
+    private void showNativeFilmSourceDialog() {
+        if (web == null) return;
+        clearCapturedMediaForNativeSelection();
+        armMxPlayIntent();
+        final String js = "(function(){try{" +
+          "var all=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],[onclick],iframe,[data-src],[data-url],[data-id]'));" +
+          "var hits=[];function info(e){return [e.innerText,e.textContent,e.href,e.src,e.title,e.id,e.className,e.getAttribute('aria-label'),e.getAttribute('data-src'),e.getAttribute('data-url'),e.getAttribute('data-id'),e.getAttribute('onclick')].join(' ').toLowerCase();}" +
+          "all.forEach(function(e){try{var z=info(e);if(!/alloha|alloha\\.tv|alloha\\.to|alloha\\\\.live/i.test(z))return;" +
+          "var t=e.closest('a,button,[role=button],[role=tab],[onclick]')||e;var r=t.getBoundingClientRect(),st=getComputedStyle(t);" +
+          "var visible=r.width>1&&r.height>1&&st.display!=='none'&&st.visibility!=='hidden';" +
+          "var score=(visible?100:0)+(t.tagName==='IFRAME'?50:0)+(t.tagName==='BUTTON'||t.tagName==='A'?30:0)+(t.innerText?20:0);" +
+          "hits.push({el:t,score:score,tag:t.tagName,src:t.src||t.href||'',label:(t.innerText||t.textContent||t.title||'AllohaTV').trim().slice(0,80)});}catch(x){}});" +
+          "hits.sort(function(a,b){return b.score-a.score;});" +
+          "if(!hits.length){var frames=[].slice.call(document.querySelectorAll('iframe'));frames.forEach(function(f){var z=(f.src||f.getAttribute('data-src')||'').toLowerCase();if(/alloha/.test(z))hits.push({el:f,score:100,tag:'IFRAME',src:z,label:'AllohaTV'});});}" +
+          "if(!hits.length){var diag=all.filter(function(e){return /source|player|плеер|источник|смотреть|видео/i.test(info(e));}).slice(0,12).map(function(e){return (e.tagName+':'+(e.innerText||e.textContent||e.id||e.className||'')).slice(0,100);});" +
+          "return JSON.stringify({ok:false,reason:'Alloha source element not found',diag:diag});}" +
+          "var e=hits[0].el;try{e.scrollIntoView({block:'center'});}catch(x){}" +
+          "if(e.tagName==='IFRAME'){try{e.focus();e.click();}catch(x){}}" +
+          "else{try{e.click();}catch(x){return JSON.stringify({ok:false,reason:'Alloha click failed'});}}" +
+          "return JSON.stringify({ok:true,tag:hits[0].tag,src:hits[0].src,label:hits[0].label,count:hits.length});" +
+          "}catch(e){return JSON.stringify({ok:false,reason:String(e)});}})()";
+        web.evaluateJavascript(js, raw -> {
+            try {
+                Object decoded = new org.json.JSONTokener(raw == null ? "{}" : raw).nextValue();
+                org.json.JSONObject result = new org.json.JSONObject(decoded instanceof String ? (String) decoded : "{}");
+                if (result.optBoolean("ok", false)) {
+                    android.util.Log.i("RuFilmTV-DIAG","Alloha source selected: "+result);
+                    Toast.makeText(this,"Запускаем AllohaTV…",Toast.LENGTH_SHORT).show();
+                    // Alloha's iframe starts playback after source selection. The manifest
+                    // request is captured by shouldInterceptRequest and handed to Media3.
+                } else {
+                    // The Alloha iframe may create its media element asynchronously.
+                    // Keep the armed capture window alive: a manifest request can still
+                    // arrive after this DOM probe and launch Media3 automatically.
+                    android.util.Log.i("RuFilmTV-DIAG","Alloha DOM probe did not find a clickable source yet; waiting for captured media: "+result);
+                    Toast.makeText(this,"Подключаем AllohaTV…",Toast.LENGTH_SHORT).show();
+                }
+            } catch (Exception e) {
+                mxPlayIntentUntil = 0L;
+                android.util.Log.e("RuFilmTV","Alloha selection result parse failed",e);
+                Toast.makeText(this,"Ошибка выбора AllohaTV",Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void clearCapturedMediaForNativeSelection() {
+        synchronized (mediaCaptureLock) {
+            capturedMediaUrl = null;
+            capturedMediaReferer = null;
+            capturedMediaUserAgent = null;
+            capturedMediaHeaders.clear();
+            capturedOkVideoUrl = null;
+            capturedOkAudioUrl = null;
+            capturedOkId = null;
+            capturedOkPageUrl = null;
+            capturedMediaMimeType = null;
+            capturedMediaAt = 0L;
+            capturedMediaPriority = 0;
+            capturedMediaPageUrl = cachedWebViewUrl;
+            mediaCaptureGeneration++;
+        }
+        mxPlayIntentUntil = 0L;
+        mxOfferTriggered = false;
+        nativePlayerLaunching = false;
+        lastNativePlayerLaunchAt = 0L;
+        try { LocalStreamProxy.invalidateSession(); } catch (Exception ignored) { }
+        android.util.Log.i("RuFilmTV-DIAG","Cleared previous stream before selected film source; page="+cachedWebViewUrl);
+    }
+
+    private void startNativeFilmSource(int elementIndex) {
+        if (web == null || elementIndex < 0) return;
+        clearCapturedMediaForNativeSelection();
+        armMxPlayIntent();
+        final String js = "(function(idx){try{" +
+          "var nodes=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],input[type=button],iframe'));" +
+          "var e=nodes[idx];if(!e)return 'selected-source-missing';" +
+          "var tx=(e.innerText||e.textContent||e.value||e.getAttribute('aria-label')||e.getAttribute('title')||'').trim();" +
+          "var src=e.src||e.href||'';var probe=(tx+' '+src).toLowerCase();" +
+          "if(!/(alloha|ok\\.?ru|odnoklassniki|vk|вк|вконтакте|плеер|player|источник|source)/i.test(probe))return 'selected-source-invalid';" +
+          "if(/телевид|телеканал|\\/tv-show|\\/tv\\b|live tv/i.test(probe))return 'selected-source-tv-rejected';" +
+          "try{e.scrollIntoView({block:'center'});}catch(x){}try{e.click();}catch(x){return 'source-click-failed';}" +
+          "return 'source-clicked:'+((e.tagName||'')+':'+tx);}catch(e){return 'error';}})("+elementIndex+")";
+        web.evaluateJavascript(js, result -> {
+            android.util.Log.i("RuFilmTV-DIAG","Native film source selection result="+result);
+            if (result == null || !result.contains("source-clicked")) {
+                mxPlayIntentUntil = 0L;
+                Toast.makeText(this, "Не удалось выбрать источник фильма. Постороннее видео не будет запущено.", Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+
+    // Film detail pages remain in the original WebView until a real native
+    // source/episode model is connected. Do not show the temporary poster overlay.
+    private boolean isNativeFilmDetailUrl(String url) {
+        if (url == null) return false;
+        try {
+            String path = Uri.parse(url).getPath();
+            return path != null && path.matches("(?i)^/films/[^/]+\\.html$");
+        } catch (Exception ignored) { return false; }
+    }
+
+    private void showNativeFilmDetailLoading() {
+        if (nativeFilmDetailLayer == null) return;
+        nativeFilmDetailLayer.removeAllViews();
+        TextView state = text("Загружаем информацию о фильме…", 17, Color.WHITE, true);
+        state.setGravity(Gravity.CENTER);
+        nativeFilmDetailLayer.addView(state, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void loadNativeFilmDetailFromPage(WebView view) {
+        if (view == null || nativeFilmDetailLayer == null) return;
+        final String js = "(function(){try{" +
+          "function t(s){return (s||'').replace(/\\s+/g,' ').trim();}" +
+          "var h=document.querySelector('h1');" +
+          "var og=document.querySelector('meta[property=\\\"og:title\\\"]');" +
+          "var dm=document.querySelector('meta[name=\\\"description\\\"]');" +
+          "var om=document.querySelector('meta[property=\\\"og:description\\\"]');" +
+          "var title=t((h&&(h.innerText||h.textContent))||(og&&og.content)||document.title);" +
+          "var desc=t((dm&&dm.content)||(om&&om.content)||'');" +
+          "var pm=document.querySelector('meta[property=\\\"og:image\\\"]');" +
+          "var poster=pm?pm.content:'';" +
+          "if(!poster){var im=document.querySelector('main img,article img,.poster img,.film-poster img');if(im)poster=im.currentSrc||im.src||'';}" +
+          "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+          "var body=t(root.innerText||'');" +
+          "var labels=['Год','Страна','Жанр','Режиссёр','Режиссер','В ролях','Актёры','Актеры','Продолжительность'];" +
+          "var fields=[];labels.forEach(function(k){var re=new RegExp(k+'\\\\s*:?\\\\s*([^\\\\n]{2,100})','i');var m=body.match(re);if(m)fields.push(k+': '+t(m[1]));});" +
+          "return JSON.stringify({title:title,description:desc,poster:poster,meta:fields.join(' • ')});" +
+          "}catch(e){return '{}';}})()";
+        view.evaluateJavascript(js, raw -> {
+            try {
+                Object decoded = new org.json.JSONTokener(raw == null ? "{}" : raw).nextValue();
+                org.json.JSONObject data = new org.json.JSONObject(decoded instanceof String ? (String) decoded : "{}");
+                renderNativeFilmDetail(data);
+            } catch (Exception e) {
+                android.util.Log.e("RuFilmTV", "Native detail parse failed", e);
+                showNativeFilmDetailLoading();
+            }
+        });
+    }
+
+    private void renderNativeFilmDetail(org.json.JSONObject data) {
+        if (nativeFilmDetailLayer == null) return;
+        nativeFilmDetailLayer.removeAllViews();
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(32), dp(24), dp(32), dp(28));
+        scroll.addView(page);
+        String title = data.optString("title", "");
+        if (title == null || title.trim().isEmpty() || "null".equals(title)) title = selectedNativeFilmTitle;
+        if (title == null || title.trim().isEmpty()) title = "Фильм";
+        String description = data.optString("description", "");
+        String meta = data.optString("meta", "");
+        // Prefer the exact poster selected in the catalog; og:image on some
+        // site pages points to a generic logo or an empty placeholder.
+        String posterUrl = selectedNativeFilmPoster;
+        if (posterUrl == null || posterUrl.trim().isEmpty()) posterUrl = data.optString("poster", "");
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.TOP);
+        ImageView poster = new ImageView(this);
+        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        poster.setBackground(shape(panel, 12));
+        hero.addView(poster, new LinearLayout.LayoutParams(dp(220), dp(320)));
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(26), dp(8), 0, 0);
+        hero.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        info.addView(text(title, 25, Color.WHITE, true), new LinearLayout.LayoutParams(-1, -2));
+        if (!meta.isEmpty()) {
+            TextView facts = text(meta, 13, muted, false);
+            facts.setPadding(0, dp(12), 0, dp(8));
+            info.addView(facts, new LinearLayout.LayoutParams(-1, -2));
+        }
+        Button watch = button("СМОТРЕТЬ", true);
+        watch.setFocusable(true);
+        watch.setOnClickListener(v -> showNativeFilmSourceDialog());
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(dp(210), dp(48));
+        wp.topMargin = dp(18);
+        info.addView(watch, wp);
+        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));
+        if (!description.isEmpty()) {
+            TextView heading = text("О ФИЛЬМЕ", 14, Color.WHITE, true);
+            heading.setPadding(0, dp(24), 0, dp(8));
+            page.addView(heading);
+            TextView synopsis = text(description, 15, muted, false);
+            synopsis.setMaxLines(8);
+            page.addView(synopsis);
+        }
+        nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        if (posterUrl.startsWith("https://") || posterUrl.startsWith("http://")) {
+            final String detailPosterUrl = posterUrl;
+            catalogImagePool.execute(() -> {
+                android.graphics.Bitmap bitmap = null;
+                java.net.HttpURLConnection connection = null;
+                try {
+                    connection = (java.net.HttpURLConnection) new URL(detailPosterUrl).openConnection();
+                    connection.setConnectTimeout(12000);
+                    connection.setReadTimeout(18000);
+                    connection.setInstanceFollowRedirects(true);
+                    String ua = cachedWebViewUserAgent;
+                    connection.setRequestProperty("User-Agent", ua == null || ua.isEmpty()
+                            ? "Mozilla/5.0 (Linux; Android 10; Android TV) AppleWebKit/537.36 Chrome/120 Safari/537.36" : ua);
+                    connection.setRequestProperty("Referer", cachedWebViewUrl == null || cachedWebViewUrl.isEmpty() ? BASE + "/films" : cachedWebViewUrl);
+                    try {
+                        String cookie = android.webkit.CookieManager.getInstance().getCookie(detailPosterUrl);
+                        if (cookie != null && !cookie.isEmpty()) connection.setRequestProperty("Cookie", cookie);
+                    } catch (Exception ignored) { }
+                    connection.connect();
+                    try (InputStream in = connection.getInputStream()) {
+                        bitmap = BitmapFactory.decodeStream(in);
+                    }
+                } catch (Exception e) {
+                    android.util.Log.w("RuFilmTV", "Detail poster load failed: " + detailPosterUrl, e);
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+                android.graphics.Bitmap result = bitmap;
+                if (result != null) runOnUiThread(() -> {
+                    if (poster.getParent() != null) poster.setImageBitmap(result);
+                });
+            });
+        }
+        watch.requestFocus();
+    }
+
+'''
+if 'private boolean isNativeFilmDetailUrl(String url)' not in s:
+    if anchor not in s: raise SystemExit("Native detail method insertion anchor missing")
+    s = s.replace(anchor, methods + anchor, 1)
+
+p.write_text(s, encoding="utf-8")
+print("Native film detail screen patch applied.")
