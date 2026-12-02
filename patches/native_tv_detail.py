@@ -236,6 +236,85 @@ methods = r'''
         });
     }
 
+    private void loadNativePlayerFrameButtons(LinearLayout container) {
+        if (container == null || web == null) return;
+        final String js = "(function(){try{" +
+          "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+          "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='';try{h=(new URL(u,location.href)).hostname.toLowerCase();}catch(e){}" +
+          "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
+          "return {index:i,provider:p,src:u,title:f.title||'',host:h};}).filter(Boolean);" +
+          "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
+        web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
+            if (container.getParent() == null) return;
+            try {
+                Object decoded = new org.json.JSONTokener(raw == null ? "{}" : raw).nextValue();
+                org.json.JSONObject payload = new org.json.JSONObject(decoded instanceof String ? (String) decoded : "{}");
+                org.json.JSONArray frames = payload.optJSONArray("frames");
+                if (frames == null || frames.length() == 0) {
+                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER empty");
+                    return;
+                }
+                LinearLayout section = new LinearLayout(this);
+                section.setOrientation(LinearLayout.VERTICAL);
+                section.setPadding(0, dp(18), 0, 0);
+                TextView heading = text(frames.length() == 1 ? "ВИДЕОИСТОЧНИК" : "ВЫБЕРИТЕ ПЛЕЕР / СЕРИЮ", 14, Color.WHITE, true);
+                heading.setPadding(0, 0, 0, dp(8));
+                section.addView(heading);
+                HorizontalScrollView horizontal = new HorizontalScrollView(this);
+                horizontal.setHorizontalScrollBarEnabled(false);
+                LinearLayout buttons = new LinearLayout(this);
+                buttons.setOrientation(LinearLayout.HORIZONTAL);
+                for (int i = 0; i < frames.length(); i++) {
+                    org.json.JSONObject frame = frames.optJSONObject(i);
+                    if (frame == null) continue;
+                    final int index = frame.optInt("index", -1);
+                    if (index < 0) continue;
+                    String provider = frame.optString("provider", "Плеер");
+                    String label = frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1);
+                    Button item = button(label, false);
+                    item.setTextSize(13);
+                    item.setMinWidth(dp(120));
+                    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
+                    bp.setMargins(0, 0, dp(8), 0);
+                    buttons.addView(item, bp);
+                    item.setOnClickListener(v -> {
+                        for (int j = 0; j < buttons.getChildCount(); j++) buttons.getChildAt(j).setEnabled(false);
+                        item.setText("ЗАГРУЗКА…");
+                        startNativeFrameSource(index, provider);
+                    });
+                }
+                horizontal.addView(buttons);
+                section.addView(horizontal);
+                container.addView(section);
+                nativeEpisodeOptionsView = section;
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER frames=" + frames.length() + " data=" + payload);
+            } catch (Exception e) {
+                android.util.Log.w("RuFilmTV", "Native frame chooser parse failed", e);
+            }
+        }));
+    }
+
+    private void startNativeFrameSource(int frameIndex, String provider) {
+        if (web == null || frameIndex < 0) return;
+        clearCapturedMediaForNativeSelection();
+        armMxPlayIntent();
+        final String js = "(function(idx){try{" +
+          "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+          "var a=root.querySelectorAll('iframe');var f=a[idx];if(!f)return 'missing';" +
+          "var src=f.getAttribute('src')||f.getAttribute('data-src')||'';if(!src)return 'empty-src';" +
+          "try{f.contentWindow.location.reload();}catch(e){f.src=src;}" +
+          "return 'reloaded:'+idx;}catch(e){return 'error:'+String(e);}})("+frameIndex+")";
+        web.evaluateJavascript(js, result -> {
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SELECTED provider=" + provider + " index=" + frameIndex + " result=" + result);
+            if (result == null || !result.contains("reloaded")) {
+                mxPlayIntentUntil = 0L;
+                Toast.makeText(this, "Не удалось запустить выбранный плеер", Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(this, "Подключаем " + provider + "…", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
     private void loadNativeEpisodeButtons(LinearLayout container) {
         if (container == null || web == null) return;
         refreshEpisodeSelectors(raw -> runOnUiThread(() -> {
@@ -419,18 +498,13 @@ methods = r'''
                     sc.post(() -> sc.smoothScrollTo(0, Math.max(0, finalTarget.getTop() - dp(80))));
                 }
             } else {
-                // The episode controls may live in a cross-origin provider iframe and
-                // cannot be enumerated by page JavaScript. Fall back to the real page
-                // controls instead of leaving the native action dead.
-                nativeFilmDetailLayer.setVisibility(View.GONE);
-                web.setVisibility(View.VISIBLE);
-                web.requestFocus();
-                web.evaluateJavascript("(function(){try{var a=document.querySelector('.player, .video, iframe, [class*=player], [id*=player]');if(a){a.scrollIntoView({block:'center'});try{a.focus();}catch(e){}}var s=document.querySelector('select');if(s){s.scrollIntoView({block:'center'});s.focus();}return true;}catch(e){return false;}})()", null);
-                Toast.makeText(this, "Открыл элементы выбора серии на странице источника", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Нативный список серий этого плеера пока не обнаружен", Toast.LENGTH_LONG).show();
+                android.util.Log.w("RuFilmTV-DIAG", "Native episode selector unavailable; website fallback disabled");
             }
         });
         page.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         loadNativeEpisodeButtons(page);
+        loadNativePlayerFrameButtons(page);
         if (!description.isEmpty()) {
             TextView heading = text("О ФИЛЬМЕ", 14, Color.WHITE, true);
             heading.setPadding(0, dp(24), 0, dp(8));
