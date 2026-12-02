@@ -83,14 +83,15 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
             Uri u = Uri.parse(url);
             String path = u.getPath();
             if (path == null) return false;
-            if (path.matches("(?i)^/(?:films|serials)(?:/page/\\d+)?/?$")) return true;
+            if (path.matches("(?i)^/(?:films|serials|cartoon|tv-show|trailers)(?:/page/\\d+)?/?$")) return true;
+            if (path.equals("/") || path.isEmpty()) return true;
             // The site's Films tab can route to the combined video listing.
             // The native scraper below still keeps only /films/*.html cards.
             if (path.matches("(?i)^/all-video(?:/page/\\d+)?/?$")) return true;
             String page = u.getQueryParameter("page");
             if (page == null) page = u.getQueryParameter("p");
             if (page == null) page = u.getQueryParameter("cstart");
-            return (path.equalsIgnoreCase("/films") || path.equalsIgnoreCase("/serials") || path.equalsIgnoreCase("/all-video")) && page != null && page.matches("\\d+");
+            return (path.equalsIgnoreCase("/films") || path.equalsIgnoreCase("/serials") || path.equalsIgnoreCase("/cartoon") || path.equalsIgnoreCase("/tv-show") || path.equalsIgnoreCase("/trailers") || path.equalsIgnoreCase("/all-video")) && page != null && page.matches("\\d+");
         } catch (Exception ignored) { return false; }
     }
 
@@ -109,7 +110,7 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         final String js = "(function(){try{" +
           "var out=[],seen={},usedImages={};function clean(s){return String(s||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\\s+/g,' ').trim();}" +
           "function abs(s){try{return new URL(s,location.href).href;}catch(e){return '';}}" +
-          "function filmUrl(s){try{var u=new URL(s,location.href);return u.origin===location.origin&&/^\\/(?:films|serials)\\/[^/]+\\.html$/i.test(u.pathname);}catch(e){return false;}}" +
+          "function filmUrl(s){try{var u=new URL(s,location.href);return u.origin===location.origin&&/^\\/(?:films|serials|cartoon|tv-show|trailers)\\/[^/]+\\.html$/i.test(u.pathname);}catch(e){return false;}}" +
           "function imageOf(node){if(!node)return '';var x=node.matches&&node.matches('img,source')?node:node.querySelector('img,source');if(!x)return '';var v=x.getAttribute('data-original')||x.getAttribute('data-lazy-src')||x.getAttribute('data-src')||x.getAttribute('data-srcset')||x.getAttribute('srcset')||x.getAttribute('src')||x.currentSrc||'';v=v.split(',')[0].trim().split(/\\s+/)[0];return v&&!/^data:image/i.test(v)?abs(v):'';}" +
           "var links=[].slice.call(document.querySelectorAll('a[href]'));" +
           "links.forEach(function(a){try{var href=abs(a.getAttribute('href')||a.href);if(!filmUrl(href)||seen[href])return;" +
@@ -147,7 +148,10 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
                 addNativeFilmPagination(pages);
                 nativeCatalogLayer.setVisibility(View.VISIBLE);
                 view.setVisibility(View.INVISIBLE);
-                loading.setText("● ФИЛЬМЫ " + items.length());
+                String catalogPath = "";
+                try { catalogPath = Uri.parse(cachedWebViewUrl == null ? "" : cachedWebViewUrl).getPath(); } catch (Exception ignored) {}
+                String catalogName = "/serials".equals(catalogPath) ? "СЕРИАЛЫ" : "/cartoon".equals(catalogPath) ? "МУЛЬТФИЛЬМЫ" : "/tv-show".equals(catalogPath) ? "ТВ" : "/trailers".equals(catalogPath) ? "ТРЕЙЛЕРЫ" : (catalogPath == null || catalogPath.isEmpty() || "/".equals(catalogPath)) ? "ГЛАВНАЯ" : "ФИЛЬМЫ";
+                loading.setText("● " + catalogName + " " + items.length());
                 if (nativeCatalogGrid.getChildCount() > 0) nativeCatalogGrid.getChildAt(0).requestFocus();
             } catch (Exception e) {
                 android.util.Log.e("RuFilmTV", "Native catalog parse failed", e);
