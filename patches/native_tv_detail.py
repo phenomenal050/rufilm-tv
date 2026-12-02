@@ -250,6 +250,7 @@ methods = r'''
           "var slug=(location.pathname.split('/').pop()||'').replace(/\\.html$/i,''),baseSlug=slug.replace(/-\\d+-sezon(?=-|$)/i,'');" +
           "var seasonLinks={};function addSeason(href,label){try{var u=new URL(href,location.href),path=u.pathname.toLowerCase();if(!/^\\/serials\\//.test(path))return;var sl=decodeURIComponent(path.split('/').pop().replace(/\\.html$/i,'')),base=sl.replace(/-\\d+-sezon(?=-|$)/i,'');if(base!==baseSlug)return;var m=sl.match(/-(\\d+)-sezon(?:-|$)/i),sn=m?Number(m[1]):1,txt=(label||'')+' '+sl,ec=txt.match(/(\\d+)\\s*(?:серий|серии|эпизодов|episodes)/i);seasonLinks[sn]={season:sn,url:u.href,episodeCount:ec?Number(ec[1]):0};}catch(e){}}" +
           "addSeason(location.href,document.title);[].slice.call(document.querySelectorAll('a[href]')).forEach(function(a){addSeason(a.href,(a.innerText||a.textContent||'').trim());});" +
+          "if(window.__rfNativeSeasonBase!==baseSlug){window.__rfNativeSeasonBase=baseSlug;window.__rfNativeSeasonInventory=null;window.__rfNativeSeasonInventoryPromise=null;}" +
           "var seasonList=Object.keys(seasonLinks).map(function(k){return seasonLinks[k];}).sort(function(a,b){return a.season-b.season;});" +
           "if(!window.__rfNativeSeasonInventory&&!window.__rfNativeSeasonInventoryPromise&&seasonList.length){window.__rfNativeSeasonInventoryPromise=Promise.all(seasonList.map(function(x){return fetch(x.url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(function(html){var d=new DOMParser().parseFromString(html,'text/html'),b=((d.querySelector('main')||d.querySelector('article')||d.body).innerText||'').replace(/\\s+/g,' '),m=b.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||b.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i)||b.match(/(\\d+)\\s*(?:серий|серии)\\s+в\\s+сезоне/i);return {season:x.season,url:x.url,episodeCount:m?Number(m[1]):x.episodeCount};}).catch(function(){return x;});})).then(function(v){window.__rfNativeSeasonInventory=v;window.__rfNativeSeasonInventoryPromise=null;}).catch(function(){window.__rfNativeSeasonInventory=seasonList;window.__rfNativeSeasonInventoryPromise=null;});}" +
           "var seasons=window.__rfNativeSeasonInventory||seasonList;" +
@@ -410,7 +411,7 @@ methods = r'''
           "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
           "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
           "if(!u.searchParams.has('token_movie')&&!/alloha|stravers|quartz/i.test(u.hostname))return 'not-alloha';" +
-          "u.searchParams.set('season',String(season));u.searchParams.set('episode',String(episode));" +
+          "u.searchParams.set('season',String(season));u.searchParams.set('episode',String(episode));u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');" +
           "f.src=u.toString();return 'selected:'+season+':'+episode;" +
           "}catch(e){return 'error:'+String(e);}})("+frameIndex+","+season+","+episode+")";
         web.evaluateJavascript(js, result -> {
