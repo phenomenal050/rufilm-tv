@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 public final class AppUpdateManager {
     private static final String STABLE_RELEASE_API =
         "https://api.github.com/repos/phenomenal050/rufilm-tv/releases/latest";
+    // Avoid stale paginated GitHub release listings for the test channel.
     private static final String TEST_RELEASE_POINTER_URL =
         "https://raw.githubusercontent.com/phenomenal050/rufilm-tv/experiment/native-tv/release-metadata/test-channel.json";
     private static final String USER_AGENT = "RuFilmTV-Android-Updater";
