@@ -60,6 +60,8 @@ public final class LocalStreamProxy {
             sessionHeaders = new ConcurrentHashMap<>();
         }
         if (headers != null) sessionHeaders.putAll(headers);
+        Log.i(TAG, "Prepared Media3 proxy URL; sessionReused=" + (sessionHeaders.size() > 0) +
+                " sourceHost=" + safeHost(sourceUrl));
         return makeProxyUrl(sourceUrl);
     }
 
@@ -308,6 +310,10 @@ public final class LocalStreamProxy {
         }
         am.appendTail(a);
         return a.toString();
+    }
+
+    private static String safeHost(String value) {
+        try { return new URL(value).getHost(); } catch (Exception ignored) { return "unknown"; }
     }
 
     private static String makeProxyUrl(String target) throws IOException {
