@@ -112,7 +112,7 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
           "if(!title){var im=a.querySelector('img');if(im)title=clean(im.getAttribute('alt')||im.getAttribute('title')||'');}" +
           "title=title.replace(/\\s+\\d{2}\\.\\d{2}\\.\\d{4}.*$/,'').trim();if(!title||title.length<2||!img||usedImages[img])return;" +
           "seen[href]=1;usedImages[img]=1;out.push({title:title,url:href,image:img,meta:''});}catch(e){}});" +
-          "return JSON.stringify(out.slice(0,120));}catch(e){return '[]';}})()"; '[]';}})()";
+          "return JSON.stringify(out.slice(0,120));}catch(e){return '[]';}})( )";
         view.evaluateJavascript(js, raw -> {
             if (generation != nativeCatalogGeneration || nativeCatalogGrid == null) return;
             try {
