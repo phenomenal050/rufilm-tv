@@ -216,66 +216,97 @@ methods = r'''
         refreshEpisodeSelectors(raw -> runOnUiThread(() -> {
             if (container.getParent() == null) return;
             try {
-                Object decoded = new org.json.JSONTokener(raw == null ? "\"[]\"" : raw).nextValue();
-                String json = decoded instanceof String ? (String) decoded : "[]";
-                org.json.JSONArray selectors = new org.json.JSONArray(json);
-                org.json.JSONObject episodeSelector = null;
+                Object decoded = new org.json.JSONTokener(raw == null ? "{}" : raw).nextValue();
+                org.json.JSONObject payload = decoded instanceof String
+                        ? new org.json.JSONObject((String) decoded)
+                        : (decoded instanceof org.json.JSONObject ? (org.json.JSONObject) decoded : new org.json.JSONObject());
+                org.json.JSONArray selectors = payload.optJSONArray("selectors");
+                if (selectors == null) selectors = new org.json.JSONArray();
+                org.json.JSONObject seasonSelector = null, episodeSelector = null;
                 for (int i = 0; i < selectors.length(); i++) {
                     org.json.JSONObject candidate = selectors.optJSONObject(i);
-                    if (candidate != null && "episode".equalsIgnoreCase(candidate.optString("kind")) &&
-                            candidate.optInt("frameIndex", -99) == -1 && candidate.optInt("index", -1) >= 0) {
-                        episodeSelector = candidate;
-                        break;
-                    }
+                    if (candidate == null) continue;
+                    if ("season".equalsIgnoreCase(candidate.optString("kind")) && seasonSelector == null) seasonSelector = candidate;
+                    if ("episode".equalsIgnoreCase(candidate.optString("kind")) && episodeSelector == null) episodeSelector = candidate;
                 }
-                if (episodeSelector == null) return;
-                org.json.JSONArray options = episodeSelector.optJSONArray("options");
-                if (options == null || options.length() < 2) return;
-                int selectorIndex = episodeSelector.optInt("index", -1);
-                if (selectorIndex < 0) return;
-                TextView heading = text("СЕРИИ", 14, Color.WHITE, true);
-                heading.setPadding(0, dp(22), 0, dp(8));
-                container.addView(heading);
-                HorizontalScrollView horizontal = new HorizontalScrollView(this);
-                horizontal.setHorizontalScrollBarEnabled(false);
-                LinearLayout buttons = new LinearLayout(this);
-                buttons.setOrientation(LinearLayout.HORIZONTAL);
-                for (int i = 0; i < options.length(); i++) {
-                    org.json.JSONObject option = options.optJSONObject(i);
-                    if (option == null) continue;
-                    String value = option.optString("value", "");
-                    String label = option.optString("text", "").trim();
-                    if (value.isEmpty() || label.isEmpty()) continue;
-                    Button episode = button(label, option.optBoolean("selected", false));
-                    episode.setTextSize(13);
-                    episode.setMinWidth(dp(112));
-                    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(48));
-                    bp.setMargins(0, 0, dp(9), 0);
-                    buttons.addView(episode, bp);
-                    episode.setOnClickListener(v -> {
-                        clearCapturedMediaForNativeSelection();
-                        final String js = "(function(){try{var a=[].slice.call(document.querySelectorAll('select'));var s=a[" +
-                            selectorIndex + "];if(!s)return false;s.value=" + org.json.JSONObject.quote(value) +
-                            ";s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));return true;}catch(e){return false;}})()";
-                        episode.setEnabled(false);
-                        web.evaluateJavascript(js, result -> {
-                            episode.setEnabled(true);
-                            if (result == null || !result.contains("true")) {
-                                Toast.makeText(this, "Не удалось выбрать эту серию", Toast.LENGTH_LONG).show();
-                                return;
-                            }
-                            web.postDelayed(() -> showNativeFilmSourceDialog(), 1100L);
-                        });
-                    });
+                if (seasonSelector == null && episodeSelector == null) {
+                    int blocked = payload.optInt("blockedFrames", 0);
+                    android.util.Log.i("RuFilmTV-DIAG", "No accessible season/episode selectors; blockedFrames=" + blocked);
+                    return;
                 }
-                if (buttons.getChildCount() > 0) {
-                    horizontal.addView(buttons);
-                    container.addView(horizontal);
+                LinearLayout section = new LinearLayout(this);
+                section.setOrientation(LinearLayout.VERTICAL);
+                section.setPadding(0, dp(20), 0, 0);
+                if (seasonSelector != null) {
+                    TextView heading = text("СЕЗОНЫ", 14, Color.WHITE, true);
+                    heading.setPadding(0, 0, 0, dp(8));
+                    section.addView(heading);
+                    addNativeSelectorOptions(section, seasonSelector, "season");
                 }
+                if (episodeSelector != null) {
+                    TextView heading = text("СЕРИИ", 14, Color.WHITE, true);
+                    heading.setPadding(0, dp(14), 0, dp(8));
+                    section.addView(heading);
+                    addNativeSelectorOptions(section, episodeSelector, "episode");
+                }
+                if (section.getChildCount() > 0) container.addView(section);
             } catch (Exception e) {
-                android.util.Log.w("RuFilmTV", "Could not build native episode buttons", e);
+                android.util.Log.w("RuFilmTV", "Could not build native season/episode controls", e);
             }
         }));
+    }
+
+    private void addNativeSelectorOptions(LinearLayout section, org.json.JSONObject selector, String kind) {
+        org.json.JSONArray options = selector.optJSONArray("options");
+        if (options == null || options.length() == 0) return;
+        org.json.JSONArray framePath = selector.optJSONArray("framePath");
+        if (framePath == null) framePath = new org.json.JSONArray();
+        final String pathJson = framePath.toString();
+        final int selectorIndex = selector.optInt("index", -1);
+        if (selectorIndex < 0) return;
+        HorizontalScrollView horizontal = new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < options.length(); i++) {
+            org.json.JSONObject option = options.optJSONObject(i);
+            if (option == null) continue;
+            String value = option.optString("value", "");
+            String label = option.optString("text", "").trim();
+            if (value.isEmpty() || label.isEmpty()) continue;
+            Button item = button(label, option.optBoolean("selected", false));
+            item.setTextSize(13);
+            item.setMinWidth(dp(104));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
+            bp.setMargins(0, 0, dp(8), 0);
+            buttons.addView(item, bp);
+            item.setOnClickListener(v -> {
+                clearCapturedMediaForNativeSelection();
+                item.setEnabled(false);
+                final String js = "(function(){try{var p=" + pathJson + ",w=window;for(var i=0;i<p.length;i++)w=w.frames[p[i]];var s=w.document.querySelectorAll('select')[" +
+                    selectorIndex + "];if(!s)return false;s.value=" + org.json.JSONObject.quote(value) +
+                    ";s.dispatchEvent(new w.Event('input',{bubbles:true}));s.dispatchEvent(new w.Event('change',{bubbles:true}));return true;}catch(e){return false;}})()";
+                web.evaluateJavascript(js, result -> {
+                    item.setEnabled(true);
+                    if (result == null || !result.contains("true")) {
+                        Toast.makeText(this, "Не удалось выбрать " + (kind.equals("season") ? "сезон" : "серию"), Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    if ("season".equals(kind)) {
+                        Toast.makeText(this, "Сезон выбран. Обновляем список серий…", Toast.LENGTH_SHORT).show();
+                        web.postDelayed(() -> {
+                            if (nativeFilmDetailLayer != null) loadNativeFilmDetailFromPage(web);
+                        }, 900L);
+                    } else {
+                        Toast.makeText(this, "Серия выбрана. Нажмите кнопку источника после подтверждения выбора.", Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
+        }
+        if (buttons.getChildCount() > 0) {
+            horizontal.addView(buttons);
+            section.addView(horizontal);
+        }
     }
 
     private void renderNativeFilmDetail(org.json.JSONObject data) {
