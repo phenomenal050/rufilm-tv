@@ -4,6 +4,12 @@ name: Build RuFilmTV APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'RuFilmTV-3.0.0-project.zip'
+      - 'patches/**'
+      - '.github/workflows/build-apk.yml'
   push:
     branches: [main, beta, 'experiment/native-tv', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
@@ -166,6 +172,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish Native test build to the in-app updater
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
