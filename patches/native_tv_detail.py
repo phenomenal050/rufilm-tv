@@ -122,7 +122,7 @@ methods = r'''
                                 candidateName.toLowerCase(java.util.Locale.ROOT).contains(title.toLowerCase(java.util.Locale.ROOT));
                         int candidateYear = candidate.optInt("year", 0);
                         boolean yearMatch = year <= 0 || candidateYear == 0 || candidateYear == year;
-                        if (idMatch || (nameMatch && yearMatch)) { selected = candidate; break; }
+                        if (idMatch || nameMatch) { selected = candidate; break; }
                     }
                     if (selected == null && candidates.length() == 1) selected = candidates.optJSONObject(0);
                 }
