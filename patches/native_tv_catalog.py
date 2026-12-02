@@ -35,7 +35,7 @@ once('        root.addView(web,new LinearLayout.LayoutParams(-1,0,1));', '''    
         nativeCatalogScroll.setPadding(dp(14), dp(10), dp(14), dp(18));
         nativeCatalogGrid = new GridLayout(this);
         int screenWidthDp = (int)(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
-        int catalogColumns = Math.max(4, Math.min(9, screenWidthDp / 180));
+        int catalogColumns = 6;
         nativeCatalogGrid.setColumnCount(catalogColumns);
         nativeCatalogGrid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
         nativeCatalogGrid.setUseDefaultMargins(false);
@@ -91,7 +91,7 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         nativeCatalogGrid.removeAllViews();
         TextView state = text("Загружаем каталог фильмов…", 16, Color.WHITE, true);
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = -1; lp.height = dp(100); lp.columnSpec = GridLayout.spec(0, 5);
+        lp.width = -1; lp.height = dp(100); lp.columnSpec = GridLayout.spec(0, 6);
         nativeCatalogGrid.addView(state, lp);
     }
 
@@ -166,13 +166,13 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
             }
         });
         int screenDp = (int)(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
-        int columns = Math.max(4, Math.min(9, screenDp / 180));
+        int columns = 6;
         int cardWidth = dp(Math.max(132, (screenDp - 36) / columns));
         ImageView poster = new ImageView(this);
         poster.setBackground(shape(0xff252631, 8));
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setContentDescription(title);
-        card.addView(poster, new LinearLayout.LayoutParams(-1, (int)(cardWidth * 1.48f)));
+        card.addView(poster, new LinearLayout.LayoutParams(-1, cardWidth));
         TextView name = text(title, 12, Color.WHITE, true);
         name.setMaxLines(2);
         name.setPadding(dp(2), dp(7), dp(2), 0);
