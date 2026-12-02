@@ -237,13 +237,24 @@ methods = r'''
     }
 
     private void loadNativePlayerFrameButtons(LinearLayout container) {
+        loadNativePlayerFrameButtons(container, 0);
+    }
+
+    private void loadNativePlayerFrameButtons(LinearLayout container, int attempt) {
         if (container == null || web == null) return;
         final String js = "(function(){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var body=(root.innerText||'').replace(/\\s+/g,' '),cm=body.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||body.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i),sm=body.match(/(\\d+)\\s*сезон/i);" +
+          "var slug=(location.pathname.split('/').pop()||'').replace(/\\.html$/i,''),baseSlug=slug.replace(/-\\d+-sezon(?=-|$)/i,'');" +
+          "var seasonLinks={};function addSeason(href,label){try{var u=new URL(href,location.href),path=u.pathname.toLowerCase();if(!/^\\/serials\\//.test(path))return;var sl=decodeURIComponent(path.split('/').pop().replace(/\\.html$/i,'')),base=sl.replace(/-\\d+-sezon(?=-|$)/i,'');if(base!==baseSlug)return;var m=sl.match(/-(\\d+)-sezon(?:-|$)/i),sn=m?Number(m[1]):1,txt=(label||'')+' '+sl,ec=txt.match(/(\\d+)\\s*(?:серий|серии|эпизодов|episodes)/i);seasonLinks[sn]={season:sn,url:u.href,episodeCount:ec?Number(ec[1]):0};}catch(e){}}" +
+          "addSeason(location.href,document.title);[].slice.call(document.querySelectorAll('a[href]')).forEach(function(a){addSeason(a.href,(a.innerText||a.textContent||'').trim());});" +
+          "var seasonList=Object.keys(seasonLinks).map(function(k){return seasonLinks[k];}).sort(function(a,b){return a.season-b.season;});" +
+          "if(!window.__rfNativeSeasonInventory&&!window.__rfNativeSeasonInventoryPromise&&seasonList.length){window.__rfNativeSeasonInventoryPromise=Promise.all(seasonList.map(function(x){return fetch(x.url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(function(html){var d=new DOMParser().parseFromString(html,'text/html'),b=((d.querySelector('main')||d.querySelector('article')||d.body).innerText||'').replace(/\\s+/g,' '),m=b.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||b.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i)||b.match(/(\\d+)\\s*(?:серий|серии)\\s+в\\s+сезоне/i);return {season:x.season,url:x.url,episodeCount:m?Number(m[1]):x.episodeCount};}).catch(function(){return x;});})).then(function(v){window.__rfNativeSeasonInventory=v;window.__rfNativeSeasonInventoryPromise=null;}).catch(function(){window.__rfNativeSeasonInventory=seasonList;window.__rfNativeSeasonInventoryPromise=null;});}" +
+          "var seasons=window.__rfNativeSeasonInventory||seasonList;" +
           "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
           "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
-          "var alloha=!!(q.token_movie||/alloha|stravers/.test(h));return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:Number((sm&&sm[1])||q.season||1),episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
+          "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
+          "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (container.getParent() == null) return;
@@ -253,6 +264,15 @@ methods = r'''
                 org.json.JSONArray frames = payload.optJSONArray("frames");
                 if (frames == null || frames.length() == 0) {
                     android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER empty");
+                    return;
+                }
+                boolean seasonLoading = false;
+                for (int i = 0; i < frames.length(); i++) {
+                    org.json.JSONObject f = frames.optJSONObject(i);
+                    if (f != null && f.optBoolean("alloha", false) && f.optBoolean("seasonLoading", false)) seasonLoading = true;
+                }
+                if (seasonLoading && attempt < 20) {
+                    container.postDelayed(() -> loadNativePlayerFrameButtons(container, attempt + 1), 300L);
                     return;
                 }
                 LinearLayout section = new LinearLayout(this);
@@ -272,25 +292,80 @@ methods = r'''
                     if (index < 0) continue;
                     String provider = frame.optString("provider", "Плеер");
                     boolean alloha = frame.optBoolean("alloha", false);
-                    int episodeCount = Math.min(60, Math.max(0, frame.optInt("episodeCount", 0)));
                     int season = Math.max(1, frame.optInt("season", 1));
-                    if (alloha && episodeCount > 1) {
-                        TextView seasonHeading = text("СЕЗОН " + season + " • " + provider, 14, Color.WHITE, true);
-                        seasonHeading.setPadding(0, dp(8), 0, dp(8));
-                        section.addView(seasonHeading);
-                        for (int ep = 1; ep <= episodeCount; ep++) {
-                            final int selectedEpisode = ep;
-                            Button episodeButton = button("СЕРИЯ " + ep, frame.optInt("episode", 0) == ep);
+                    int episodeCount = Math.max(0, frame.optInt("episodeCount", 0));
+                    if (alloha) {
+                        org.json.JSONArray seasons = frame.optJSONArray("seasons");
+                        if (seasons == null || seasons.length() == 0) {
+                            seasons = new org.json.JSONArray();
+                            org.json.JSONObject current = new org.json.JSONObject();
+                            current.put("season", season);
+                            current.put("episodeCount", episodeCount);
+                            current.put("url", "");
+                            seasons.put(current);
+                        }
+                        java.util.ArrayList<org.json.JSONObject> availableSeasons = new java.util.ArrayList<>();
+                        for (int si = 0; si < seasons.length(); si++) {
+                            org.json.JSONObject item = seasons.optJSONObject(si);
+                            if (item != null && item.optInt("season", 0) > 0 && item.optInt("episodeCount", 0) > 0)
+                                availableSeasons.add(item);
+                        }
+                        if (availableSeasons.isEmpty() && episodeCount > 0) {
+                            org.json.JSONObject current = new org.json.JSONObject();
+                            current.put("season", season); current.put("episodeCount", episodeCount);
+                            availableSeasons.add(current);
+                        }
+                        if (!availableSeasons.isEmpty()) {
+                            final java.util.ArrayList<org.json.JSONObject> seasonItems = availableSeasons;
+                            final int[] selectedSeason = {season};
+                            final int[] selectedCount = {episodeCount};
+                            Button seasonButton = button("СЕЗОН " + season + "  ▾", true);
+                            Button episodeButton = button("ВЫБРАТЬ СЕРИЮ  ▾", false);
+                            seasonButton.setTextSize(13);
                             episodeButton.setTextSize(13);
-                            episodeButton.setMinWidth(dp(112));
-                            LinearLayout.LayoutParams epParams = new LinearLayout.LayoutParams(-2, dp(46));
-                            epParams.setMargins(0, 0, dp(8), dp(8));
-                            buttons.addView(episodeButton, epParams);
-                            episodeButton.setOnClickListener(v -> {
-                                // Keep the native season/episode list usable after Media3 closes.
-                                // The player activity covers this screen while playback is active.
-                                startNativeAllohaEpisode(index, season, selectedEpisode);
+                            seasonButton.setMinWidth(dp(140));
+                            episodeButton.setMinWidth(dp(180));
+                            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, dp(46));
+                            sp.setMargins(0, 0, dp(8), dp(8));
+                            buttons.addView(seasonButton, sp);
+                            LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-2, dp(46));
+                            ep.setMargins(0, 0, dp(8), dp(8));
+                            buttons.addView(episodeButton, ep);
+                            seasonButton.setOnClickListener(v -> {
+                                String[] labels = new String[seasonItems.size()];
+                                int selected = 0;
+                                for (int si = 0; si < seasonItems.size(); si++) {
+                                    org.json.JSONObject item = seasonItems.get(si);
+                                    int sn = item.optInt("season", 1);
+                                    labels[si] = "Сезон " + sn + "  ·  " + item.optInt("episodeCount", 0) + " серий";
+                                    if (sn == selectedSeason[0]) selected = si;
+                                }
+                                new AlertDialog.Builder(this).setTitle("Выберите сезон").setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                                    org.json.JSONObject item = seasonItems.get(which);
+                                    selectedSeason[0] = item.optInt("season", 1);
+                                    selectedCount[0] = item.optInt("episodeCount", 0);
+                                    seasonButton.setText("СЕЗОН " + selectedSeason[0] + "  ▾");
+                                    episodeButton.setText("ВЫБРАТЬ СЕРИЮ  ▾");
+                                    episodeButton.setEnabled(selectedCount[0] > 0);
+                                    dialog.dismiss();
+                                }).setNegativeButton("Закрыть", null).show();
                             });
+                            episodeButton.setOnClickListener(v -> {
+                                if (selectedCount[0] < 1) {
+                                    Toast.makeText(this, "Список серий этого сезона не найден", Toast.LENGTH_LONG).show();
+                                    return;
+                                }
+                                String[] labels = new String[selectedCount[0]];
+                                for (int epIndex = 0; epIndex < selectedCount[0]; epIndex++) labels[epIndex] = "Серия " + (epIndex + 1);
+                                new AlertDialog.Builder(this).setTitle("Сезон " + selectedSeason[0] + " — выберите серию")
+                                    .setItems(labels, (dialog, which) -> {
+                                        int selectedEpisode = which + 1;
+                                        episodeButton.setText("СЕРИЯ " + selectedEpisode + "  ▾");
+                                        startNativeAllohaEpisode(index, selectedSeason[0], selectedEpisode);
+                                    }).setNegativeButton("Закрыть", null).show();
+                            });
+                        } else {
+                            android.util.Log.w("RuFilmTV-DIAG", "Alloha season inventory unavailable; pageSeason=" + season + " episodeCount=" + episodeCount);
                         }
                         continue;
                     }
@@ -302,9 +377,6 @@ methods = r'''
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
                     item.setOnClickListener(v -> {
-                        // Disable only the selected source while it is connecting.
-                        // Sibling season/episode/source buttons must remain available
-                        // after NativePlayerActivity returns to this detail screen.
                         item.setEnabled(false);
                         item.setText("ПОДКЛЮЧЕНИЕ…");
                         startNativeFrameSource(index, provider);
@@ -313,7 +385,7 @@ methods = r'''
                                 item.setEnabled(true);
                                 item.setText("ПОВТОРИТЬ");
                             }
-                        }, 15000L);
+                        }, 30000L);
                     });
                 }
                 horizontal.addView(buttons);
@@ -326,7 +398,7 @@ methods = r'''
         }));
     }
 
-    private void startNativeAllohaEpisode(int frameIndex, int season, int episode) {
+        private void startNativeAllohaEpisode(int frameIndex, int season, int episode) {
         if (web == null || frameIndex < 0 || season < 1 || episode < 1) return;
         clearCapturedMediaForNativeSelection();
         armMxPlayIntent();
