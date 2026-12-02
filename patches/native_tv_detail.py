@@ -72,6 +72,10 @@ once('''                    if (isNativeFilmsCatalogUrl(url)) {
 anchor = '    private boolean isSameOkRuPlayerPage(String referer, String selected) {'
 methods = r'''
     private boolean isNativeFilmDetailUrl(String url) {
+        // Film cards should open the provider's actual video page directly.
+        // Do not replace it with the intermediate native poster/details screen.
+        return false;
+        /*
         if (url == null) return false;
         try {
             Uri u = Uri.parse(url);
@@ -79,6 +83,7 @@ methods = r'''
             return path != null && path.startsWith("/films/") &&
                 !path.equals("/films/") && !path.equals("/films");
         } catch (Exception ignored) { return false; }
+        */
     }
 
     private void showNativeFilmDetailLoading() {
