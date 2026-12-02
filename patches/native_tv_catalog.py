@@ -84,10 +84,13 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
             String path = u.getPath();
             if (path == null) return false;
             if (path.matches("(?i)^/films(?:/page/\\d+)?/?$")) return true;
+            // The site's Films tab can route to the combined video listing.
+            // The native scraper below still keeps only /films/*.html cards.
+            if (path.matches("(?i)^/all-video(?:/page/\\d+)?/?$")) return true;
             String page = u.getQueryParameter("page");
             if (page == null) page = u.getQueryParameter("p");
             if (page == null) page = u.getQueryParameter("cstart");
-            return path.equalsIgnoreCase("/films") && page != null && page.matches("\\d+");
+            return (path.equalsIgnoreCase("/films") || path.equalsIgnoreCase("/all-video")) && page != null && page.matches("\\d+");
         } catch (Exception ignored) { return false; }
     }
 
@@ -188,7 +191,7 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
         lp.width = -1;
         lp.height = -2;
-        lp.columnSpec = GridLayout.spec(0, 6);
+        lp.columnSpec = GridLayout.spec(0, 5);
         lp.setMargins(0, dp(10), 0, dp(4));
         nativeCatalogGrid.addView(bar, lp);
     }
