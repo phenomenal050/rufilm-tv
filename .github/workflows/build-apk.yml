@@ -1,4 +1,5 @@
 name: Build RuFilmTV APK
+# Re-run validation after native TV Java escape fix.
 # Native serial routing build trigger
 # Build workflow — persistent release signing is mandatory
 
