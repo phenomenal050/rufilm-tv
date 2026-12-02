@@ -602,10 +602,10 @@ if "installEpisodeSelectorSupport()" not in s:
 # Cache WebView state from UI-thread callbacks. Resource interception and JS bridge
 # callbacks may run on worker threads, so they must use only these cached values.
 once('            @Override public void onPageStarted(WebView view,String url,Bitmap icon){',
-     '            @Override public void onPageStarted(WebView view,String url,Bitmap icon){\\n                MainActivity.this.cachedWebViewUrl = url;\\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }',
+     '            @Override public void onPageStarted(WebView view,String url,Bitmap icon){\n                MainActivity.this.cachedWebViewUrl = url;\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }',
      'cache WebView URL at page start')
 once('            @Override public void onPageFinished(WebView view,String url){',
-     '            @Override public void onPageFinished(WebView view,String url){\\n                MainActivity.this.cachedWebViewUrl = url;\\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }',
+     '            @Override public void onPageFinished(WebView view,String url){\n                MainActivity.this.cachedWebViewUrl = url;\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }',
      'cache WebView URL at page finish')
 
 if "MainActivity.this.installEpisodeSelectorSupport();\n                MainActivity.this.installPremiumTopNavigation();" not in s:
