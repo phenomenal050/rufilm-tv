@@ -112,12 +112,18 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
           "if(!title){var im=a.querySelector('img');if(im)title=clean(im.getAttribute('alt')||im.getAttribute('title')||'');}" +
           "title=title.replace(/\\s+\\d{2}\\.\\d{2}\\.\\d{4}.*$/,'').trim();if(!title||title.length<2||!img||usedImages[img])return;" +
           "seen[href]=1;usedImages[img]=1;out.push({title:title,url:href,image:img,meta:''});}catch(e){}});" +
-          "return JSON.stringify(out.slice(0,120));}catch(e){return '[]';}})( )";
+          "var pg=[],pn=document.querySelectorAll('.pagination a,.paginator a,.pages a,.navigation a,.nav-links a,a[rel=next],a[rel=prev]');" +
+          "pn.forEach(function(a){var tx=(a.innerText||a.textContent||'').trim(),u=abs(a.getAttribute('href')||a.href);if(!u||!/^\\d+$/.test(tx)&&!/(next|prev|след|назад|вперед|»|«|›|‹)/i.test(tx))return;" +
+          "if(!pg.some(function(x){return x.url===u;}))pg.push({label:tx||(/next|след|»|›/i.test(a.outerHTML+' '+tx)?'›':'‹'),url:u,active:!!(a.className+' '+(a.parentElement&&a.parentElement.className)).match(/active|current|selected/i)});});" +
+          "return JSON.stringify({items:out.slice(0,120),pages:pg});}catch(e){return '{\\\"items\\\":[],\\\"pages\\\":[]}';}})( )";
         view.evaluateJavascript(js, raw -> {
             if (generation != nativeCatalogGeneration || nativeCatalogGrid == null) return;
             try {
                 Object decoded = new org.json.JSONTokener(raw == null ? "\"[]\"" : raw).nextValue();
-                org.json.JSONArray items = new org.json.JSONArray(decoded instanceof String ? (String) decoded : "[]");
+                org.json.JSONObject payload = new org.json.JSONObject(decoded instanceof String ? (String) decoded : "{}");
+                org.json.JSONArray items = payload.optJSONArray("items");
+                if (items == null) items = new org.json.JSONArray();
+                org.json.JSONArray pages = payload.optJSONArray("pages");
                 nativeCatalogGrid.removeAllViews();
                 if (items.length() == 0) {
                     TextView empty = text("Не удалось получить карточки фильмов. Откройте страницу ещё раз.", 15, Color.WHITE, true);
@@ -130,6 +136,7 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
                     addNativeFilmCard(item.optString("title"), item.optString("url"),
                         item.optString("image"), item.optString("meta"), generation);
                 }
+                addNativeFilmPagination(pages);
                 nativeCatalogLayer.setVisibility(View.VISIBLE);
                 view.setVisibility(View.INVISIBLE);
                 loading.setText("● ФИЛЬМЫ " + items.length());
@@ -139,6 +146,46 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
                 showNativeCatalogLoading();
             }
         });
+    }
+
+    private void addNativeFilmPagination(org.json.JSONArray pages) {
+        if (nativeCatalogGrid == null) return;
+        if (pages == null || pages.length() == 0) {
+            android.util.Log.w("RuFilmTV", "Film pagination links were not exposed by site DOM");
+            return;
+        }
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(0, dp(22), 0, dp(28));
+        for (int i = 0; i < pages.length(); i++) {
+            org.json.JSONObject page;
+            try { page = pages.getJSONObject(i); } catch (Exception ignored) { continue; }
+            String label = page.optString("label", "").trim();
+            String url = page.optString("url", "").trim();
+            if (url.isEmpty() || !url.startsWith(BASE) || label.isEmpty()) continue;
+            Button button = button(label, page.optBoolean("active", false));
+            button.setTextSize(14);
+            button.setMinWidth(dp(46));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(44));
+            bp.setMargins(dp(4), 0, dp(4), 0);
+            bar.addView(button, bp);
+            button.setOnClickListener(v -> {
+                if (web == null) return;
+                nativeCatalogGeneration++;
+                showNativeCatalogLoading();
+                nativeCatalogLayer.setVisibility(View.VISIBLE);
+                web.setVisibility(View.INVISIBLE);
+                web.loadUrl(url);
+            });
+        }
+        if (bar.getChildCount() == 0) return;
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+        lp.width = -1;
+        lp.height = -2;
+        lp.columnSpec = GridLayout.spec(0, 6);
+        lp.setMargins(0, dp(10), 0, dp(4));
+        nativeCatalogGrid.addView(bar, lp);
     }
 
     private void addNativeFilmCard(String title, String target, String imageUrl, String meta, int generation) {
