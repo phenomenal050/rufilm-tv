@@ -36,7 +36,7 @@ public final class AppUpdateManager {
     private static final String STABLE_RELEASE_API =
         "https://api.github.com/repos/phenomenal050/rufilm-tv/releases/latest";
     private static final String TEST_RELEASES_API =
-        "https://api.github.com/repos/phenomenal050/rufilm-tv/releases?per_page=20";
+        "https://api.github.com/repos/phenomenal050/rufilm-tv/releases?per_page=100";
     private static final String USER_AGENT = "RuFilmTV-Android-Updater";
     private static final int REQUEST_UNKNOWN_SOURCES = 7421;
     private static final int REQUEST_INSTALL = 7422;
@@ -126,7 +126,9 @@ public final class AppUpdateManager {
     }
 
     private static ReleaseInfo fetchLatestRelease(boolean testChannel) throws Exception {
-        String endpoint = testChannel ? TEST_RELEASES_API : STABLE_RELEASE_API;
+        String baseEndpoint = testChannel ? TEST_RELEASES_API : STABLE_RELEASE_API;
+        String endpoint = baseEndpoint + (baseEndpoint.contains("?") ? "&" : "?") +
+            "cache_bust=" + System.currentTimeMillis();
         HttpURLConnection connection = openConnection(endpoint);
         try {
             int status = connection.getResponseCode();
@@ -211,6 +213,8 @@ public final class AppUpdateManager {
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("User-Agent", USER_AGENT);
         connection.setRequestProperty("Accept", "application/vnd.github+json");
+        connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0");
+        connection.setRequestProperty("Pragma", "no-cache");
         return connection;
     }
 
