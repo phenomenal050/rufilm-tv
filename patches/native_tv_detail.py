@@ -167,7 +167,7 @@ methods = r'''
         if (url == null) return false;
         try {
             String path = Uri.parse(url).getPath();
-            return path != null && path.matches("(?i)^/films/[^/]+\\.html$");
+            return path != null && path.matches("(?i)^/(?:films|serials)/[^/]+\\.html$");
         } catch (Exception ignored) { return false; }
     }
 
