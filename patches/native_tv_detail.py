@@ -78,7 +78,7 @@ methods = r'''
         final String js = "(function(){try{" +
           "var all=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],[onclick],iframe,[data-src],[data-url],[data-id],div,span'));" +
           "var hits=[];function info(e){return [e.innerText,e.textContent,e.href,e.src,e.title,e.id,e.className,e.getAttribute('aria-label'),e.getAttribute('data-src'),e.getAttribute('data-url'),e.getAttribute('data-id'),e.getAttribute('onclick'),e.outerHTML].join(' ').toLowerCase();}" +
-          "all.forEach(function(e){try{var z=info(e);if(!/alloha|alloha\\\\.tv|alloha\\\\.to|alloha\\\\.live/i.test(z))return;" +
+          "all.forEach(function(e){try{var z=info(e);if(!/alloha|alloha\\.tv|alloha\\.to|alloha\\\\.live/i.test(z))return;" +
           "var t=e.closest('a,button,[role=button],[role=tab],[onclick]')||e;var r=t.getBoundingClientRect(),st=getComputedStyle(t);" +
           "var visible=r.width>1&&r.height>1&&st.display!=='none'&&st.visibility!=='hidden';" +
           "var score=(visible?100:0)+(t.tagName==='IFRAME'?50:0)+(t.tagName==='BUTTON'||t.tagName==='A'?30:0)+(t.innerText?20:0);" +
