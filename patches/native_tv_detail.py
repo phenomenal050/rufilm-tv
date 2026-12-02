@@ -130,6 +130,7 @@ methods = r'''
             capturedMediaPageUrl = cachedWebViewUrl;
             mediaCaptureGeneration++;
         }
+        setNativeSelectedProvider("");
         mxPlayIntentUntil = 0L;
         mxOfferTriggered = false;
         nativePlayerLaunching = false;
@@ -141,6 +142,7 @@ methods = r'''
     private void startNativeFilmSource(int elementIndex) {
         if (web == null || elementIndex < 0) return;
         clearCapturedMediaForNativeSelection();
+        setNativeSelectedProvider(provider);
         armMxPlayIntent();
         final String js = "(function(idx){try{" +
           "var nodes=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],input[type=button],iframe'));" +
@@ -401,6 +403,7 @@ methods = r'''
         private void startNativeAllohaEpisode(int frameIndex, int season, int episode) {
         if (web == null || frameIndex < 0 || season < 1 || episode < 1) return;
         clearCapturedMediaForNativeSelection();
+        setNativeSelectedProvider("AllohaTV");
         armMxPlayIntent();
         final String js = "(function(idx,season,episode){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
