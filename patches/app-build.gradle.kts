@@ -1,3 +1,4 @@
+// Test updater direct metadata pointer
 plugins { id("com.android.application") }
 
 val stableKeystorePath = System.getenv("ANDROID_NATIVE_KEYSTORE_PATH")
