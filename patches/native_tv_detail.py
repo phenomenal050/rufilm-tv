@@ -286,7 +286,6 @@ methods = r'''
                 horizontal.addView(buttons);
                 section.addView(horizontal);
                 container.addView(section);
-                nativeEpisodeOptionsView = section;
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER frames=" + frames.length() + " data=" + payload);
             } catch (Exception e) {
                 android.util.Log.w("RuFilmTV", "Native frame chooser parse failed", e);
