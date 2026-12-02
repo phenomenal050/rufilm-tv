@@ -71,14 +71,10 @@ once('''                    if (isNativeFilmsCatalogUrl(url)) {
 
 anchor = '    private boolean isSameOkRuPlayerPage(String referer, String selected) {'
 methods = r'''
+    // Film detail pages remain in the original WebView until a real native
+    // source/episode model is connected. Do not show the temporary poster overlay.
     private boolean isNativeFilmDetailUrl(String url) {
-        if (url == null) return false;
-        try {
-            Uri u = Uri.parse(url);
-            String path = u.getPath();
-            return path != null && path.startsWith("/films/") &&
-                !path.equals("/films/") && !path.equals("/films");
-        } catch (Exception ignored) { return false; }
+        return false;
     }
 
     private void showNativeFilmDetailLoading() {
