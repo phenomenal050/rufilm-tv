@@ -165,6 +165,9 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
                 web.loadUrl(target);
             }
         });
+        int screenDp = (int)(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
+        int columns = Math.max(4, Math.min(9, screenDp / 180));
+        int cardWidth = dp(Math.max(132, (screenDp - 36) / columns));
         ImageView poster = new ImageView(this);
         poster.setBackground(shape(0xff252631, 8));
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -181,9 +184,6 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
             card.addView(detail, new LinearLayout.LayoutParams(-1, dp(30)));
         }
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        int screenDp = (int)(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
-        int columns = Math.max(4, Math.min(9, screenDp / 180));
-        int cardWidth = dp(Math.max(132, (screenDp - 36) / columns));
         lp.width = cardWidth; lp.height = -2;
         lp.setMargins(dp(5), dp(5), dp(5), dp(10));
         nativeCatalogGrid.addView(card, lp);
