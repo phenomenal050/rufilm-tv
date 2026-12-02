@@ -170,7 +170,8 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         card.setOnClickListener(v -> {
             if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
             if (web != null && target != null && target.startsWith(BASE)) {
-                web.setVisibility(View.VISIBLE);
+                // Keep the previous catalog hidden until the selected detail page finishes loading.
+                web.setVisibility(View.INVISIBLE);
                 web.loadUrl(target);
             }
         });
