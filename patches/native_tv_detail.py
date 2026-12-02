@@ -72,10 +72,6 @@ once('''                    if (isNativeFilmsCatalogUrl(url)) {
 anchor = '    private boolean isSameOkRuPlayerPage(String referer, String selected) {'
 methods = r'''
     private boolean isNativeFilmDetailUrl(String url) {
-        // Film cards should open the provider's actual video page directly.
-        // Do not replace it with the intermediate native poster/details screen.
-        return false;
-        /*
         if (url == null) return false;
         try {
             Uri u = Uri.parse(url);
@@ -83,7 +79,6 @@ methods = r'''
             return path != null && path.startsWith("/films/") &&
                 !path.equals("/films/") && !path.equals("/films");
         } catch (Exception ignored) { return false; }
-        */
     }
 
     private void showNativeFilmDetailLoading() {
@@ -158,11 +153,18 @@ methods = r'''
         Button watch = button("СМОТРЕТЬ", true);
         watch.setFocusable(true);
         watch.setOnClickListener(v -> {
-            nativeFilmDetailLayer.setVisibility(View.GONE);
-            if (web != null) {
-                web.setVisibility(View.VISIBLE);
-                web.evaluateJavascript("(function(){var es=[].slice.call(document.querySelectorAll('a,button,[role=button]'));var e=es.find(function(x){return /смотреть|смотреть онлайн|play/i.test((x.innerText||x.textContent||'').trim());});if(e)e.click();return !!e;})()", null);
-            }
+            // Keep the native screen in front. The hidden WebView remains the provider
+            // engine and is only asked to activate its real playback control.
+            if (web != null) web.evaluateJavascript("(function(){try{" +
+              "var nodes=[].slice.call(document.querySelectorAll('a,button,[role=button],input[type=button]'));" +
+              "var e=nodes.find(function(x){var z=(x.innerText||x.textContent||x.value||'').trim();return /^(смотреть|смотреть онлайн|смотреть фильм|play|▶|►)$/i.test(z);});" +
+              "if(!e)e=nodes.find(function(x){var z=(x.getAttribute('aria-label')||x.getAttribute('title')||'').trim();return /смотреть|play/i.test(z);});" +
+              "if(e){e.click();return 'clicked';}return 'not-found';" +
+              "}catch(e){return 'error';}})()", result -> {
+                if (result == null || result.contains("not-found") || result.contains("error")) {
+                    Toast.makeText(this, "Кнопка запуска источника не найдена на странице", Toast.LENGTH_LONG).show();
+                }
+            });
         });
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(dp(210), dp(48));
         wp.topMargin = dp(18);
