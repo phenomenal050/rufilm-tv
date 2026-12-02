@@ -394,7 +394,14 @@ methods = r'''
                     sc.post(() -> sc.smoothScrollTo(0, Math.max(0, finalTarget.getTop() - dp(80))));
                 }
             } else {
-                Toast.makeText(this, "Список серий ещё загружается или источник не отдал его", Toast.LENGTH_LONG).show();
+                // The episode controls may live in a cross-origin provider iframe and
+                // cannot be enumerated by page JavaScript. Fall back to the real page
+                // controls instead of leaving the native action dead.
+                nativeFilmDetailLayer.setVisibility(View.GONE);
+                web.setVisibility(View.VISIBLE);
+                web.requestFocus();
+                web.evaluateJavascript("(function(){try{var a=document.querySelector('.player, .video, iframe, [class*=player], [id*=player]');if(a){a.scrollIntoView({block:'center'});try{a.focus();}catch(e){}}var s=document.querySelector('select');if(s){s.scrollIntoView({block:'center'});s.focus();}return true;}catch(e){return false;}})()", null);
+                Toast.makeText(this, "Открыл элементы выбора серии на странице источника", Toast.LENGTH_LONG).show();
             }
         });
         page.addView(hero, new LinearLayout.LayoutParams(-1, -2));
