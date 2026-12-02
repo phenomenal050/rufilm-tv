@@ -19,7 +19,7 @@ once('import android.widget.HorizontalScrollView;',
       'import android.widget.HorizontalScrollView;\nimport android.widget.ScrollView;\nimport android.widget.ImageView;\nimport android.widget.GridLayout;\nimport android.graphics.BitmapFactory;\nimport java.net.URL;\nimport java.io.InputStream;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;',
       'native catalog imports')
 once('    private WebView web;\n',
-      '    private WebView web;\n    private FrameLayout nativeCatalogLayer;\n    private GridLayout nativeCatalogGrid;\n    private final ExecutorService catalogImagePool = Executors.newFixedThreadPool(3);\n    private int nativeCatalogGeneration = 0;\n',
+      '    private WebView web;\n    private FrameLayout nativeCatalogLayer;\n    private GridLayout nativeCatalogGrid;\n    private final ExecutorService catalogImagePool = Executors.newFixedThreadPool(3);\n    private int nativeCatalogGeneration = 0;\n    private String selectedNativeFilmPoster = "";\n    private String selectedNativeFilmTitle = "";\n',
       'native catalog fields')
 
 # Replace the WebView's direct root placement with a content frame. The WebView remains
