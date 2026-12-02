@@ -599,18 +599,14 @@ if "installEpisodeSelectorSupport()" not in s:
         raise SystemExit("Could not find insertion point for episode selector support.")
     s = s.replace(anchor, episode_support + anchor, 1)
 
-# Cache WebView state on its UI thread. Network interception runs on a worker thread.
-if "MainActivity.this.cachedWebViewUrl = url;" not in s:
-    page_finished = re.search(r'(public\s+void\s+onPageFinished\s*\([^)]*\)\s*\{)', s)
-    if not page_finished:
-        raise SystemExit("onPageFinished anchor missing for WebView state cache")
-    s = s[:page_finished.end()] + "\n                MainActivity.this.cachedWebViewUrl = url;\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }" + s[page_finished.end():]
-if not re.search(r'public\s+void\s+onPageStarted\s*\(', s):
-    page_finished = re.search(r'(public\s+void\s+onPageFinished\s*\([^)]*\)\s*\{)', s)
-    if not page_finished:
-        raise SystemExit("onPageFinished anchor missing for onPageStarted cache")
-    started = "            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {\n                super.onPageStarted(view, url, favicon);\n                MainActivity.this.cachedWebViewUrl = url;\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }\n            }\n"
-    s = s[:page_finished.start()] + started + s[page_finished.start():]
+# Cache WebView state from UI-thread callbacks. Resource interception and JS bridge
+# callbacks may run on worker threads, so they must use only these cached values.
+once('            @Override public void onPageStarted(WebView view,String url,Bitmap icon){',
+     '            @Override public void onPageStarted(WebView view,String url,Bitmap icon){\\n                MainActivity.this.cachedWebViewUrl = url;\\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }',
+     'cache WebView URL at page start')
+once('            @Override public void onPageFinished(WebView view,String url){',
+     '            @Override public void onPageFinished(WebView view,String url){\\n                MainActivity.this.cachedWebViewUrl = url;\\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }',
+     'cache WebView URL at page finish')
 
 if "MainActivity.this.installEpisodeSelectorSupport();\n                MainActivity.this.installPremiumTopNavigation();" not in s:
     page_finished = re.search(
