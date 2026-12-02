@@ -35,8 +35,8 @@ import java.util.concurrent.Executors;
 public final class AppUpdateManager {
     private static final String STABLE_RELEASE_API =
         "https://api.github.com/repos/phenomenal050/rufilm-tv/releases/latest";
-    private static final String TEST_RELEASES_API =
-        "https://api.github.com/repos/phenomenal050/rufilm-tv/releases?per_page=100";
+    private static final String TEST_RELEASE_POINTER_URL =
+        "https://raw.githubusercontent.com/phenomenal050/rufilm-tv/experiment/native-tv/release-metadata/test-channel.json";
     private static final String USER_AGENT = "RuFilmTV-Android-Updater";
     private static final int REQUEST_UNKNOWN_SOURCES = 7421;
     private static final int REQUEST_INSTALL = 7422;
@@ -126,7 +126,7 @@ public final class AppUpdateManager {
     }
 
     private static ReleaseInfo fetchLatestRelease(boolean testChannel) throws Exception {
-        String baseEndpoint = testChannel ? TEST_RELEASES_API : STABLE_RELEASE_API;
+        String baseEndpoint = testChannel ? TEST_RELEASE_POINTER_URL : STABLE_RELEASE_API;
         String endpoint = baseEndpoint + (baseEndpoint.contains("?") ? "&" : "?") +
             "cache_bust=" + System.currentTimeMillis();
         HttpURLConnection connection = openConnection(endpoint);
@@ -136,26 +136,11 @@ public final class AppUpdateManager {
             if (status != 200) throw new java.io.IOException("GitHub API вернул HTTP " + status);
             String response = readText(connection.getInputStream(), 2 * 1024 * 1024);
             JSONObject json;
-            if (testChannel) {
-                JSONArray releases = new JSONArray(response);
-                json = null;
-                String newestPublishedAt = "";
-                for (int i = 0; i < releases.length(); i++) {
-                    JSONObject candidate = releases.optJSONObject(i);
-                    if (candidate == null || !candidate.optBoolean("prerelease", false) ||
-                        candidate.optBoolean("draft", false) ||
-                        !candidate.optString("tag_name", "").startsWith("native-v")) {
-                        continue;
-                    }
-                    String publishedAt = candidate.optString("published_at", "");
-                    if (publishedAt.compareTo(newestPublishedAt) > 0) {
-                        newestPublishedAt = publishedAt;
-                        json = candidate;
-                    }
-                }
-                if (json == null) throw new NoReleaseException();
-            } else {
-                json = new JSONObject(response);
+            json = new JSONObject(response);
+            if (testChannel && (!json.optBoolean("prerelease", false) ||
+                json.optBoolean("draft", false) ||
+                !json.optString("tag_name", "").startsWith("native-v"))) {
+                throw new NoReleaseException();
             }
 
             ReleaseInfo release = new ReleaseInfo();
