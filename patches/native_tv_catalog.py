@@ -99,19 +99,32 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         final String js = "(function(){try{" +
           "var out=[],seen={};function clean(s){return (s||'').replace(/\\s+/g,' ').trim();}" +
           "function abs(s){try{return new URL(s,location.href).href;}catch(e){return '';}}" +
-          "var links=[].slice.call(document.querySelectorAll('a[href]'));" +
-          "links.forEach(function(a){try{var href=abs(a.getAttribute('href')||a.href);if(!href||seen[href])return;" +
-          "var host=(new URL(href)).hostname;if(host!==location.hostname)return;" +
-          "var img=a.querySelector('img');if(!img){var p=a;for(var k=0;k<3&&p&&!img;k++,p=p.parentElement)img=p&&p.querySelector('img');}" +
-          "if(!img)return;var src=img.currentSrc||img.getAttribute('data-src')||img.getAttribute('data-lazy-src')||img.getAttribute('data-original')||img.src||'';" +
-          "src=abs(src);if(!src||/logo|avatar|icon|banner/i.test(src))return;" +
-          "var title=clean(a.innerText||a.textContent||'')||clean(img.getAttribute('alt'))||clean(img.getAttribute('title'));" +
-          "var card=a;for(var n=0;n<4&&card.parentElement;n++){var t=clean(card.innerText||card.textContent||'');if(t.length>title.length&&t.length<420){title=t.split(/\\n/)[0].trim();}if(card.querySelectorAll('img').length>1)break;card=card.parentElement;}" +
-          "title=clean(title);if(!title||title.length<2||title.length>130)return;" +
-          "if(/главная|фильмы|сериалы|мультфильмы|трейлеры|смотреть онлайн|войти/i.test(title)&&title.length<35)return;" +
-          "var meta=clean((card.innerText||card.textContent||'').replace(title,''));" +
-          "seen[href]=1;out.push({title:title,url:href,image:src,meta:meta.slice(0,180)});" +
-          "}catch(e){}});return JSON.stringify(out.slice(0,100));}catch(e){return '[]';}})()";
+          "function validHref(h){try{var u=new URL(h);return u.hostname===location.hostname&&u.pathname!=='/films'&&u.pathname!=='/films/';}catch(e){return false;}}" +
+          "var heads=[].slice.call(document.querySelectorAll('h2,h3,h4'));" +
+          "heads.forEach(function(h){try{" +
+          "var heading=clean(h.innerText||h.textContent||'');" +
+          "if(!heading||heading.length<2||heading.length>140||/лучшие фильмы|фильмы онлайн|войти|регистрация/i.test(heading))return;" +
+          "var node=h,card=null,link=null,img=null;" +
+          "for(var n=0;n<7&&node;n++,node=node.parentElement){" +
+          "var links=[].slice.call(node.querySelectorAll('a[href]')).filter(function(a){return validHref(abs(a.getAttribute('href')||a.href));});" +
+          "var exact=links.find(function(a){return clean(a.innerText||a.textContent||'').indexOf(heading.split(/\\s+\\d{2}\\.\\d{2}\\.\\d{4}/)[0])>=0;});" +
+          "var candidate=exact||links.find(function(a){return a.querySelector('img');});" +
+          "var candidateImg=node.querySelector('img');" +
+          "if(candidate||candidateImg){card=node;link=candidate;img=candidateImg;if(node.innerText&&clean(node.innerText).length>heading.length+20)break;}" +
+          "}" +
+          "if(!link){var direct=h.closest('a[href]');if(direct&&validHref(abs(direct.href)))link=direct;}" +
+          "if(!link||!card)return;" +
+          "var href=abs(link.getAttribute('href')||link.href);if(!href||seen[href])return;" +
+          "if(!img)img=link.querySelector('img')||card.querySelector('img');" +
+          "var src=img?(img.currentSrc||img.getAttribute('data-src')||img.getAttribute('data-lazy-src')||img.getAttribute('data-original')||img.getAttribute('src')||''):'';" +
+          "if(!src){var bg=card.querySelector('[style*=background-image]');if(bg){var m=(bg.getAttribute('style')||'').match(/url\\(['\\\"]?(.*?)['\\\"]?\\)/i);if(m)src=m[1];}}" +
+          "src=abs(src);" +
+          "var title=heading.replace(/\\s+\\d{2}\\.\\d{2}\\.\\d{4}.*$/,'').trim();" +
+          "if(!title||title.length<2)return;" +
+          "var meta=clean(card.innerText||card.textContent||'').replace(heading,'').slice(0,180);" +
+          "seen[href]=1;out.push({title:title,url:href,image:src,meta:meta});" +
+          "}catch(e){}});" +
+          "return JSON.stringify(out.slice(0,100));}catch(e){return '[]';}})()";
         view.evaluateJavascript(js, raw -> {
             if (generation != nativeCatalogGeneration || nativeCatalogGrid == null) return;
             try {
