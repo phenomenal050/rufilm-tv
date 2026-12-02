@@ -69,19 +69,19 @@ once('''                    if (isNativeFilmsCatalogUrl(url)) {
                     }''',
      'page finish routing')
 
-anchor = '
+anchor = '    private boolean isSameOkRuPlayerPage(String referer, String selected) {'
+methods = r'''
     private void showNativeFilmSourceDialog() {
         if (web == null) return;
         final String js = "(function(){try{" +
-          "var out=[],seen={};var nodes=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],input[type=button],iframe'));" +
+          "var out=[],nodes=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],input[type=button],iframe'));" +
           "nodes.forEach(function(e,i){try{var tx=(e.innerText||e.textContent||e.value||e.getAttribute('aria-label')||e.getAttribute('title')||'').replace(/\\s+/g,' ').trim();" +
           "var src=e.src||e.href||'';var host='';try{host=new URL(src,location.href).hostname.toLowerCase();}catch(x){}" +
           "var probe=(tx+' '+host+' '+src).toLowerCase();" +
           "if(!/(alloha|ok\\.?ru|odnoklassniki|vk|вк|вконтакте|плеер|player|источник|source)/i.test(probe))return;" +
           "var r=e.getBoundingClientRect();if(e.tagName!=='IFRAME'&&(r.width<2||r.height<2))return;" +
           "var label=tx||(/alloha/i.test(probe)?'AllohaTV':(/ok\\.?ru|odnoklassniki/i.test(probe)?'OK.ru':(/vk|вк|вконтакте/i.test(probe)?'VK.ru':'Источник '+(out.length+1))));" +
-          "var key=label.toLowerCase()+'|'+i;if(seen[key])return;seen[key]=1;out.push({label:label,index:i});" +
-          "}catch(x){}});return JSON.stringify(out);}catch(e){return '[]';}})()";
+          "out.push({label:label,index:i});}catch(x){}});return JSON.stringify(out);}catch(e){return '[]';}})()";
         web.evaluateJavascript(js, raw -> {
             try {
                 Object decoded = new org.json.JSONTokener(raw == null ? "\"[]\"" : raw).nextValue();
@@ -95,13 +95,10 @@ anchor = '
                     if (!label.isEmpty() && index>=0) { labels.add(label); indexes.add(index); }
                 }
                 if (labels.size() > 1) {
-                    String[] choices=labels.toArray(new String[0]);
                     new AlertDialog.Builder(this).setTitle("Выберите источник")
-                        .setItems(choices,(dialog,which)->startNativeFilmSource(indexes.get(which)))
+                        .setItems(labels.toArray(new String[0]),(dialog,which)->startNativeFilmSource(indexes.get(which)))
                         .setNegativeButton("Отмена",null).show();
-                } else {
-                    startNativeFilmSource(labels.isEmpty() ? -1 : indexes.get(0));
-                }
+                } else startNativeFilmSource(labels.isEmpty() ? -1 : indexes.get(0));
             } catch (Exception e) {
                 android.util.Log.e("RuFilmTV","Film source list parse failed",e);
                 startNativeFilmSource(-1);
@@ -136,9 +133,9 @@ anchor = '
         if (web == null) return;
         clearCapturedMediaForNativeSelection();
         armMxPlayIntent();
-        final String js = "(function(){try{" +
+        final String js = "(function(idx){try{" +
           "var nodes=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],input[type=button],iframe'));" +
-          "var e=(arguments.length&&arguments[0]>=0)?nodes[arguments[0]]:null;" +
+          "var e=idx>=0?nodes[idx]:null;" +
           "if(!e)e=nodes.find(function(x){var t=(x.innerText||x.textContent||x.value||x.getAttribute('aria-label')||x.getAttribute('title')||'').trim();return /смотреть|смотреть онлайн|play|воспроизвести|▶|►/i.test(t);});" +
           "if(!e)e=document.querySelector('iframe');" +
           "if(e){try{e.scrollIntoView({block:'center'});}catch(x){}try{e.click();}catch(x){}}" +
@@ -148,15 +145,12 @@ anchor = '
           "return e?'source-activated':'no-source-control';}catch(e){return 'error';}})("+elementIndex+")";
         web.evaluateJavascript(js, result -> {
             if (result == null || result.contains("no-source-control") || result.contains("error")) {
-                Toast.makeText(this, "Не удалось активировать источник. Попробуйте выбрать его на странице фильма.", Toast.LENGTH_LONG).show();
-            } else {
-                android.util.Log.i("RuFilmTV-DIAG","Native film source activation result="+result);
-            }
+                Toast.makeText(this, "Не удалось активировать источник. Попробуйте повторить выбор источника.", Toast.LENGTH_LONG).show();
+            } else android.util.Log.i("RuFilmTV-DIAG","Native film source activation result="+result);
         });
     }
 
-    private boolean isSameOkRuPlayerPage(String referer, String selected) {'
-methods = r'''
+
     // Film detail pages remain in the original WebView until a real native
     // source/episode model is connected. Do not show the temporary poster overlay.
     private boolean isNativeFilmDetailUrl(String url) {
