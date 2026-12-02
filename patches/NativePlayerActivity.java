@@ -64,6 +64,7 @@ public class NativePlayerActivity extends Activity {
     private android.widget.TextView displayButton;
     private android.widget.LinearLayout assistantControls, assistantTopBar;
     private boolean controlsVisible = true;
+    private boolean remoteDialogVisible = false;
     private boolean zoomMode = false;
     private final android.os.Handler assistantHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable updateTimeline = new Runnable() {
@@ -605,7 +606,7 @@ public class NativePlayerActivity extends Activity {
         ArrayList<String> labels = new ArrayList<>();
         labels.add("Авто");
         for (QualityOption option : options) labels.add(option.label());
-        new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
             .setTitle("Качество видео")
             .setSingleChoiceItems(labels.toArray(new String[0]), 0, (dialog, which) -> {
                 if (which == 0) {
@@ -624,7 +625,10 @@ public class NativePlayerActivity extends Activity {
                 dialog.dismiss();
             })
             .setNegativeButton("Закрыть", null)
-            .show();
+            .create();
+        remoteDialogVisible = true;
+        dialog.setOnDismissListener(d -> remoteDialogVisible = false);
+        dialog.show();
     }
 
 
@@ -715,7 +719,7 @@ public class NativePlayerActivity extends Activity {
     // Android TV remote mapping: OK = play/pause, left/right = seek 10s,
     // up/down = Media3 volume, and dedicated media keys are also supported.
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event == null || event.getAction() != KeyEvent.ACTION_DOWN || player == null)
+        if (event == null || event.getAction() != KeyEvent.ACTION_DOWN || player == null || remoteDialogVisible)
             return super.dispatchKeyEvent(event);
         switch (event.getKeyCode()) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
