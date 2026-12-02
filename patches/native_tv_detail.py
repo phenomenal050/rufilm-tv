@@ -142,7 +142,6 @@ methods = r'''
     private void startNativeFilmSource(int elementIndex) {
         if (web == null || elementIndex < 0) return;
         clearCapturedMediaForNativeSelection();
-        setNativeSelectedProvider(provider);
         armMxPlayIntent();
         final String js = "(function(idx){try{" +
           "var nodes=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],input[type=button],iframe'));" +
@@ -401,7 +400,7 @@ methods = r'''
         }));
     }
 
-        private void startNativeAllohaEpisode(int frameIndex, int season, int episode) {
+    private void startNativeAllohaEpisode(int frameIndex, int season, int episode) {
         if (web == null || frameIndex < 0 || season < 1 || episode < 1) return;
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider("AllohaTV");
@@ -429,6 +428,7 @@ methods = r'''
     private void startNativeFrameSource(int frameIndex, String provider) {
         if (web == null || frameIndex < 0) return;
         clearCapturedMediaForNativeSelection();
+        setNativeSelectedProvider(provider);
         armMxPlayIntent();
         final String js = "(function(idx){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
