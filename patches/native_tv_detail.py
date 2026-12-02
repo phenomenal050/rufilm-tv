@@ -298,7 +298,8 @@ methods = r'''
                             if (nativeFilmDetailLayer != null) loadNativeFilmDetailFromPage(web);
                         }, 900L);
                     } else {
-                        Toast.makeText(this, "Серия выбрана. Нажмите кнопку источника после подтверждения выбора.", Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Серия выбрана. Подключаем выбранный источник…", Toast.LENGTH_SHORT).show();
+                        web.postDelayed(() -> showNativeFilmSourceDialog(), 900L);
                     }
                 });
             });
