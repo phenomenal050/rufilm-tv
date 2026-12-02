@@ -271,7 +271,7 @@ methods = r'''
                     final int index = frame.optInt("index", -1);
                     if (index < 0) continue;
                     String provider = frame.optString("provider", "Плеер");
-                    boolean alloha = frame.optBoolean("alloha", false) && frame.optBoolean("hasEpisodeParam", false);
+                    boolean alloha = frame.optBoolean("alloha", false);
                     int episodeCount = Math.min(60, Math.max(0, frame.optInt("episodeCount", 0)));
                     int season = Math.max(1, frame.optInt("season", 1));
                     if (alloha && episodeCount > 1) {
@@ -324,7 +324,7 @@ methods = r'''
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
           "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
-          "if(!u.searchParams.has('token_movie'))return 'not-alloha';" +
+          "if(!u.searchParams.has('token_movie')&&!/alloha|stravers|quartz/i.test(u.hostname))return 'not-alloha';" +
           "u.searchParams.set('season',String(season));u.searchParams.set('episode',String(episode));" +
           "f.src=u.toString();return 'selected:'+season+':'+episode;" +
           "}catch(e){return 'error:'+String(e);}})("+frameIndex+","+season+","+episode+")";
