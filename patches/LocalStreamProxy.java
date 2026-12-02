@@ -53,15 +53,18 @@ public final class LocalStreamProxy {
             acceptThread.setDaemon(true);
             acceptThread.start();
         }
-        // Every media handoff receives a fresh token: URLs from prior pages/sessions stop working.
-        sessionToken = UUID.randomUUID().toString().replace("-", "");
-        sessionHeaders = new ConcurrentHashMap<>();
+        // Video and audio tracks belonging to one Media3 handoff must share
+        // the same authenticated session. Reuse the token until explicitly invalidated.
+        if (sessionToken == null) {
+            sessionToken = UUID.randomUUID().toString().replace("-", "");
+            sessionHeaders = new ConcurrentHashMap<>();
+        }
         if (headers != null) sessionHeaders.putAll(headers);
         return makeProxyUrl(sourceUrl);
     }
 
     public static synchronized void invalidateSession() {
-        sessionToken = UUID.randomUUID().toString().replace("-", "");
+        sessionToken = null;
         sessionHeaders = new ConcurrentHashMap<>();
         Log.i(TAG, "Invalidated previous Media3 proxy session");
     }
