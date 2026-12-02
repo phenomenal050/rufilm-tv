@@ -223,6 +223,9 @@ public class NativePlayerActivity extends Activity {
         timelineRow.setGravity(Gravity.CENTER_VERTICAL);
         assistantControls.addView(timelineRow, new android.widget.LinearLayout.LayoutParams(-1, dp(34)));
         currentTimeText = controlText("0:00", 11);
+        currentTimeText.setFocusable(false);
+        currentTimeText.setClickable(false);
+        currentTimeText.setBackgroundColor(0x00000000);
         timelineRow.addView(currentTimeText, new android.widget.LinearLayout.LayoutParams(dp(48), -2));
         timelineSeek = new android.widget.SeekBar(this);
         timelineSeek.setMax(1000);
@@ -231,8 +234,12 @@ public class NativePlayerActivity extends Activity {
         timelineSeek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x99ffffff));
         timelineSeek.setPadding(dp(4), 0, dp(4), 0);
         timelineSeek.setFocusable(true);
+        timelineSeek.setBackground(focusableControlBackground());
         timelineRow.addView(timelineSeek, new android.widget.LinearLayout.LayoutParams(0, dp(32), 1f));
         durationTimeText = controlText("0:00", 11);
+        durationTimeText.setFocusable(false);
+        durationTimeText.setClickable(false);
+        durationTimeText.setBackgroundColor(0x00000000);
         durationTimeText.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         timelineRow.addView(durationTimeText, new android.widget.LinearLayout.LayoutParams(dp(48), -2));
         timelineSeek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
@@ -283,6 +290,7 @@ public class NativePlayerActivity extends Activity {
         volumeButton.setBackgroundColor(0x00000000);
         volumeButton.setContentDescription("Отключить или включить звук");
         volumeButton.setFocusable(true);
+        volumeButton.setBackground(focusableControlBackground());
         volumeControls.addView(volumeButton, new android.widget.LinearLayout.LayoutParams(dp(48), dp(54)));
 
         volumeSeekBar = new android.widget.SeekBar(this);
@@ -293,6 +301,7 @@ public class NativePlayerActivity extends Activity {
         volumeSeekBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x99ffffff));
         volumeSeekBar.setPadding(dp(4), 0, dp(4), 0);
         volumeSeekBar.setFocusable(true);
+        volumeSeekBar.setBackground(focusableControlBackground());
         volumeSeekBar.setContentDescription("Громкость Media3");
         volumeControls.addView(volumeSeekBar, new android.widget.LinearLayout.LayoutParams(dp(142), dp(44)));
 
@@ -657,6 +666,11 @@ public class NativePlayerActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setFocusable(true);
         t.setClickable(true);
+        t.setBackground(focusableControlBackground());
+        return t;
+    }
+
+    private android.graphics.drawable.StateListDrawable focusableControlBackground() {
         android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
         android.graphics.drawable.GradientDrawable focused = new android.graphics.drawable.GradientDrawable();
         focused.setColor(0xCC6D4AFF);
@@ -666,8 +680,7 @@ public class NativePlayerActivity extends Activity {
         normal.setCornerRadius(dp(8));
         states.addState(new int[]{android.R.attr.state_focused}, focused);
         states.addState(new int[]{}, normal);
-        t.setBackground(states);
-        return t;
+        return states;
     }
     private String formatTime(long ms) {
         long total = Math.max(0L, ms / 1000L);
