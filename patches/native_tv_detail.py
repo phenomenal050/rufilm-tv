@@ -179,7 +179,32 @@ methods = r'''
         nativeFilmDetailLayer.addView(state, new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private void logNativeDetailPlayerInventory(WebView view) {
+        if (view == null) return;
+        final String js = "(function(){try{" +
+          "function clean(u){try{var a=document.createElement('a');a.href=u||'';return (a.host||'')+(a.pathname||'');}catch(e){return '';}}" +
+          "function txt(e){return ((e.innerText||e.textContent||'')+'').replace(/\\s+/g,' ').trim().slice(0,100);}" +
+          "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+          "var body=(root.innerText||'').replace(/\\s+/g,' ');" +
+          "var m=body.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||body.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i);" +
+          "var frames=[].slice.call(root.querySelectorAll('iframe,video,object,embed')).map(function(e){var r=e.getBoundingClientRect(),st=getComputedStyle(e),u=e.src||e.data||e.getAttribute('data-src')||e.getAttribute('data-lazy-src')||'';var p=e.parentElement;return {tag:e.tagName,src:clean(u),visible:r.width>8&&r.height>8&&st.display!=='none'&&st.visibility!=='hidden',w:Math.round(r.width),h:Math.round(r.height),id:(e.id||'').slice(0,60),cls:(typeof e.className==='string'?e.className:'').slice(0,100),parent:(p?((p.id||'')+' '+(typeof p.className==='string'?p.className:'')).slice(0,120):''),title:(e.title||'').slice(0,80)};});" +
+          "var controls=[].slice.call(root.querySelectorAll('select,button,[role=button],[role=tab],a,input[type=button]')).map(function(e){var z=txt(e),a=e.getAttribute('aria-label')||'',t=(z+' '+a+' '+(e.title||'')).toLowerCase();if(!/(сезон|серия|эпизод|часть|выпуск|season|episode|part)/i.test(t))return null;return {tag:e.tagName,text:z.slice(0,80),aria:a.slice(0,80),href:clean(e.href||''),cls:(typeof e.className==='string'?e.className:'').slice(0,100),options:e.tagName==='SELECT'?e.options.length:0};}).filter(Boolean).slice(0,40);" +
+          "var selects=[].slice.call(root.querySelectorAll('select')).map(function(e){return {name:e.name||'',id:e.id||'',cls:(typeof e.className==='string'?e.className:'').slice(0,80),options:[].map.call(e.options||[],function(o){return {text:txt(o),value:(o.value||'').slice(0,100),selected:o.selected};}).slice(0,30)};}).slice(0,20);" +
+          "return JSON.stringify({page:location.pathname,episodeCount:m?Number(m[1]):0,frames:frames,controls:controls,selects:selects,bodyHint:body.slice(0,700)});" +
+          "}catch(e){return JSON.stringify({error:String(e)});}})()";
+        view.evaluateJavascript(js, raw -> {
+            try {
+                Object decoded = new org.json.JSONTokener(raw == null ? "{}" : raw).nextValue();
+                String payload = decoded instanceof String ? (String) decoded : String.valueOf(decoded);
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_DETAIL_DOM " + payload);
+            } catch (Exception e) {
+                android.util.Log.w("RuFilmTV-DIAG", "NATIVE_DETAIL_DOM parse failed", e);
+            }
+        });
+    }
+
     private void loadNativeFilmDetailFromPage(WebView view) {
+        logNativeDetailPlayerInventory(view);
         if (view == null || nativeFilmDetailLayer == null) return;
         final String js = "(function(){try{" +
           "function t(s){return (s||'').replace(/\\s+/g,' ').trim();}" +
