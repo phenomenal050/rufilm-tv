@@ -35,7 +35,7 @@ once('        root.addView(web,new LinearLayout.LayoutParams(-1,0,1));', '''    
         nativeCatalogScroll.setPadding(dp(14), dp(10), dp(14), dp(18));
         nativeCatalogGrid = new GridLayout(this);
         int screenWidthDp = (int)(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
-        int catalogColumns = 6;
+        int catalogColumns = 5;
         nativeCatalogGrid.setColumnCount(catalogColumns);
         nativeCatalogGrid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
         nativeCatalogGrid.setUseDefaultMargins(false);
@@ -96,7 +96,7 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         nativeCatalogGrid.removeAllViews();
         TextView state = text("Загружаем каталог фильмов…", 16, Color.WHITE, true);
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = -1; lp.height = dp(100); lp.columnSpec = GridLayout.spec(0, 6);
+        lp.width = -1; lp.height = dp(100); lp.columnSpec = GridLayout.spec(0, 5);
         nativeCatalogGrid.addView(state, lp);
     }
 
@@ -218,16 +218,16 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
             }
         });
         int screenDp = (int)(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
-        int columns = 6;
-        int cardWidth = dp(Math.max(110, (screenDp - 28 - 60) / columns));
+        int columns = 5;
+        int cardWidth = dp(Math.max(110, (screenDp - 28 - 50) / columns));
         ImageView poster = new ImageView(this);
         poster.setBackground(shape(0xff252631, 8));
-        // Standard vertical movie-poster tile (2:3), not a square container.
-        // FIT_CENTER preserves the complete source artwork without cropping.
-        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        // Horizontal YouTube-style thumbnail (16:9).
+        // CENTER_CROP fills the wide tile consistently.
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setAdjustViewBounds(false);
         poster.setContentDescription(title);
-        int posterHeight = Math.round(cardWidth * 1.5f);
+        int posterHeight = Math.round(cardWidth * 9f / 16f);
         card.addView(poster, new LinearLayout.LayoutParams(-1, posterHeight));
         TextView name = text(title, 12, Color.WHITE, true);
         name.setMaxLines(2);
