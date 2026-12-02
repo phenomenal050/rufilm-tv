@@ -14,7 +14,7 @@ def once(old, new, label):
     s = s.replace(old, new, 1)
 
 once('    private FrameLayout nativeCatalogLayer;\n',
-     '    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n',
+     '    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
      'detail layer field')
 
 once('''        contentFrame.addView(nativeCatalogLayer, new FrameLayout.LayoutParams(-1, -1));
@@ -167,7 +167,7 @@ methods = r'''
         if (url == null) return false;
         try {
             String path = Uri.parse(url).getPath();
-            return path != null && path.matches("(?i)^/(?:films|serials)/[^/]+\\.html$");
+            return path != null && path.matches("(?i)^/(?:films|serials|cartoon|tv-show|trailers)/[^/]+\\.html$");
         } catch (Exception ignored) { return false; }
     }
 
@@ -249,7 +249,10 @@ methods = r'''
                     section.addView(heading);
                     addNativeSelectorOptions(section, episodeSelector, "episode");
                 }
-                if (section.getChildCount() > 0) container.addView(section);
+                if (section.getChildCount() > 0) {
+                    nativeEpisodeOptionsView = section;
+                    container.addView(section);
+                }
             } catch (Exception e) {
                 android.util.Log.w("RuFilmTV", "Could not build native season/episode controls", e);
             }
@@ -298,7 +301,13 @@ methods = r'''
                             if (nativeFilmDetailLayer != null) loadNativeFilmDetailFromPage(web);
                         }, 900L);
                     } else {
-                        Toast.makeText(this, "Серия выбрана. Подключаем выбранный источник…", Toast.LENGTH_SHORT).show();
+                        selectedNativeEpisodeLabel = label;
+                        if (nativeEpisodeActionButton != null) {
+                            nativeEpisodeActionButton.setText("СМОТРЕТЬ: " + label);
+                            nativeEpisodeActionButton.setEnabled(true);
+                            nativeEpisodeActionButton.setFocusable(true);
+                        }
+                        Toast.makeText(this, "Выбрана серия: " + label, Toast.LENGTH_SHORT).show();
                         web.postDelayed(() -> showNativeFilmSourceDialog(), 900L);
                     }
                 });
@@ -312,6 +321,9 @@ methods = r'''
 
     private void renderNativeFilmDetail(org.json.JSONObject data) {
         if (nativeFilmDetailLayer == null) return;
+        nativeEpisodeActionButton = null;
+        nativeEpisodeOptionsView = null;
+        selectedNativeEpisodeLabel = "";
         nativeFilmDetailLayer.removeAllViews();
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -344,13 +356,47 @@ methods = r'''
             facts.setPadding(0, dp(12), 0, dp(8));
             info.addView(facts, new LinearLayout.LayoutParams(-1, -2));
         }
-        Button watch = button("ВЫБЕРИТЕ СЕРИЮ", false);
-        watch.setFocusable(false);
-        watch.setEnabled(false);
-        watch.setContentDescription("Сначала выберите сезон и серию");
+        Button watch = button("ВЫБРАТЬ СЕРИЮ", false);
+        watch.setFocusable(true);
+        watch.setEnabled(true);
+        watch.setContentDescription("Перейти к выбору сезона и серии");
+        nativeEpisodeActionButton = watch;
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(dp(210), dp(48));
         wp.topMargin = dp(18);
         info.addView(watch, wp);
+        watch.setOnClickListener(v -> {
+            if (!selectedNativeEpisodeLabel.isEmpty()) {
+                showNativeFilmSourceDialog();
+                return;
+            }
+            if (nativeEpisodeOptionsView != null) {
+                View target = nativeEpisodeOptionsView;
+                if (target instanceof android.view.ViewGroup) {
+                    android.view.ViewGroup group = (android.view.ViewGroup) target;
+                    for (int i = 0; i < group.getChildCount(); i++) {
+                        View child = group.getChildAt(i);
+                        if (child instanceof android.view.ViewGroup) {
+                            android.view.ViewGroup row = (android.view.ViewGroup) child;
+                            for (int j = 0; j < row.getChildCount(); j++) {
+                                View option = row.getChildAt(j);
+                                if (option.isFocusable()) { target = option; break; }
+                            }
+                        }
+                        if (target != nativeEpisodeOptionsView) break;
+                    }
+                }
+                target.requestFocus();
+                android.view.ViewParent parent = nativeEpisodeOptionsView.getParent();
+                while (parent != null && !(parent instanceof ScrollView)) parent = parent.getParent();
+                if (parent instanceof ScrollView) {
+                    ScrollView sc = (ScrollView) parent;
+                    View finalTarget = target;
+                    sc.post(() -> sc.smoothScrollTo(0, Math.max(0, finalTarget.getTop() - dp(80))));
+                }
+            } else {
+                Toast.makeText(this, "Список серий ещё загружается или источник не отдал его", Toast.LENGTH_LONG).show();
+            }
+        });
         page.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         loadNativeEpisodeButtons(page);
         if (!description.isEmpty()) {
