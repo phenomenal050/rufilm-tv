@@ -58,3 +58,5 @@ dependencies {
 }
 
 // Native test build: separate package ID and dedicated signing key.\n// Stable RuFilmTV (tv.rufilm.app) remains untouched.
+
+// Rebuild after correcting the native film detail patch template.
