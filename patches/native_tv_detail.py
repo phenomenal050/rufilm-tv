@@ -76,8 +76,8 @@ methods = r'''
         clearCapturedMediaForNativeSelection();
         armMxPlayIntent();
         final String js = "(function(){try{" +
-          "var all=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],[onclick],iframe,[data-src],[data-url],[data-id],div,span'));" +
-          "var hits=[];function info(e){return [e.innerText,e.textContent,e.href,e.src,e.title,e.id,e.className,e.getAttribute('aria-label'),e.getAttribute('data-src'),e.getAttribute('data-url'),e.getAttribute('data-id'),e.getAttribute('onclick'),e.outerHTML].join(' ').toLowerCase();}" +
+          "var all=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],[onclick],iframe,[data-src],[data-url],[data-id]'));" +
+          "var hits=[];function info(e){return [e.innerText,e.textContent,e.href,e.src,e.title,e.id,e.className,e.getAttribute('aria-label'),e.getAttribute('data-src'),e.getAttribute('data-url'),e.getAttribute('data-id'),e.getAttribute('onclick')].join(' ').toLowerCase();}" +
           "all.forEach(function(e){try{var z=info(e);if(!/alloha|alloha\\.tv|alloha\\.to|alloha\\\\.live/i.test(z))return;" +
           "var t=e.closest('a,button,[role=button],[role=tab],[onclick]')||e;var r=t.getBoundingClientRect(),st=getComputedStyle(t);" +
           "var visible=r.width>1&&r.height>1&&st.display!=='none'&&st.visibility!=='hidden';" +
@@ -102,9 +102,9 @@ methods = r'''
                     // Alloha's iframe starts playback after source selection. The manifest
                     // request is captured by shouldInterceptRequest and handed to Media3.
                 } else {
-                    mxPlayIntentUntil = 0L;
-                    android.util.Log.e("RuFilmTV-DIAG","Alloha source not found: "+result);
-                    Toast.makeText(this,"Не удалось найти источник AllohaTV. Подробности записаны в лог.",Toast.LENGTH_LONG).show();
+                    // Alloha may create its iframe media asynchronously; keep capture armed.
+                    android.util.Log.i("RuFilmTV-DIAG","Alloha DOM probe did not find a clickable source yet; waiting for captured media: "+result);
+                    Toast.makeText(this,"Подключаем AllohaTV…",Toast.LENGTH_SHORT).show();
                 }
             } catch (Exception e) {
                 mxPlayIntentUntil = 0L;
@@ -224,13 +224,13 @@ methods = r'''
         if (title == null || title.trim().isEmpty()) title = "Фильм";
         String description = data.optString("description", "");
         String meta = data.optString("meta", "");
-        String posterUrl = data.optString("poster", "");
-        if (posterUrl == null || posterUrl.trim().isEmpty() || "null".equals(posterUrl)) posterUrl = selectedNativeFilmPoster;
+        String posterUrl = selectedNativeFilmPoster;
+        if (posterUrl == null || posterUrl.trim().isEmpty()) posterUrl = data.optString("poster", "");
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.HORIZONTAL);
         hero.setGravity(Gravity.TOP);
         ImageView poster = new ImageView(this);
-        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
         poster.setBackground(shape(panel, 12));
         hero.addView(poster, new LinearLayout.LayoutParams(dp(220), dp(320)));
         LinearLayout info = new LinearLayout(this);
@@ -272,7 +272,7 @@ methods = r'''
                     String ua = cachedWebViewUserAgent;
                     connection.setRequestProperty("User-Agent", ua == null || ua.isEmpty()
                             ? "Mozilla/5.0 (Linux; Android 10; Android TV) AppleWebKit/537.36 Chrome/120 Safari/537.36" : ua);
-                    connection.setRequestProperty("Referer", BASE + "/films");
+                    connection.setRequestProperty("Referer", cachedWebViewUrl == null || cachedWebViewUrl.isEmpty() ? BASE + "/films" : cachedWebViewUrl);
                     try {
                         String cookie = android.webkit.CookieManager.getInstance().getCookie(detailPosterUrl);
                         if (cookie != null && !cookie.isEmpty()) connection.setRequestProperty("Cookie", cookie);
