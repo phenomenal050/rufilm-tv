@@ -138,8 +138,11 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         try {
             Uri u=Uri.parse(rawUrl); String h=u.getHost();
             String type=u.getQueryParameter("type");
-            return h!=null&&h.toLowerCase(Locale.ROOT).endsWith(".vkuser.net")&&
-                u.getQueryParameter("bytes")!=null&&u.getQueryParameter("sig")!=null&&u.getQueryParameter("id")!=null&&
+            String host = h == null ? "" : h.toLowerCase(Locale.ROOT);
+            boolean cdnHost = host.endsWith(".vkuser.net") ||
+                host.endsWith(".vkuseraudio.net") || host.endsWith(".vk-cdn.net");
+            return cdnHost && u.getQueryParameter("bytes")!=null&&
+                u.getQueryParameter("sig")!=null&&u.getQueryParameter("id")!=null&&
                 ("2".equals(type)||"3".equals(type)||"4".equals(type));
         } catch(Exception ignored){return false;}
     }
@@ -217,7 +220,9 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         boolean okChunk = isOkChunkUrl(url);
         Uri requestUri = request.getUrl();
         String requestHost = requestUri.getHost();
-        if (requestHost != null && requestHost.toLowerCase(Locale.ROOT).endsWith(".vkuser.net")) {
+        if (requestHost != null && (requestHost.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") ||
+                requestHost.toLowerCase(Locale.ROOT).endsWith(".vkuseraudio.net") ||
+                requestHost.toLowerCase(Locale.ROOT).endsWith(".vk-cdn.net"))) {
             android.util.Log.i("RuFilmTV-DIAG", "OK CDN request host=" + requestHost +
                 " type=" + requestUri.getQueryParameter("type") +
                 " bytes=" + (requestUri.getQueryParameter("bytes") != null) +
