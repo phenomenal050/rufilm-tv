@@ -28,13 +28,15 @@
 <rect x="0" y="515" width="1280" height="205" fill="#02171d"/>
 <path d="M0 545 Q320 530 640 548 T1280 540" fill="none" stroke="#1cbac0" stroke-opacity=".22" stroke-width="3"/>
 <path d="M120 570 Q250 560 380 575 M730 585 Q920 565 1120 580 M320 620 Q480 610 600 625" fill="none" stroke="#25c9c9" stroke-opacity=".12" stroke-width="4"/>
-<!-- readable central branding over a dark translucent field -->
+<!-- Enlarged central branding: 1.25x for readability on Android TV at viewing distance. -->
+<g transform="translate(-160 -90) scale(1.25)">
 <rect x="180" y="245" width="920" height="220" rx="30" fill="#00171c" opacity=".42"/>
 <path d="M300 292 Q290 278 290 306 V412 Q290 438 314 424 L435 355 Q459 342 435 328Z" fill="#00d8d0" opacity=".28" filter="url(#blur)"/>
 <path d="M300 292 Q290 278 290 306 V412 Q290 438 314 424 L435 355 Q459 342 435 328Z" fill="url(#play)" stroke="#c8fffb" stroke-opacity=".8" stroke-width="4"/>
 <path d="M327 321 L411 347 Q424 353 411 360 L327 405Z" fill="#eaffff" opacity=".82"/>
 <text x="485" y="370" font-family="DejaVu Sans,Arial,sans-serif" font-size="100" font-style="italic" font-weight="700" letter-spacing="-5" fill="#fff">RuFilm<tspan fill="#13e1d7">TV</tspan></text>
 <path d="M490 405 H550 M965 405 H1025" stroke="#d8ffff" stroke-opacity=".65" stroke-width="2"/>
-<text x="575" y="414" font-family="DejaVu Sans,Arial,sans-serif" font-size="25" letter-spacing="5" fill="#f0ffff">ТВОЙ ОНЛАЙН КИНОТЕАТР</text>
+<text x="575" y="414" font-family="DejaVu Sans,Arial,sans-serif" font-size="29" letter-spacing="4" fill="#f0ffff">ТВОЙ ОНЛАЙН КИНОТЕАТР</text>
+</g>
 <rect x="8" y="213" width="1264" height="294" rx="10" fill="none" stroke="#24d8d4" stroke-opacity=".38" stroke-width="2"/>
 </svg>
