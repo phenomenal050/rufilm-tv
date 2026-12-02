@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -686,6 +687,79 @@ public class NativePlayerActivity extends Activity {
     private final Runnable hideAssistantRunnable = () -> {
         if (player != null) hideAssistantControls();
     };
+
+    private void remoteSeekBy(long deltaMs) {
+        if (player == null) return;
+        long position = Math.max(0L, player.getCurrentPosition() + deltaMs);
+        long duration = player.getDuration();
+        if (duration > 0L && duration != C.TIME_UNSET) position = Math.min(duration, position);
+        player.seekTo(position);
+    }
+
+    private void remoteChangeVolume(float delta) {
+        if (player == null) return;
+        float current = player.getVolume();
+        if (current <= 0.001f && delta > 0f) current = volumeBeforeMute > 0f ? volumeBeforeMute : 0.05f;
+        float next = Math.max(0f, Math.min(1f, current + delta));
+        player.setVolume(next);
+        if (next > 0f) volumeBeforeMute = next;
+        updateVolumeControls();
+    }
+
+    private void remoteTogglePlayback() {
+        if (player == null) return;
+        if (player.isPlaying()) player.pause(); else player.play();
+        showAssistantControls();
+    }
+
+    // Android TV remote mapping: OK = play/pause, left/right = seek 10s,
+    // up/down = Media3 volume, and dedicated media keys are also supported.
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event == null || event.getAction() != KeyEvent.ACTION_DOWN || player == null)
+            return super.dispatchKeyEvent(event);
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+                remoteSeekBy(-10000L);
+                showAssistantControls();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                remoteSeekBy(10000L);
+                showAssistantControls();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_VOLUME_UP:
+                remoteChangeVolume(0.05f);
+                showAssistantControls();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_VOLUME_DOWN:
+                remoteChangeVolume(-0.05f);
+                showAssistantControls();
+                return true;
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+                if (event.getRepeatCount() == 0) remoteTogglePlayback();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+                player.play();
+                showAssistantControls();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                player.pause();
+                showAssistantControls();
+                return true;
+            case KeyEvent.KEYCODE_MENU:
+                showQualityDialog();
+                showAssistantControls();
+                return true;
+            default:
+                return super.dispatchKeyEvent(event);
+        }
+    }
 
     @Override public void onUserInteraction() {
         super.onUserInteraction();
