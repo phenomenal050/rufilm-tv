@@ -73,42 +73,43 @@ anchor = '    private boolean isSameOkRuPlayerPage(String referer, String select
 methods = r'''
     private void showNativeFilmSourceDialog() {
         if (web == null) return;
+        clearCapturedMediaForNativeSelection();
+        armMxPlayIntent();
         final String js = "(function(){try{" +
-          "var out=[],nodes=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],input[type=button],iframe'));" +
-          "nodes.forEach(function(e,i){try{var tx=(e.innerText||e.textContent||e.value||e.getAttribute('aria-label')||e.getAttribute('title')||'').replace(/\\s+/g,' ').trim();" +
-          "var src=e.src||e.href||'';var host='';try{host=new URL(src,location.href).hostname.toLowerCase();}catch(x){}" +
-          "var probe=(tx+' '+host+' '+src).toLowerCase();" +
-          "if(!/(alloha|ok\\.?ru|odnoklassniki|vk|вк|вконтакте|плеер|player|источник|source)/i.test(probe))return;" +
-          "if(/телевид|телеканал|\\/tv-show|\\/tv\\b|live tv/i.test(probe))return;" +
-          "if(e.tagName==='IFRAME'&&!/(alloha|ok\\.?ru|odnoklassniki|vk|vkvideo)/i.test(host))return;" +
-          "var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return;" +
-          "var label=tx||(/alloha/i.test(probe)?'AllohaTV':(/ok\\.?ru|odnoklassniki/i.test(probe)?'OK.ru':(/vk|вк|вконтакте/i.test(probe)?'VK.ru':'Источник '+(out.length+1))));" +
-          "out.push({label:label,index:i});}catch(x){}});return JSON.stringify(out);}catch(e){return '[]';}})()";
+          "var all=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],[onclick],iframe,[data-src],[data-url],[data-id],div,span'));" +
+          "var hits=[];function info(e){return [e.innerText,e.textContent,e.href,e.src,e.title,e.id,e.className,e.getAttribute('aria-label'),e.getAttribute('data-src'),e.getAttribute('data-url'),e.getAttribute('data-id'),e.getAttribute('onclick'),e.outerHTML].join(' ').toLowerCase();}" +
+          "all.forEach(function(e){try{var z=info(e);if(!/alloha|alloha\\\\.tv|alloha\\\\.to|alloha\\\\.live/i.test(z))return;" +
+          "var t=e.closest('a,button,[role=button],[role=tab],[onclick]')||e;var r=t.getBoundingClientRect(),st=getComputedStyle(t);" +
+          "var visible=r.width>1&&r.height>1&&st.display!=='none'&&st.visibility!=='hidden';" +
+          "var score=(visible?100:0)+(t.tagName==='IFRAME'?50:0)+(t.tagName==='BUTTON'||t.tagName==='A'?30:0)+(t.innerText?20:0);" +
+          "hits.push({el:t,score:score,tag:t.tagName,src:t.src||t.href||'',label:(t.innerText||t.textContent||t.title||'AllohaTV').trim().slice(0,80)});}catch(x){}});" +
+          "hits.sort(function(a,b){return b.score-a.score;});" +
+          "if(!hits.length){var frames=[].slice.call(document.querySelectorAll('iframe'));frames.forEach(function(f){var z=(f.src||f.getAttribute('data-src')||'').toLowerCase();if(/alloha/.test(z))hits.push({el:f,score:100,tag:'IFRAME',src:z,label:'AllohaTV'});});}" +
+          "if(!hits.length){var diag=all.filter(function(e){return /source|player|плеер|источник|смотреть|видео/i.test(info(e));}).slice(0,12).map(function(e){return (e.tagName+':'+(e.innerText||e.textContent||e.id||e.className||'')).slice(0,100);});" +
+          "return JSON.stringify({ok:false,reason:'Alloha source element not found',diag:diag});}" +
+          "var e=hits[0].el;try{e.scrollIntoView({block:'center'});}catch(x){}" +
+          "if(e.tagName==='IFRAME'){try{e.focus();e.click();}catch(x){}}" +
+          "else{try{e.click();}catch(x){return JSON.stringify({ok:false,reason:'Alloha click failed'});}}" +
+          "return JSON.stringify({ok:true,tag:hits[0].tag,src:hits[0].src,label:hits[0].label,count:hits.length});" +
+          "}catch(e){return JSON.stringify({ok:false,reason:String(e)});}})()";
         web.evaluateJavascript(js, raw -> {
             try {
-                Object decoded = new org.json.JSONTokener(raw == null ? "\"[]\"" : raw).nextValue();
-                org.json.JSONArray arr = new org.json.JSONArray(decoded instanceof String ? (String) decoded : "[]");
-                java.util.ArrayList<String> labels = new java.util.ArrayList<>();
-                java.util.ArrayList<Integer> indexes = new java.util.ArrayList<>();
-                for (int i=0;i<arr.length();i++) {
-                    org.json.JSONObject item=arr.getJSONObject(i);
-                    String label=item.optString("label","").trim();
-                    int index=item.optInt("index",-1);
-                    if (!label.isEmpty() && index>=0) { labels.add(label); indexes.add(index); }
-                }
-                if (labels.size() > 1) {
-                    new AlertDialog.Builder(this).setTitle("Выберите источник")
-                        .setItems(labels.toArray(new String[0]),(dialog,which)->startNativeFilmSource(indexes.get(which)))
-                        .setNegativeButton("Отмена",null).show();
-                } else if (labels.size() == 1) {
-                    startNativeFilmSource(indexes.get(0));
+                Object decoded = new org.json.JSONTokener(raw == null ? "{}" : raw).nextValue();
+                org.json.JSONObject result = new org.json.JSONObject(decoded instanceof String ? (String) decoded : "{}");
+                if (result.optBoolean("ok", false)) {
+                    android.util.Log.i("RuFilmTV-DIAG","Alloha source selected: "+result);
+                    Toast.makeText(this,"Запускаем AllohaTV…",Toast.LENGTH_SHORT).show();
+                    // Alloha's iframe starts playback after source selection. The manifest
+                    // request is captured by shouldInterceptRequest and handed to Media3.
                 } else {
-                    Toast.makeText(this, "Источники фильма не найдены. Не запускаю постороннее видео.", Toast.LENGTH_LONG).show();
-                    android.util.Log.w("RuFilmTV-DIAG","No recognized film provider controls; refusing generic iframe/video fallback");
+                    mxPlayIntentUntil = 0L;
+                    android.util.Log.e("RuFilmTV-DIAG","Alloha source not found: "+result);
+                    Toast.makeText(this,"Не удалось найти источник AllohaTV. Подробности записаны в лог.",Toast.LENGTH_LONG).show();
                 }
             } catch (Exception e) {
-                android.util.Log.e("RuFilmTV","Film source list parse failed",e);
-                Toast.makeText(this, "Не удалось прочитать источники фильма", Toast.LENGTH_LONG).show();
+                mxPlayIntentUntil = 0L;
+                android.util.Log.e("RuFilmTV","Alloha selection result parse failed",e);
+                Toast.makeText(this,"Ошибка выбора AllohaTV",Toast.LENGTH_LONG).show();
             }
         });
     }
