@@ -684,32 +684,23 @@ bridge_fields = '''
     private static MainActivity rufilmActiveInstance;
     public static void applyEpisodeSelection(String framePathJson, int index, String value) {
         MainActivity a = rufilmActiveInstance;
-        if (a == null || a.web == null) return;
+        if (a == null || a.web == null || index < 0) return;
         final String quoted = org.json.JSONObject.quote(value == null ? "" : value);
         org.json.JSONArray path;
         try { path = new org.json.JSONArray(framePathJson == null ? "[]" : framePathJson); }
         catch (Exception ignored) { path = new org.json.JSONArray(); }
         final String pathLiteral = path.toString();
-        a.runOnUiThread(() -> a.web.evaluateJavascript("(function(){try{var p=" + pathLiteral + ",w=window;for(var i=0;i<p.length;i++)w=w.frames[p[i]];w.postMessage({__rfEpisodeSelect:{index:" + index + ",value:" + quoted + "}},'*');return true;}catch(e){return false;}})()", null));
+        a.runOnUiThread(() -> a.web.evaluateJavascript("(function(){try{var p=" + pathLiteral + ",w=window;for(var i=0;i<p.length;i++)w=w.frames[p[i]];var s=w.document.querySelectorAll('select')[" + index + "];if(!s)return false;s.value=" + quoted + ";s.dispatchEvent(new w.Event('input',{bubbles:true}));s.dispatchEvent(new w.Event('change',{bubbles:true}));return true;}catch(e){return false;}})()", null));
     }
     public static void refreshEpisodeSelectors(android.webkit.ValueCallback<String> callback) {
         MainActivity a = rufilmActiveInstance;
         if (a == null || a.web == null) { if (callback != null) callback.onReceiveValue("[]"); return; }
-        final String js = "(async function(){try{" +
-            "var ds=[document],ids=[-1];window.__rfEpisodeFrameResults=[];if(!window.__rfEpisodeListener){window.__rfEpisodeListener=true;window.addEventListener('message',function(e){try{if(e.data&&e.data.__rfEpisodeSelectors)window.__rfEpisodeFrameResults=window.__rfEpisodeFrameResults.concat(e.data.__rfEpisodeSelectors);}catch(x){}});}function sendFrames(w,path,depth){if(depth>6)return;try{for(var fi=0;fi<w.frames.length;fi++){var child=w.frames[fi],next=path.concat([fi]);try{child.postMessage({__rfGetEpisodeSelectors:true,framePath:next},'*');}catch(x){}sendFrames(child,next,depth+1);}}catch(x){}}sendFrames(window,[],0);" +
-            "function path(e){if(!e||!e.parentElement)return '';if(e.id)return '#'+CSS.escape(e.id);var a=[],n=e;while(n&&n.nodeType===1&&n!==n.ownerDocument.documentElement){var t=n.tagName.toLowerCase(),k=1,p=n;while((p=p.previousElementSibling))if(p.tagName===n.tagName)k++;a.unshift(t+':nth-of-type('+k+')');n=n.parentElement;}return 'html>'+a.join('>');}" +
-            "function vis(e){if(!e)return false;var r=e.getBoundingClientRect(),s=(e.ownerDocument.defaultView||window).getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';}" +
-            "function txt(e){return (e.innerText||e.textContent||'').replace(/\\\\s+/g,' ').trim();}function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}await wait(900);" +
-            "var out=(window.__rfEpisodeFrameResults||[]).slice();for(var di=0;di<ds.length;di++){var d=ds[di],id=ids[di],sels=[].slice.call(d.querySelectorAll('select'));" +
-            "sels.forEach(function(x,i){if(!x.options||x.options.length<2)return;var p=x.parentElement,meta=[x.name,x.id,x.className,x.getAttribute('aria-label'),x.getAttribute('title'),p?txt(p):''].join(' ').toLowerCase();var o=[].map.call(x.options,function(q){return {text:txt(q),value:q.value,selected:q.selected};});var words=o.map(function(q){return q.text;}).join(' ').toLowerCase();var kind=/season|сезон/.test(meta+' '+words)?'season':(/episode|серия|эпизод/.test(meta+' '+words)?'episode':'');if(kind)out.push({frameIndex:id,index:i,kind:kind,selectedText:o[x.selectedIndex]?o[x.selectedIndex].text:'',options:o});});" +
-            "for(var kind of ['season','episode']){if(out.some(function(x){return x.frameIndex===id&&x.kind===kind;}))continue;var re=kind==='season'?/^сезон\\\\s*[:№]?\\\\s*\\\\d+$/i:/^(серия|эпизод)\\\\s*[:№]?\\\\s*\\\\d+$/i;" +
-            "var triggers=[].slice.call(d.querySelectorAll('button,[role=combobox],[aria-haspopup],[class*=select],[class*=dropdown]')).filter(function(e){return vis(e)&&re.test(txt(e))&&txt(e).length<40;});if(!triggers.length)continue;triggers.sort(function(a,b){return (a.tagName==='BUTTON'?-1:0)-(b.tagName==='BUTTON'?-1:0);});var trigger=triggers[0],selectedText=txt(trigger),triggerPath=path(trigger);try{trigger.click();}catch(e){}await wait(140);" +
-            "var optionRe=/^(?:(?:серия|эпизод)\\\\s*)?\\\\d+(?:\\\\s*(?:серия|эпизод))?$/i;var candidates=[].slice.call(d.querySelectorAll('[role=option],[role=menuitem],li,button,[class*=option],[class*=item],span,div')).filter(function(e){if(!vis(e)||e.children.length>1)return false;var t=txt(e);return t.length<24&&optionRe.test(t);});" +
-            "var parents=[];candidates.forEach(function(e){var p=e.parentElement;if(!p)return;var count=candidates.filter(function(x){return x.parentElement===p;}).length;if(count>=2&&!parents.some(function(x){return x.el===p;}))parents.push({el:p,count:count});});parents.sort(function(a,b){return b.count-a.count;});" +
-            "var pool=parents.length?candidates.filter(function(e){return e.parentElement===parents[0].el;}):candidates;var opts=[];pool.forEach(function(e){var t=txt(e),p=path(e);if(!p||opts.some(function(o){return o.path===p;}))return;var num=(t.match(/\\\\d+/)||[])[0],sel=(selectedText.match(/\\\\d+/)||[])[0];opts.push({text:t,value:num||t,path:p,selected:!!num&&num===sel});});" +
-            "if(opts.length){out.push({frameIndex:id,index:-1,kind:kind,custom:true,selectedText:selectedText,options:opts});}try{trigger.click();}catch(e){}await wait(40);" +
-            "}}var result=[];['season','episode'].forEach(function(k){var a=out.filter(function(x){return x.kind===k;});if(a.length)result.push(a[0]);});return JSON.stringify(result);" +
-            "}catch(e){return '[]';}})()";
+        final String js = "(function(){try{" +
+            "var docs=[];function collect(w,path,depth){if(depth>6)return;try{var d=w.document;docs.push({doc:d,path:path});for(var i=0;i<w.frames.length;i++)collect(w.frames[i],path.concat([i]),depth+1);}catch(e){window.__rfBlockedEpisodeFrames=(window.__rfBlockedEpisodeFrames||0)+1;}}collect(window,[],0);" +
+            "function txt(e){return (e.innerText||e.textContent||'').replace(/\\s+/g,' ').trim();}" +
+            "var out=[];docs.forEach(function(entry){var d=entry.doc,path=entry.path;[].slice.call(d.querySelectorAll('select')).forEach(function(x,i){if(!x.options||x.options.length<2)return;var p=x.parentElement,meta=[x.name,x.id,x.className,x.getAttribute('aria-label'),x.getAttribute('title'),p?txt(p):''].join(' ').toLowerCase();var opts=[].map.call(x.options,function(o){return {text:txt(o),value:o.value,selected:o.selected};});var words=opts.map(function(o){return o.text;}).join(' ').toLowerCase();var kind=/season|сезон/.test(meta+' '+words)?'season':(/episode|серия|эпизод/.test(meta+' '+words)?'episode':'');if(kind)out.push({framePath:path,index:i,frameIndex:path.length?path[path.length-1]:-1,kind:kind,selectedText:opts[x.selectedIndex]?opts[x.selectedIndex].text:'',options:opts});});});" +
+            "var result=[];['season','episode'].forEach(function(k){var a=out.filter(function(x){return x.kind===k;});if(a.length)result.push(a[0]);});return JSON.stringify({selectors:result,blockedFrames:window.__rfBlockedEpisodeFrames||0});" +
+            "}catch(e){return JSON.stringify({selectors:[],error:String(e)});}})()";
         a.runOnUiThread(() -> { if (a.web != null) a.web.evaluateJavascript(js, raw -> { android.util.Log.i("RuFilmTV", "Episode selector scan returned " + (raw == null ? -1 : raw.length()) + " chars"); if (callback != null) callback.onReceiveValue(raw); }); else if (callback != null) callback.onReceiveValue("[]"); });
     }
     private void saveOriginalPlayerLayout() {
