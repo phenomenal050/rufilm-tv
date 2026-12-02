@@ -86,7 +86,7 @@ methods = r'''
           "out.push({label:label,index:i});}catch(x){}});return JSON.stringify(out);}catch(e){return '[]';}})()";
         web.evaluateJavascript(js, raw -> {
             try {
-                Object decoded = new org.json.JSONTokener(raw == null ? "\\"[]\\"" : raw).nextValue();
+                Object decoded = new org.json.JSONTokener(raw == null ? "\"[]\"" : raw).nextValue();
                 org.json.JSONArray arr = new org.json.JSONArray(decoded instanceof String ? (String) decoded : "[]");
                 java.util.ArrayList<String> labels = new java.util.ArrayList<>();
                 java.util.ArrayList<Integer> indexes = new java.util.ArrayList<>();
