@@ -189,10 +189,9 @@ methods = r'''
           "var om=document.querySelector('meta[property=\\\"og:description\\\"]');" +
           "var title=t((h&&(h.innerText||h.textContent))||(og&&og.content)||document.title);" +
           "var desc=t((dm&&dm.content)||(om&&om.content)||'');" +
-          "var pm=document.querySelector('meta[property=\\\"og:image\\\"]');" +
-          "var poster=pm?pm.content:'';" +
-          "if(!poster){var im=document.querySelector('main img,article img,.poster img,.film-poster img');if(im)poster=im.currentSrc||im.src||'';}" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+          "var ims=[].slice.call(root.querySelectorAll('img'));function score(im){var r=im.naturalWidth&&im.naturalHeight?im.naturalWidth/im.naturalHeight:((im.width&&im.height)?im.width/im.height:0);var c=((im.className||'')+' '+(im.parentElement&&im.parentElement.className||'')).toLowerCase();return ((r>0.35&&r<0.9)?100:0)+(/poster|cover|film/i.test(c)?50:0)+(im.naturalWidth>180?10:0);}" +
+          "ims.sort(function(a,b){return score(b)-score(a);});var poster='';for(var pi=0;pi<ims.length;pi++){var pr=ims[pi].naturalWidth&&ims[pi].naturalHeight?ims[pi].naturalWidth/ims[pi].naturalHeight:0;if(pr>0.35&&pr<0.9){poster=ims[pi].currentSrc||ims[pi].src||'';if(poster)break;}}" +
           "var body=t(root.innerText||'');" +
           "var fields=[];" +
           "var yr=body.match(/(?:Год(?: выпуска)?|Year)\\\\s*:?\\\\s*((?:19|20)\\\\d{2})/i);if(yr)fields.push('Год: '+yr[1]);" +
@@ -212,6 +211,73 @@ methods = r'''
         });
     }
 
+    private void loadNativeEpisodeButtons(LinearLayout container) {
+        if (container == null || web == null) return;
+        refreshEpisodeSelectors(raw -> runOnUiThread(() -> {
+            if (container.getParent() == null) return;
+            try {
+                Object decoded = new org.json.JSONTokener(raw == null ? "\"[]\"" : raw).nextValue();
+                String json = decoded instanceof String ? (String) decoded : "[]";
+                org.json.JSONArray selectors = new org.json.JSONArray(json);
+                org.json.JSONObject episodeSelector = null;
+                for (int i = 0; i < selectors.length(); i++) {
+                    org.json.JSONObject candidate = selectors.optJSONObject(i);
+                    if (candidate != null && "episode".equalsIgnoreCase(candidate.optString("kind")) &&
+                            candidate.optInt("frameIndex", -99) == -1 && candidate.optInt("index", -1) >= 0) {
+                        episodeSelector = candidate;
+                        break;
+                    }
+                }
+                if (episodeSelector == null) return;
+                org.json.JSONArray options = episodeSelector.optJSONArray("options");
+                if (options == null || options.length() < 2) return;
+                int selectorIndex = episodeSelector.optInt("index", -1);
+                if (selectorIndex < 0) return;
+                TextView heading = text("СЕРИИ", 14, Color.WHITE, true);
+                heading.setPadding(0, dp(22), 0, dp(8));
+                container.addView(heading);
+                HorizontalScrollView horizontal = new HorizontalScrollView(this);
+                horizontal.setHorizontalScrollBarEnabled(false);
+                LinearLayout buttons = new LinearLayout(this);
+                buttons.setOrientation(LinearLayout.HORIZONTAL);
+                for (int i = 0; i < options.length(); i++) {
+                    org.json.JSONObject option = options.optJSONObject(i);
+                    if (option == null) continue;
+                    String value = option.optString("value", "");
+                    String label = option.optString("text", "").trim();
+                    if (value.isEmpty() || label.isEmpty()) continue;
+                    Button episode = button(label, option.optBoolean("selected", false));
+                    episode.setTextSize(13);
+                    episode.setMinWidth(dp(112));
+                    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(48));
+                    bp.setMargins(0, 0, dp(9), 0);
+                    buttons.addView(episode, bp);
+                    episode.setOnClickListener(v -> {
+                        clearCapturedMediaForNativeSelection();
+                        final String js = "(function(){try{var a=[].slice.call(document.querySelectorAll('select'));var s=a[" +
+                            selectorIndex + "];if(!s)return false;s.value=" + org.json.JSONObject.quote(value) +
+                            ";s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));return true;}catch(e){return false;}})()";
+                        episode.setEnabled(false);
+                        web.evaluateJavascript(js, result -> {
+                            episode.setEnabled(true);
+                            if (result == null || !result.contains("true")) {
+                                Toast.makeText(this, "Не удалось выбрать эту серию", Toast.LENGTH_LONG).show();
+                                return;
+                            }
+                            web.postDelayed(() -> showNativeFilmSourceDialog(), 1100L);
+                        });
+                    });
+                }
+                if (buttons.getChildCount() > 0) {
+                    horizontal.addView(buttons);
+                    container.addView(horizontal);
+                }
+            } catch (Exception e) {
+                android.util.Log.w("RuFilmTV", "Could not build native episode buttons", e);
+            }
+        }));
+    }
+
     private void renderNativeFilmDetail(org.json.JSONObject data) {
         if (nativeFilmDetailLayer == null) return;
         nativeFilmDetailLayer.removeAllViews();
@@ -226,8 +292,9 @@ methods = r'''
         if (title == null || title.trim().isEmpty()) title = "Фильм";
         String description = data.optString("description", "");
         String meta = data.optString("meta", "");
-        String posterUrl = selectedNativeFilmPoster;
-        if (posterUrl == null || posterUrl.trim().isEmpty()) posterUrl = data.optString("poster", "");
+        // Prefer the page's portrait poster; the catalog thumbnail is a wide 16:9 still.
+        String posterUrl = data.optString("poster", "");
+        if (posterUrl == null || posterUrl.trim().isEmpty()) posterUrl = selectedNativeFilmPoster;
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.HORIZONTAL);
         hero.setGravity(Gravity.TOP);
@@ -252,6 +319,7 @@ methods = r'''
         wp.topMargin = dp(18);
         info.addView(watch, wp);
         page.addView(hero, new LinearLayout.LayoutParams(-1, -2));
+        loadNativeEpisodeButtons(page);
         if (!description.isEmpty()) {
             TextView heading = text("О ФИЛЬМЕ", 14, Color.WHITE, true);
             heading.setPadding(0, dp(24), 0, dp(8));
