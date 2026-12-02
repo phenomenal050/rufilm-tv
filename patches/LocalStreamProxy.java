@@ -55,12 +55,13 @@ public final class LocalStreamProxy {
         }
         // Video and audio tracks belonging to one Media3 handoff must share
         // the same authenticated session. Reuse the token until explicitly invalidated.
+        boolean reusedSession = sessionToken != null;
         if (sessionToken == null) {
             sessionToken = UUID.randomUUID().toString().replace("-", "");
             sessionHeaders = new ConcurrentHashMap<>();
         }
         if (headers != null) sessionHeaders.putAll(headers);
-        Log.i(TAG, "Prepared Media3 proxy URL; sessionReused=" + (sessionHeaders.size() > 0) +
+        Log.i(TAG, "Prepared Media3 proxy URL; sessionReused=" + reusedSession +
                 " sourceHost=" + safeHost(sourceUrl));
         return makeProxyUrl(sourceUrl);
     }
