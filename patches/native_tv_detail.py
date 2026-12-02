@@ -71,6 +71,60 @@ once('''                    if (isNativeFilmsCatalogUrl(url)) {
 
 anchor = '    private boolean isSameOkRuPlayerPage(String referer, String selected) {'
 methods = r'''
+    private org.json.JSONObject fetchNativeAllohaRecord(String query) throws Exception {
+        java.net.HttpURLConnection connection = null;
+        try {
+            URL apiUrl = new URL("https://api.alloha.tv/?" + query);
+            connection = (java.net.HttpURLConnection) apiUrl.openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(20000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", cachedWebViewUserAgent == null || cachedWebViewUserAgent.isEmpty()
+                    ? "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/158 Safari/537.36"
+                    : cachedWebViewUserAgent);
+            int code = connection.getResponseCode();
+            java.io.InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+            if (stream != null) {
+                try (java.io.InputStream input = stream) {
+                    byte[] buffer = new byte[8192]; int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                }
+            }
+            if (code < 200 || code >= 300) throw new IllegalStateException("HTTP " + code);
+            org.json.JSONObject response = new org.json.JSONObject(output.toString("UTF-8"));
+            if (!"success".equalsIgnoreCase(response.optString("status")))
+                throw new IllegalStateException("API status=" + response.optString("status"));
+            Object raw = response.opt("data");
+            if (raw instanceof org.json.JSONObject) {
+                org.json.JSONObject obj = (org.json.JSONObject) raw;
+                if (obj.has("seasons")) return obj;
+                Object nested = obj.opt("data");
+                if (nested instanceof org.json.JSONObject && ((org.json.JSONObject) nested).has("seasons"))
+                    return (org.json.JSONObject) nested;
+                for (String key : new String[]{"results", "items", "list"}) {
+                    Object list = obj.opt(key);
+                    if (list instanceof org.json.JSONArray && ((org.json.JSONArray) list).length() > 0)
+                        return ((org.json.JSONArray) list).optJSONObject(0);
+                }
+                return obj;
+            }
+            if (raw instanceof org.json.JSONArray) {
+                org.json.JSONArray array = (org.json.JSONArray) raw;
+                for (int i = 0; i < array.length(); i++) {
+                    org.json.JSONObject candidate = array.optJSONObject(i);
+                    if (candidate != null && candidate.has("seasons")) return candidate;
+                }
+            }
+            if (response.has("seasons")) return response;
+            throw new IllegalStateException("No series record in API response");
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
     private void requestNativeAllohaSeasonInventory(String kpId, String title, int year, LinearLayout container) {
         if (container == null || web == null) return;
         String requestKey = (kpId == null ? "" : kpId) + "|" + (title == null ? "" : title) + "|" + year;
@@ -78,80 +132,78 @@ methods = r'''
         nativeAllohaApiRequestKey = requestKey;
         new Thread(() -> {
             org.json.JSONArray inventory = new org.json.JSONArray();
-            java.net.HttpURLConnection connection = null;
             try {
-                String query = "token=04941a9a3ca3ac16e2b4327347bbc1";
-                if (kpId != null && kpId.matches("\\d{4,}")) query += "&kp=" + kpId;
-                else query += "&name=" + java.net.URLEncoder.encode(title == null ? "" : title, "UTF-8");
-                URL apiUrl = new URL("https://api.alloha.tv/?" + query);
-                connection = (java.net.HttpURLConnection) apiUrl.openConnection();
-                connection.setRequestMethod("GET");
-                connection.setConnectTimeout(12000);
-                connection.setReadTimeout(18000);
-                connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("Accept", "application/json");
-                connection.setRequestProperty("User-Agent", cachedWebViewUserAgent == null || cachedWebViewUserAgent.isEmpty()
-                        ? "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/158 Safari/537.36"
-                        : cachedWebViewUserAgent);
-                connection.connect();
-                int statusCode = connection.getResponseCode();
-                java.io.InputStream stream = statusCode >= 200 && statusCode < 300
-                        ? connection.getInputStream() : connection.getErrorStream();
-                java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-                if (stream != null) {
-                    try (java.io.InputStream input = stream) {
-                        byte[] buffer = new byte[8192];
-                        int count;
-                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                String token = "04941a9a3ca3ac16e2b4327347bbc1";
+                org.json.JSONObject selected = null;
+                Exception kpFailure = null;
+                if (kpId != null && kpId.matches("\\d{4,}")) {
+                    try { selected = fetchNativeAllohaRecord("token=" + token + "&kp=" + kpId); }
+                    catch (Exception e) { kpFailure = e; }
+                    if (selected == null || !selected.has("seasons")) {
+                        android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_KP_LOOKUP_FAILED kp=" + kpId +
+                                " title=" + title + " reason=" + (kpFailure == null ? "record-without-seasons" : kpFailure.toString()));
+                        selected = null;
                     }
                 }
-                if (statusCode < 200 || statusCode >= 300) throw new IllegalStateException("HTTP " + statusCode);
-                org.json.JSONObject response = new org.json.JSONObject(output.toString("UTF-8"));
-                if (!"success".equalsIgnoreCase(response.optString("status")))
-                    throw new IllegalStateException("Alloha API status=" + response.optString("status"));
-                Object data = response.opt("data");
-                org.json.JSONObject selected = data instanceof org.json.JSONObject ? (org.json.JSONObject) data : null;
-                if (data instanceof org.json.JSONArray) {
-                    org.json.JSONArray candidates = (org.json.JSONArray) data;
-                    for (int i = 0; i < candidates.length(); i++) {
-                        org.json.JSONObject candidate = candidates.optJSONObject(i);
-                        if (candidate == null) continue;
-                        boolean idMatch = kpId != null && !kpId.isEmpty() && kpId.equals(candidate.optString("id_kp", ""));
-                        String candidateName = candidate.optString("name", "");
-                        boolean nameMatch = title != null && !title.trim().isEmpty() &&
-                                candidateName.toLowerCase(java.util.Locale.ROOT).contains(title.toLowerCase(java.util.Locale.ROOT));
-                        int candidateYear = candidate.optInt("year", 0);
-                        boolean yearMatch = year <= 0 || candidateYear == 0 || candidateYear == year;
-                        boolean exactName = title != null && candidateName.trim().equalsIgnoreCase(title.trim());
-                        if (idMatch || exactName || (nameMatch && yearMatch)) { selected = candidate; break; }
-                    }
-                    if (selected == null && candidates.length() == 1) selected = candidates.optJSONObject(0);
+                if (selected == null && title != null && !title.trim().isEmpty()) {
+                    String encoded = java.net.URLEncoder.encode(title.trim(), "UTF-8");
+                    selected = fetchNativeAllohaRecord("token=" + token + "&name=" + encoded);
+                    if (selected != null && !selected.has("seasons")) selected = null;
                 }
-                if (selected == null) throw new IllegalStateException("Alloha title record not found");
+                if (selected == null) throw new IllegalStateException("Alloha series record not found by KP id or title");
                 org.json.JSONObject seasonMap = selected.optJSONObject("seasons");
-                if (seasonMap == null) throw new IllegalStateException("Alloha returned no seasons");
+                if (seasonMap == null) throw new IllegalStateException("Alloha response has no seasons object");
                 java.util.ArrayList<Integer> seasonNumbers = new java.util.ArrayList<>();
                 java.util.Iterator<String> keys = seasonMap.keys();
                 while (keys.hasNext()) {
-                    try { seasonNumbers.add(Integer.parseInt(keys.next())); } catch (Exception ignored) { }
+                    String key = keys.next();
+                    try { seasonNumbers.add(Integer.parseInt(key)); } catch (Exception ignored) { }
                 }
                 java.util.Collections.sort(seasonNumbers);
                 for (Integer seasonNumber : seasonNumbers) {
                     org.json.JSONObject seasonNode = seasonMap.optJSONObject(String.valueOf(seasonNumber));
-                    org.json.JSONObject episodes = seasonNode == null ? null : seasonNode.optJSONObject("episodes");
-                    if (episodes == null || episodes.length() == 0) continue;
+                    if (seasonNode == null) continue;
+                    Object rawEpisodes = seasonNode.opt("episodes");
+                    org.json.JSONArray episodeNumbers = new org.json.JSONArray();
+                    if (rawEpisodes instanceof org.json.JSONObject) {
+                        java.util.ArrayList<Integer> nums = new java.util.ArrayList<>();
+                        java.util.Iterator<String> epKeys = ((org.json.JSONObject) rawEpisodes).keys();
+                        while (epKeys.hasNext()) {
+                            String key = epKeys.next();
+                            try { nums.add(Integer.parseInt(key)); } catch (Exception ignored) { }
+                        }
+                        java.util.Collections.sort(nums);
+                        for (Integer n : nums) episodeNumbers.put(n);
+                    } else if (rawEpisodes instanceof org.json.JSONArray) {
+                        org.json.JSONArray eps = (org.json.JSONArray) rawEpisodes;
+                        for (int i = 0; i < eps.length(); i++) {
+                            Object ep = eps.opt(i);
+                            if (ep instanceof org.json.JSONObject) {
+                                org.json.JSONObject epObj = (org.json.JSONObject) ep;
+                                int n = epObj.optInt("episode", epObj.optInt("number", i + 1));
+                                if (n > 0) episodeNumbers.put(n);
+                            } else {
+                                try { int n = Integer.parseInt(String.valueOf(ep)); if (n > 0) episodeNumbers.put(n); }
+                                catch (Exception ignored) { if (i >= 0) episodeNumbers.put(i + 1); }
+                            }
+                        }
+                    } else if (rawEpisodes instanceof Number) {
+                        int count = ((Number) rawEpisodes).intValue();
+                        for (int n = 1; n <= count; n++) episodeNumbers.put(n);
+                    }
+                    if (episodeNumbers.length() == 0) continue;
                     org.json.JSONObject item = new org.json.JSONObject();
                     item.put("season", seasonNumber);
-                    item.put("episodeCount", episodes.length());
+                    item.put("episodeCount", episodeNumbers.length());
+                    item.put("episodeNumbers", episodeNumbers);
                     item.put("url", "");
                     inventory.put(item);
                 }
+                if (inventory.length() == 0) throw new IllegalStateException("Alloha seasons contain no episode lists");
                 android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_API_OK kp=" + selected.optString("id_kp") +
                         " title=" + selected.optString("name") + " seasons=" + inventory.length());
             } catch (Exception e) {
                 android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_API_FAILED kp=" + kpId + " title=" + title, e);
-            } finally {
-                if (connection != null) connection.disconnect();
             }
             final String inventoryJson = inventory.toString();
             final boolean failed = inventory.length() == 0;
@@ -462,11 +514,29 @@ methods = r'''
                                     Toast.makeText(this, "Список серий этого сезона не найден", Toast.LENGTH_LONG).show();
                                     return;
                                 }
-                                String[] labels = new String[selectedCount[0]];
-                                for (int epIndex = 0; epIndex < selectedCount[0]; epIndex++) labels[epIndex] = "Серия " + (epIndex + 1);
+                                org.json.JSONArray episodeNumbers = null;
+                                for (org.json.JSONObject seasonItem : seasonItems) {
+                                    if (seasonItem.optInt("season", -1) == selectedSeason[0]) {
+                                        episodeNumbers = seasonItem.optJSONArray("episodeNumbers");
+                                        break;
+                                    }
+                                }
+                                java.util.ArrayList<Integer> episodeIds = new java.util.ArrayList<>();
+                                if (episodeNumbers != null) {
+                                    for (int ei = 0; ei < episodeNumbers.length(); ei++) {
+                                        int n = episodeNumbers.optInt(ei, -1);
+                                        if (n > 0) episodeIds.add(n);
+                                    }
+                                }
+                                if (episodeIds.isEmpty()) {
+                                    for (int n = 1; n <= selectedCount[0]; n++) episodeIds.add(n);
+                                }
+                                String[] labels = new String[episodeIds.size()];
+                                for (int epIndex = 0; epIndex < episodeIds.size(); epIndex++) labels[epIndex] = "Серия " + episodeIds.get(epIndex);
+                                final java.util.ArrayList<Integer> selectableEpisodeIds = episodeIds;
                                 new AlertDialog.Builder(this).setTitle("Сезон " + selectedSeason[0] + " — выберите серию")
                                     .setItems(labels, (dialog, which) -> {
-                                        int selectedEpisode = which + 1;
+                                        int selectedEpisode = selectableEpisodeIds.get(which);
                                         episodeButton.setText("СЕРИЯ " + selectedEpisode + "  ▾");
                                         startNativeAllohaEpisode(index, selectedSeason[0], selectedEpisode);
                                     }).setNegativeButton("Закрыть", null).show();
