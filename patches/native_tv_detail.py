@@ -194,8 +194,10 @@ methods = r'''
           "if(!poster){var im=document.querySelector('main img,article img,.poster img,.film-poster img');if(im)poster=im.currentSrc||im.src||'';}" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var body=t(root.innerText||'');" +
-          "var labels=['Год','Страна','Жанр','Режиссёр','Режиссер','В ролях','Актёры','Актеры','Продолжительность'];" +
-          "var fields=[];labels.forEach(function(k){var re=new RegExp(k+'\\\\s*:?\\\\s*([^\\\\n]{2,100})','i');var m=body.match(re);if(m)fields.push(k+': '+t(m[1]));});" +
+          "var fields=[];" +
+          "var yr=body.match(/(?:Год(?: выпуска)?|Year)\\\\s*:?\\\\s*((?:19|20)\\\\d{2})/i);if(yr)fields.push('Год: '+yr[1]);" +
+          "var country=body.match(/(?:Страна|Country)\\\\s*:?\\\\s*(.+?)(?=\\\\s+(?:Жанр|Режиссёр|Режиссер|В ролях|Актёры|Актеры|Продолжительность|Год)\\\\s*:?|$)/i);if(country)fields.push('Страна: '+t(country[1]).slice(0,80));" +
+          "var genre=body.match(/(?:Жанр|Genre)\\\\s*:?\\\\s*(.+?)(?=\\\\s+(?:Режиссёр|Режиссер|В ролях|Актёры|Актеры|Продолжительность|Год|Страна)\\\\s*:?|$)/i);if(genre)fields.push('Жанр: '+t(genre[1]).slice(0,100));" +
           "return JSON.stringify({title:title,description:desc,poster:poster,meta:fields.join(' • ')});" +
           "}catch(e){return '{}';}})()";
         view.evaluateJavascript(js, raw -> {
