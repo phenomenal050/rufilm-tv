@@ -15,6 +15,7 @@ once("import java.util.Locale;", "import java.util.Locale;\nimport java.util.Map
 once('    private boolean externalLaunchPending = false;', '''    private boolean externalLaunchPending = false;
     private volatile long mxPlayIntentUntil = 0L;
     private volatile boolean mxOfferTriggered = false;
+    private volatile String nativeSelectedProvider = "";
     private final Object mediaCaptureLock = new Object();
     private String capturedMediaUrl = null;
     private String capturedMediaReferer = null;
@@ -222,6 +223,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 " bytes=" + (requestUri.getQueryParameter("bytes") != null) +
                 " sig=" + (requestUri.getQueryParameter("sig") != null) +
                 " id=" + (requestUri.getQueryParameter("id") != null) +
+                " bootstrap=" + "1".equals(requestUri.getQueryParameter("type")) +
+                " selectedProvider=" + nativeSelectedProvider +
                 " recognized=" + okChunk);
         }
         if (!(playlist || directVideo || okChunk) || (isAdRequest(url) && !isRuFilmMediaRequest(url))) return;
@@ -249,6 +252,11 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         } catch (Exception ignored) { }
         if (userAgent == null || userAgent.isEmpty()) {
             userAgent = cachedWebViewUserAgent;
+        }
+        if (okChunk && isNativeProviderRefererMismatch(referer)) {
+            android.util.Log.w("RuFilmTV-DIAG", "Discarded stale CDN track from other provider; selected=" +
+                    nativeSelectedProvider + " refererHost=" + Uri.parse(referer).getHost());
+            return;
         }
         if (okChunk) {
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
@@ -307,6 +315,28 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         catch (Exception ignored) { return false; }
     }
 
+    private void setNativeSelectedProvider(String provider) {
+        nativeSelectedProvider = provider == null ? "" : provider.trim();
+        android.util.Log.i("RuFilmTV-DIAG", "Native source capture provider=" + nativeSelectedProvider);
+    }
+
+    private boolean isNativeProviderRefererMismatch(String referer) {
+        String expected = nativeSelectedProvider;
+        if (expected == null || expected.isEmpty() || referer == null || referer.isEmpty()) return false;
+        String host = null;
+        try { host = Uri.parse(referer).getHost(); } catch (Exception ignored) { }
+        if (host == null) return false;
+        host = host.toLowerCase(Locale.ROOT);
+        boolean okHost = host.equals("ok.ru") || host.endsWith(".ok.ru") ||
+                host.equals("odnoklassniki.ru") || host.endsWith(".odnoklassniki.ru");
+        boolean vkHost = host.equals("vk.ru") || host.endsWith(".vk.ru") ||
+                host.equals("vk.com") || host.endsWith(".vk.com") ||
+                host.equals("vkvideo.ru") || host.endsWith(".vkvideo.ru");
+        if ("OK.ru".equalsIgnoreCase(expected) && vkHost) return true;
+        if ("VK".equalsIgnoreCase(expected) && okHost) return true;
+        return false;
+    }
+
     // Arm a short capture window after a deliberate Play/fullscreen gesture.
     private void armMxPlayIntent() {
         mxPlayIntentUntil = System.currentTimeMillis() + 60000L;
@@ -359,6 +389,11 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             String cookie = android.webkit.CookieManager.getInstance().getCookie(rawUrl);
             if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
         } catch (Exception ignored) { }
+        if (okChunk && isNativeProviderRefererMismatch(referer)) {
+            android.util.Log.w("RuFilmTV-DIAG", "Discarded stale JS CDN track from other provider; selected=" +
+                    nativeSelectedProvider);
+            return;
+        }
         if (okChunk) {
             Uri u=Uri.parse(rawUrl);
             String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
