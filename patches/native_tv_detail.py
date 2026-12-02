@@ -255,13 +255,32 @@ methods = r'''
             page.addView(synopsis);
         }
         nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        if (posterUrl.startsWith("https://")) {
+        if (posterUrl.startsWith("https://") || posterUrl.startsWith("http://")) {
+            final String detailPosterUrl = posterUrl;
             catalogImagePool.execute(() -> {
                 android.graphics.Bitmap bitmap = null;
-                try (InputStream in = new URL(posterUrl).openStream()) {
-                    bitmap = BitmapFactory.decodeStream(in);
+                java.net.HttpURLConnection connection = null;
+                try {
+                    connection = (java.net.HttpURLConnection) new URL(detailPosterUrl).openConnection();
+                    connection.setConnectTimeout(12000);
+                    connection.setReadTimeout(18000);
+                    connection.setInstanceFollowRedirects(true);
+                    String ua = cachedWebViewUserAgent;
+                    connection.setRequestProperty("User-Agent", ua == null || ua.isEmpty()
+                            ? "Mozilla/5.0 (Linux; Android 10; Android TV) AppleWebKit/537.36 Chrome/120 Safari/537.36" : ua);
+                    connection.setRequestProperty("Referer", BASE + "/films");
+                    try {
+                        String cookie = android.webkit.CookieManager.getInstance().getCookie(detailPosterUrl);
+                        if (cookie != null && !cookie.isEmpty()) connection.setRequestProperty("Cookie", cookie);
+                    } catch (Exception ignored) { }
+                    connection.connect();
+                    try (InputStream in = connection.getInputStream()) {
+                        bitmap = BitmapFactory.decodeStream(in);
+                    }
                 } catch (Exception e) {
-                    android.util.Log.w("RuFilmTV", "Detail poster load failed", e);
+                    android.util.Log.w("RuFilmTV", "Detail poster load failed: " + detailPosterUrl, e);
+                } finally {
+                    if (connection != null) connection.disconnect();
                 }
                 android.graphics.Bitmap result = bitmap;
                 if (result != null) runOnUiThread(() -> {
