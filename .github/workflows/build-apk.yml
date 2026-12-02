@@ -197,3 +197,19 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA"
           echo "Published prerelease $RELEASE_TAG for the in-app test updater."
+      - name: Update latest test release pointer
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/native-tv'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-metadata
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/native-v${APP_VERSION_NAME}-${APP_VERSION_CODE}" > release-metadata/test-channel.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release-metadata/test-channel.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update latest native test release pointer"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+          echo "Updated the direct pointer used by the in-app test updater."
