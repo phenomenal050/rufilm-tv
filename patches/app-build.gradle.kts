@@ -21,8 +21,8 @@ android {
         applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
-        versionCode = 217
-        versionName = "4.3.0"
+        versionCode = 218
+        versionName = "4.3.1"
     }
 
     if (hasStableSigning) {
