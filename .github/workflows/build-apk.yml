@@ -123,7 +123,7 @@ jobs:
           grep -F 'function notifyChildFrames()' patches/patch_mx_crossframe.py
           grep -F 'notifyChildFrames();' patches/patch_mx_crossframe.py
           grep -F "document.addEventListener('visibilitychange'" patches/patch_mx_crossframe.py
-          grep -F 'framePath:next' patches/patch_player.py
+          grep -F 'framePath:path' patches/patch_player.py
           grep -F 'x.framePath=fp' patches/patch_mx_crossframe.py
           grep -F 'window.__rufilmOriginalSuspended=true' patches/patch_player.py
           grep -F 'window.__rfStopAckSent' patches/patch_mx_crossframe.py
