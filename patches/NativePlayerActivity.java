@@ -606,7 +606,7 @@ public class NativePlayerActivity extends Activity {
         ArrayList<String> labels = new ArrayList<>();
         labels.add("Авто");
         for (QualityOption option : options) labels.add(option.label());
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog qualityDialog = new AlertDialog.Builder(this)
             .setTitle("Качество видео")
             .setSingleChoiceItems(labels.toArray(new String[0]), 0, (dialog, which) -> {
                 if (which == 0) {
@@ -627,8 +627,8 @@ public class NativePlayerActivity extends Activity {
             .setNegativeButton("Закрыть", null)
             .create();
         remoteDialogVisible = true;
-        dialog.setOnDismissListener(d -> remoteDialogVisible = false);
-        dialog.show();
+        qualityDialog.setOnDismissListener(d -> remoteDialogVisible = false);
+        qualityDialog.show();
     }
 
 
