@@ -34,7 +34,9 @@ once('        root.addView(web,new LinearLayout.LayoutParams(-1,0,1));', '''    
         nativeCatalogScroll.setClipToPadding(false);
         nativeCatalogScroll.setPadding(dp(14), dp(10), dp(14), dp(18));
         nativeCatalogGrid = new GridLayout(this);
-        nativeCatalogGrid.setColumnCount(5);
+        int screenWidthDp = (int)(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
+        int catalogColumns = Math.max(4, Math.min(9, screenWidthDp / 180));
+        nativeCatalogGrid.setColumnCount(catalogColumns);
         nativeCatalogGrid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
         nativeCatalogGrid.setUseDefaultMargins(false);
         nativeCatalogScroll.addView(nativeCatalogGrid, new ScrollView.LayoutParams(-1, -2));
@@ -174,7 +176,7 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         poster.setBackground(shape(0xff252631, 8));
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setContentDescription(title);
-        card.addView(poster, new LinearLayout.LayoutParams(-1, dp(174)));
+        card.addView(poster, new LinearLayout.LayoutParams(-1, (int)(cardWidth * 1.48f)));
         TextView name = text(title, 12, Color.WHITE, true);
         name.setMaxLines(2);
         name.setPadding(dp(2), dp(7), dp(2), 0);
@@ -186,7 +188,10 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
             card.addView(detail, new LinearLayout.LayoutParams(-1, dp(30)));
         }
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = dp(142); lp.height = -2;
+        int screenDp = (int)(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
+        int columns = Math.max(4, Math.min(9, screenDp / 180));
+        int cardWidth = dp(Math.max(132, (screenDp - 36) / columns));
+        lp.width = cardWidth; lp.height = -2;
         lp.setMargins(dp(5), dp(5), dp(5), dp(10));
         nativeCatalogGrid.addView(card, lp);
         if (imageUrl != null && (imageUrl.startsWith("https://") || imageUrl.startsWith("http://"))) {
