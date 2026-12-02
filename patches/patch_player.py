@@ -220,6 +220,21 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         boolean okChunk = isOkChunkUrl(url);
         Uri requestUri = request.getUrl();
         String requestHost = requestUri.getHost();
+        String requestReferer = request.getRequestHeaders().get("Referer");
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider) && requestHost != null) {
+            String rh = requestHost.toLowerCase(Locale.ROOT);
+            boolean vkRelated = rh.contains("vk") || rh.contains("userapi") || rh.contains("mycdn");
+            String path = requestUri.getPath() == null ? "" : requestUri.getPath();
+            if (vkRelated || lower.contains(".mpd") || lower.contains(".m3u8")) {
+                android.util.Log.i("RuFilmTV-DIAG", "VK REQUEST host=" + requestHost +
+                    " path=" + path + " type=" + requestUri.getQueryParameter("type") +
+                    " bytes=" + (requestUri.getQueryParameter("bytes") != null) +
+                    " sig=" + (requestUri.getQueryParameter("sig") != null) +
+                    " id=" + (requestUri.getQueryParameter("id") != null) +
+                    " refererHost=" + (requestReferer == null ? "" : Uri.parse(requestReferer).getHost()) +
+                    " recognizedChunk=" + okChunk);
+            }
+        }
         if (requestHost != null && (requestHost.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") ||
                 requestHost.toLowerCase(Locale.ROOT).endsWith(".vkuseraudio.net") ||
                 requestHost.toLowerCase(Locale.ROOT).endsWith(".vk-cdn.net"))) {
@@ -267,7 +282,12 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
-                if(capturedOkId==null||!capturedOkId.equals(id)){capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;}
+                if(capturedOkId==null||!capturedOkId.equals(id)){
+                    android.util.Log.w("RuFilmTV-DIAG", "OK TRACK ID CHANGE old=" + capturedOkId +
+                        " new=" + id + " incomingType=" + type + " selectedProvider=" + nativeSelectedProvider +
+                        "; clearing prior A/V pair");
+                    capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;
+                }
                 if("2".equals(type)){
                     capturedOkVideoUrl=url;capturedMediaUrl=url;capturedMediaHeaders=safeHeaders;
                     capturedMediaReferer=(referer==null||referer.isEmpty())?BASE+"/":referer;
