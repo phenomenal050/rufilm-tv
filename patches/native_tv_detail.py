@@ -302,8 +302,14 @@ methods = r'''
                     buttons.addView(item, bp);
                     item.setOnClickListener(v -> {
                         for (int j = 0; j < buttons.getChildCount(); j++) buttons.getChildAt(j).setEnabled(false);
-                        item.setText("ЗАГРУЗКА…");
+                        item.setText("ПОДКЛЮЧЕНИЕ…");
                         startNativeFrameSource(index, provider);
+                        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                            if (item.getParent() != null && !item.isEnabled()) {
+                                item.setEnabled(true);
+                                item.setText("ПОВТОРИТЬ");
+                            }
+                        }, 15000L);
                     });
                 }
                 horizontal.addView(buttons);
@@ -348,8 +354,9 @@ methods = r'''
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var a=root.querySelectorAll('iframe');var f=a[idx];if(!f)return 'missing';" +
           "var src=f.getAttribute('src')||f.getAttribute('data-src')||'';if(!src)return 'empty-src';" +
-          "try{f.contentWindow.location.reload();}catch(e){f.src=src;}" +
-          "return 'reloaded:'+idx;}catch(e){return 'error:'+String(e);}})("+frameIndex+")";
+          "var u=new URL(src,location.href);u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');" +
+          "f.src=u.toString();" +
+          "return 'reloaded:'+idx+':autoplay';}catch(e){return 'error:'+String(e);}})("+frameIndex+")";
         web.evaluateJavascript(js, result -> {
             android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SELECTED provider=" + provider + " index=" + frameIndex + " result=" + result);
             if (result == null || !result.contains("reloaded")) {
