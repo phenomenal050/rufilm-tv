@@ -222,9 +222,13 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         int cardWidth = dp(Math.max(110, (screenDp - 28 - 60) / columns));
         ImageView poster = new ImageView(this);
         poster.setBackground(shape(0xff252631, 8));
+        // Standard vertical movie-poster tile (2:3), not a square container.
+        // FIT_CENTER preserves the complete source artwork without cropping.
         poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        poster.setAdjustViewBounds(false);
         poster.setContentDescription(title);
-        card.addView(poster, new LinearLayout.LayoutParams(-1, cardWidth));
+        int posterHeight = Math.round(cardWidth * 1.5f);
+        card.addView(poster, new LinearLayout.LayoutParams(-1, posterHeight));
         TextView name = text(title, 12, Color.WHITE, true);
         name.setMaxLines(2);
         name.setPadding(dp(2), dp(7), dp(2), 0);
