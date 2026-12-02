@@ -79,12 +79,14 @@ methods = r'''
           "var src=e.src||e.href||'';var host='';try{host=new URL(src,location.href).hostname.toLowerCase();}catch(x){}" +
           "var probe=(tx+' '+host+' '+src).toLowerCase();" +
           "if(!/(alloha|ok\\.?ru|odnoklassniki|vk|вк|вконтакте|плеер|player|источник|source)/i.test(probe))return;" +
-          "var r=e.getBoundingClientRect();if(e.tagName!=='IFRAME'&&(r.width<2||r.height<2))return;" +
+          "if(/телевид|телеканал|\\/tv-show|\\/tv\\b|live tv/i.test(probe))return;" +
+          "if(e.tagName==='IFRAME'&&!/(alloha|ok\\.?ru|odnoklassniki|vk|vkvideo)/i.test(host))return;" +
+          "var r=e.getBoundingClientRect();if(r.width<2||r.height<2)return;" +
           "var label=tx||(/alloha/i.test(probe)?'AllohaTV':(/ok\\.?ru|odnoklassniki/i.test(probe)?'OK.ru':(/vk|вк|вконтакте/i.test(probe)?'VK.ru':'Источник '+(out.length+1))));" +
           "out.push({label:label,index:i});}catch(x){}});return JSON.stringify(out);}catch(e){return '[]';}})()";
         web.evaluateJavascript(js, raw -> {
             try {
-                Object decoded = new org.json.JSONTokener(raw == null ? "\"[]\"" : raw).nextValue();
+                Object decoded = new org.json.JSONTokener(raw == null ? "\\"[]\\"" : raw).nextValue();
                 org.json.JSONArray arr = new org.json.JSONArray(decoded instanceof String ? (String) decoded : "[]");
                 java.util.ArrayList<String> labels = new java.util.ArrayList<>();
                 java.util.ArrayList<Integer> indexes = new java.util.ArrayList<>();
@@ -98,10 +100,15 @@ methods = r'''
                     new AlertDialog.Builder(this).setTitle("Выберите источник")
                         .setItems(labels.toArray(new String[0]),(dialog,which)->startNativeFilmSource(indexes.get(which)))
                         .setNegativeButton("Отмена",null).show();
-                } else startNativeFilmSource(labels.isEmpty() ? -1 : indexes.get(0));
+                } else if (labels.size() == 1) {
+                    startNativeFilmSource(indexes.get(0));
+                } else {
+                    Toast.makeText(this, "Источники фильма не найдены. Не запускаю постороннее видео.", Toast.LENGTH_LONG).show();
+                    android.util.Log.w("RuFilmTV-DIAG","No recognized film provider controls; refusing generic iframe/video fallback");
+                }
             } catch (Exception e) {
                 android.util.Log.e("RuFilmTV","Film source list parse failed",e);
-                startNativeFilmSource(-1);
+                Toast.makeText(this, "Не удалось прочитать источники фильма", Toast.LENGTH_LONG).show();
             }
         });
     }
@@ -127,26 +134,28 @@ methods = r'''
         nativePlayerLaunching = false;
         lastNativePlayerLaunchAt = 0L;
         try { LocalStreamProxy.invalidateSession(); } catch (Exception ignored) { }
+        android.util.Log.i("RuFilmTV-DIAG","Cleared previous stream before selected film source; page="+cachedWebViewUrl);
     }
 
     private void startNativeFilmSource(int elementIndex) {
-        if (web == null) return;
+        if (web == null || elementIndex < 0) return;
         clearCapturedMediaForNativeSelection();
         armMxPlayIntent();
         final String js = "(function(idx){try{" +
           "var nodes=[].slice.call(document.querySelectorAll('a,button,[role=button],[role=tab],input[type=button],iframe'));" +
-          "var e=idx>=0?nodes[idx]:null;" +
-          "if(!e)e=nodes.find(function(x){var t=(x.innerText||x.textContent||x.value||x.getAttribute('aria-label')||x.getAttribute('title')||'').trim();return /смотреть|смотреть онлайн|play|воспроизвести|▶|►/i.test(t);});" +
-          "if(!e)e=document.querySelector('iframe');" +
-          "if(e){try{e.scrollIntoView({block:'center'});}catch(x){}try{e.click();}catch(x){}}" +
-          "var docs=[];function collect(w,d){if(d>5)return;try{if(w.document&&docs.indexOf(w.document)<0)docs.push(w.document);for(var i=0;i<w.frames.length;i++)try{collect(w.frames[i],d+1);}catch(x){}}catch(x){}}" +
-          "function play(){collect(window,0);docs.forEach(function(doc){try{[].slice.call(doc.querySelectorAll('video')).forEach(function(v){if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}});[].slice.call(doc.querySelectorAll('button,[role=button]')).forEach(function(b){var t=(b.innerText||b.getAttribute('aria-label')||b.title||'').trim();if(/play|воспроизвести|▶|►/i.test(t))try{b.click();}catch(x){}});}catch(x){}});}" +
-          "[250,700,1400,2600,4200].forEach(function(ms){setTimeout(play,ms);});" +
-          "return e?'source-activated':'no-source-control';}catch(e){return 'error';}})("+elementIndex+")";
+          "var e=nodes[idx];if(!e)return 'selected-source-missing';" +
+          "var tx=(e.innerText||e.textContent||e.value||e.getAttribute('aria-label')||e.getAttribute('title')||'').trim();" +
+          "var src=e.src||e.href||'';var probe=(tx+' '+src).toLowerCase();" +
+          "if(!/(alloha|ok\\.?ru|odnoklassniki|vk|вк|вконтакте|плеер|player|источник|source)/i.test(probe))return 'selected-source-invalid';" +
+          "if(/телевид|телеканал|\\/tv-show|\\/tv\\b|live tv/i.test(probe))return 'selected-source-tv-rejected';" +
+          "try{e.scrollIntoView({block:'center'});}catch(x){}try{e.click();}catch(x){return 'source-click-failed';}" +
+          "return 'source-clicked:'+((e.tagName||'')+':'+tx);}catch(e){return 'error';}})("+elementIndex+")";
         web.evaluateJavascript(js, result -> {
-            if (result == null || result.contains("no-source-control") || result.contains("error")) {
-                Toast.makeText(this, "Не удалось активировать источник. Попробуйте повторить выбор источника.", Toast.LENGTH_LONG).show();
-            } else android.util.Log.i("RuFilmTV-DIAG","Native film source activation result="+result);
+            android.util.Log.i("RuFilmTV-DIAG","Native film source selection result="+result);
+            if (result == null || !result.contains("source-clicked")) {
+                mxPlayIntentUntil = 0L;
+                Toast.makeText(this, "Не удалось выбрать источник фильма. Постороннее видео не будет запущено.", Toast.LENGTH_LONG).show();
+            }
         });
     }
 
