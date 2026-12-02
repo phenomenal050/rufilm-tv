@@ -14,7 +14,7 @@ def once(old, new, label):
     s = s.replace(old, new, 1)
 
 once('    private FrameLayout nativeCatalogLayer;\n',
-     '    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
+     '    private String nativeAllohaApiRequestKey = "";\n    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
      'detail layer field')
 
 once('''        contentFrame.addView(nativeCatalogLayer, new FrameLayout.LayoutParams(-1, -1));
@@ -71,6 +71,98 @@ once('''                    if (isNativeFilmsCatalogUrl(url)) {
 
 anchor = '    private boolean isSameOkRuPlayerPage(String referer, String selected) {'
 methods = r'''
+    private void requestNativeAllohaSeasonInventory(String kpId, String title, int year, LinearLayout container) {
+        if (container == null || web == null) return;
+        String requestKey = (kpId == null ? "" : kpId) + "|" + (title == null ? "" : title) + "|" + year;
+        if (requestKey.equals(nativeAllohaApiRequestKey)) return;
+        nativeAllohaApiRequestKey = requestKey;
+        new Thread(() -> {
+            org.json.JSONArray inventory = new org.json.JSONArray();
+            java.net.HttpURLConnection connection = null;
+            try {
+                String query = "token=04941a9a3ca3ac16e2b4327347bbc1";
+                if (kpId != null && kpId.matches("\\d{4,}")) query += "&kp=" + kpId;
+                else query += "&name=" + java.net.URLEncoder.encode(title == null ? "" : title, "UTF-8");
+                URL apiUrl = new URL("https://api.alloha.tv/?" + query);
+                connection = (java.net.HttpURLConnection) apiUrl.openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(12000);
+                connection.setReadTimeout(18000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("User-Agent", cachedWebViewUserAgent == null || cachedWebViewUserAgent.isEmpty()
+                        ? "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/158 Safari/537.36"
+                        : cachedWebViewUserAgent);
+                connection.connect();
+                int statusCode = connection.getResponseCode();
+                java.io.InputStream stream = statusCode >= 200 && statusCode < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+                if (stream != null) {
+                    try (java.io.InputStream input = stream) {
+                        byte[] buffer = new byte[8192];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    }
+                }
+                if (statusCode < 200 || statusCode >= 300) throw new IllegalStateException("HTTP " + statusCode);
+                org.json.JSONObject response = new org.json.JSONObject(output.toString("UTF-8"));
+                if (!"success".equalsIgnoreCase(response.optString("status")))
+                    throw new IllegalStateException("Alloha API status=" + response.optString("status"));
+                Object data = response.opt("data");
+                org.json.JSONObject selected = data instanceof org.json.JSONObject ? (org.json.JSONObject) data : null;
+                if (data instanceof org.json.JSONArray) {
+                    org.json.JSONArray candidates = (org.json.JSONArray) data;
+                    for (int i = 0; i < candidates.length(); i++) {
+                        org.json.JSONObject candidate = candidates.optJSONObject(i);
+                        if (candidate == null) continue;
+                        boolean idMatch = kpId != null && !kpId.isEmpty() && kpId.equals(candidate.optString("id_kp", ""));
+                        String candidateName = candidate.optString("name", "");
+                        boolean nameMatch = title != null && !title.trim().isEmpty() &&
+                                candidateName.toLowerCase(java.util.Locale.ROOT).contains(title.toLowerCase(java.util.Locale.ROOT));
+                        int candidateYear = candidate.optInt("year", 0);
+                        boolean yearMatch = year <= 0 || candidateYear == 0 || candidateYear == year;
+                        if (idMatch || (nameMatch && yearMatch)) { selected = candidate; break; }
+                    }
+                    if (selected == null && candidates.length() == 1) selected = candidates.optJSONObject(0);
+                }
+                if (selected == null) throw new IllegalStateException("Alloha title record not found");
+                org.json.JSONObject seasonMap = selected.optJSONObject("seasons");
+                if (seasonMap == null) throw new IllegalStateException("Alloha returned no seasons");
+                java.util.ArrayList<Integer> seasonNumbers = new java.util.ArrayList<>();
+                java.util.Iterator<String> keys = seasonMap.keys();
+                while (keys.hasNext()) {
+                    try { seasonNumbers.add(Integer.parseInt(keys.next())); } catch (Exception ignored) { }
+                }
+                java.util.Collections.sort(seasonNumbers);
+                for (Integer seasonNumber : seasonNumbers) {
+                    org.json.JSONObject seasonNode = seasonMap.optJSONObject(String.valueOf(seasonNumber));
+                    org.json.JSONObject episodes = seasonNode == null ? null : seasonNode.optJSONObject("episodes");
+                    if (episodes == null || episodes.length() == 0) continue;
+                    org.json.JSONObject item = new org.json.JSONObject();
+                    item.put("season", seasonNumber);
+                    item.put("episodeCount", episodes.length());
+                    item.put("url", "");
+                    inventory.put(item);
+                }
+                android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_API_OK kp=" + selected.optString("id_kp") +
+                        " title=" + selected.optString("name") + " seasons=" + inventory.length());
+            } catch (Exception e) {
+                android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_API_FAILED kp=" + kpId + " title=" + title, e);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            final String inventoryJson = inventory.toString();
+            final boolean failed = inventory.length() == 0;
+            runOnUiThread(() -> {
+                if (web == null || container.getParent() == null) return;
+                String updateJs = "(function(){window.__rfNativeApiSeasons=" + inventoryJson +
+                        ";window.__rfNativeApiFailed=" + failed + ";window.__rfNativeApiRequested=true;return true;})()";
+                web.evaluateJavascript(updateJs, result -> loadNativePlayerFrameButtons(container, 0));
+            });
+        }, "RuFilmTV-AllohaCatalog").start();
+    }
+
     private void showNativeFilmSourceDialog() {
         if (web == null) return;
         clearCapturedMediaForNativeSelection();
@@ -247,17 +339,22 @@ methods = r'''
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var body=(root.innerText||'').replace(/\\s+/g,' '),cm=body.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||body.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i),sm=body.match(/(\\d+)\\s*сезон/i);" +
           "var slug=(location.pathname.split('/').pop()||'').replace(/\\.html$/i,''),baseSlug=slug.replace(/-\\d+-sezon(?=-|$)/i,'');" +
+          "var titleNode=root.querySelector('h1')||document.querySelector('h1'),seriesTitle=(titleNode?(titleNode.innerText||titleNode.textContent):document.title)||'';seriesTitle=seriesTitle.replace(/\\s+\\d+\\s*сезон.*$/i,'').replace(/\\s+смотреть онлайн.*$/i,'').trim();" +
+          "var yearMatch=body.match(/(?:^|\\s)(19\\d{2}|20\\d{2})(?:\\s|$)/),seriesYear=yearMatch?Number(yearMatch[1]):0,kpId='';" +
+          "var idNodes=[].slice.call(document.querySelectorAll('a[href], [data-kp], [data-kinopoisk-id], [data-id-kp], [data-kinopoisk]'));for(var ni=0;ni<idNodes.length&&!kpId;ni++){var ne=idNodes[ni],nt=[ne.href||'',ne.getAttribute('data-kp')||'',ne.getAttribute('data-kinopoisk-id')||'',ne.getAttribute('data-id-kp')||'',ne.getAttribute('data-kinopoisk')||''].join(' '),nm=nt.match(/kinopoisk\\.ru\\/(?:film|series)\\/(\\d+)/i)||nt.match(/(?:data-kp|data-kinopoisk-id|data-id-kp|data-kinopoisk)[=\\\"']+(\\d{4,})/i);if(nm)kpId=nm[1];}" +
+          "if(!kpId){var scriptText=[].slice.call(document.scripts).map(function(x){return x.textContent||'';}).join(' '),km=scriptText.match(/(?:kinopoisk_id|id_kp|kp_id|kinopoiskId|kpId)[\\\"']?\\s*[:=]\\s*[\\\"']?(\\d{4,})/i);if(km)kpId=km[1];}" +
           "var seasonLinks={};function addSeason(href,label){try{var u=new URL(href,location.href),path=u.pathname.toLowerCase();if(!/^\\/serials\\//.test(path))return;var sl=decodeURIComponent(path.split('/').pop().replace(/\\.html$/i,'')),base=sl.replace(/-\\d+-sezon(?=-|$)/i,'');if(base!==baseSlug)return;var m=sl.match(/-(\\d+)-sezon(?:-|$)/i),sn=m?Number(m[1]):1,txt=(label||'')+' '+sl,ec=txt.match(/(\\d+)\\s*(?:серий|серии|эпизодов|episodes)/i);seasonLinks[sn]={season:sn,url:u.href,episodeCount:ec?Number(ec[1]):0};}catch(e){}}" +
           "addSeason(location.href,document.title);[].slice.call(document.querySelectorAll('a[href]')).forEach(function(a){addSeason(a.href,(a.innerText||a.textContent||'').trim());});" +
           "var currentSeasonMatch=slug.match(/-(\\d+)-sezon(?:-|$)/i);if(currentSeasonMatch&&Number(currentSeasonMatch[1])>1)addSeason('/serials/'+baseSlug+'.html','1 сезон');" +
-          "if(window.__rfNativeSeasonBase!==baseSlug){window.__rfNativeSeasonBase=baseSlug;window.__rfNativeSeasonInventory=null;window.__rfNativeSeasonInventoryPromise=null;}" +
+          "if(window.__rfNativeSeasonBase!==baseSlug){window.__rfNativeSeasonBase=baseSlug;window.__rfNativeSeasonInventory=null;window.__rfNativeSeasonInventoryPromise=null;window.__rfNativeApiBase=baseSlug;window.__rfNativeApiSeasons=null;window.__rfNativeApiRequested=false;window.__rfNativeApiFailed=false;}" +
           "var seasonList=Object.keys(seasonLinks).map(function(k){return seasonLinks[k];}).sort(function(a,b){return a.season-b.season;});" +
           "if(!window.__rfNativeSeasonInventory&&!window.__rfNativeSeasonInventoryPromise&&seasonList.length){window.__rfNativeSeasonInventoryPromise=Promise.all(seasonList.map(function(x){return fetch(x.url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(function(html){var d=new DOMParser().parseFromString(html,'text/html'),b=((d.querySelector('main')||d.querySelector('article')||d.body).innerText||'').replace(/\\s+/g,' '),m=b.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||b.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i)||b.match(/(\\d+)\\s*(?:серий|серии)\\s+в\\s+сезоне/i);return {season:x.season,url:x.url,episodeCount:m?Number(m[1]):x.episodeCount};}).catch(function(){return x;});})).then(function(v){window.__rfNativeSeasonInventory=v;window.__rfNativeSeasonInventoryPromise=null;}).catch(function(){window.__rfNativeSeasonInventory=seasonList;window.__rfNativeSeasonInventoryPromise=null;});}" +
-          "var seasons=window.__rfNativeSeasonInventory||seasonList;" +
+          "var seasons=window.__rfNativeApiSeasons||window.__rfNativeSeasonInventory||seasonList;" +
           "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
           "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
-          "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
+          "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
+          "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (container.getParent() == null) return;
@@ -272,7 +369,13 @@ methods = r'''
                 boolean seasonLoading = false;
                 for (int i = 0; i < frames.length(); i++) {
                     org.json.JSONObject f = frames.optJSONObject(i);
-                    if (f != null && f.optBoolean("alloha", false) && f.optBoolean("seasonLoading", false)) seasonLoading = true;
+                    if (f == null || !f.optBoolean("alloha", false)) continue;
+                    if (f.optBoolean("apiRequestNeeded", false)) {
+                        requestNativeAllohaSeasonInventory(f.optString("kpId", ""),
+                                f.optString("seriesTitle", ""), f.optInt("seriesYear", 0), container);
+                        return;
+                    }
+                    if (f.optBoolean("seasonLoading", false)) seasonLoading = true;
                 }
                 if (seasonLoading && attempt < 20) {
                     container.postDelayed(() -> loadNativePlayerFrameButtons(container, attempt + 1), 300L);
