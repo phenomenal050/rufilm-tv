@@ -243,7 +243,7 @@ methods = r'''
           "var body=(root.innerText||'').replace(/\\s+/g,' '),cm=body.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||body.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i),sm=body.match(/(\\d+)\\s*сезон/i);" +
           "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
           "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
-          "var alloha=!!(q.token_movie||/alloha|stravers/.test(h));return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:Number(q.season||(sm&&sm[1])||1),episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
+          "var alloha=!!(q.token_movie||/alloha|stravers/.test(h));return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:Number((sm&&sm[1])||q.season||1),episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (container.getParent() == null) return;
