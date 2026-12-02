@@ -82,7 +82,12 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         try {
             Uri u = Uri.parse(url);
             String path = u.getPath();
-            return path != null && (path.equals("/films") || path.equals("/films/"));
+            if (path == null) return false;
+            if (path.matches("(?i)^/films(?:/page/\\d+)?/?$")) return true;
+            String page = u.getQueryParameter("page");
+            if (page == null) page = u.getQueryParameter("p");
+            if (page == null) page = u.getQueryParameter("cstart");
+            return path.equalsIgnoreCase("/films") && page != null && page.matches("\\d+");
         } catch (Exception ignored) { return false; }
     }
 
@@ -214,10 +219,10 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         });
         int screenDp = (int)(getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density);
         int columns = 6;
-        int cardWidth = dp(Math.max(132, (screenDp - 36) / columns));
+        int cardWidth = dp(Math.max(110, (screenDp - 28 - 60) / columns));
         ImageView poster = new ImageView(this);
         poster.setBackground(shape(0xff252631, 8));
-        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
         poster.setContentDescription(title);
         card.addView(poster, new LinearLayout.LayoutParams(-1, cardWidth));
         TextView name = text(title, 12, Color.WHITE, true);
