@@ -302,7 +302,10 @@ methods = r'''
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
                     item.setOnClickListener(v -> {
-                        for (int j = 0; j < buttons.getChildCount(); j++) buttons.getChildAt(j).setEnabled(false);
+                        // Disable only the selected source while it is connecting.
+                        // Sibling season/episode/source buttons must remain available
+                        // after NativePlayerActivity returns to this detail screen.
+                        item.setEnabled(false);
                         item.setText("ПОДКЛЮЧЕНИЕ…");
                         startNativeFrameSource(index, provider);
                         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
