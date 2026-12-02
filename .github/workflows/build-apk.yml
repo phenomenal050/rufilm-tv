@@ -140,6 +140,9 @@ jobs:
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
           grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
+          grep -F 'TEST_RELEASE_POINTER_URL' "$UPD"
+          grep -F 'release-metadata/test-channel.json' "$UPD"
+          grep -F 'json = new JSONObject(response);' "$UPD"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
