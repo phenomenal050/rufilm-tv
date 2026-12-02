@@ -345,6 +345,8 @@ public class NativePlayerActivity extends Activity {
         qualityButton = new Button(this);
         setContentView(root);
         showAssistantControls();
+        // Start in the familiar play/pause control; OK toggles playback immediately.
+        if (playPauseButton != null) playPauseButton.requestFocus();
 
         String audioRawUrl = getIntent().getStringExtra(EXTRA_AUDIO_URL);
         if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
@@ -654,7 +656,17 @@ public class NativePlayerActivity extends Activity {
         t.setTextSize(size);
         t.setGravity(Gravity.CENTER);
         t.setFocusable(true);
-        t.setBackgroundColor(0x00000000);
+        t.setClickable(true);
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        android.graphics.drawable.GradientDrawable focused = new android.graphics.drawable.GradientDrawable();
+        focused.setColor(0xCC6D4AFF);
+        focused.setCornerRadius(dp(8));
+        android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable();
+        normal.setColor(0x22000000);
+        normal.setCornerRadius(dp(8));
+        states.addState(new int[]{android.R.attr.state_focused}, focused);
+        states.addState(new int[]{}, normal);
+        t.setBackground(states);
         return t;
     }
     private String formatTime(long ms) {
@@ -689,7 +701,8 @@ public class NativePlayerActivity extends Activity {
         assistantHandler.postDelayed(hideAssistantRunnable, 5000L);
     }
     private final Runnable hideAssistantRunnable = () -> {
-        if (player != null) hideAssistantControls();
+        // Keep the panel available while the TV user is navigating its controls.
+        if (player != null && !isControlFocus(getCurrentFocus())) hideAssistantControls();
     };
 
     private void remoteSeekBy(long deltaMs) {
@@ -716,50 +729,76 @@ public class NativePlayerActivity extends Activity {
         showAssistantControls();
     }
 
-    // Android TV remote mapping: OK = play/pause, left/right = seek 10s,
-    // up/down = Media3 volume, and dedicated media keys are also supported.
+    // TV remote: D-pad navigates the visible controls. Left/right adjust a
+    // focused SeekBar (timeline or volume); otherwise they move focus.
+    // Dedicated media keys remain direct playback shortcuts.
+    private boolean isControlFocus(View focused) {
+        if (focused == null) return false;
+        return (assistantControls != null && (focused == assistantControls || isDescendantOf(focused, assistantControls))) ||
+               (assistantTopBar != null && (focused == assistantTopBar || isDescendantOf(focused, assistantTopBar)));
+    }
+
+    private boolean isDescendantOf(View child, View parent) {
+        android.view.ViewParent p = child.getParent();
+        while (p instanceof View) {
+            if (p == parent) return true;
+            p = p.getParent();
+        }
+        return false;
+    }
+
+    private void revealControlsForRemote() {
+        if (!controlsVisible) {
+            showAssistantControls();
+            if (playPauseButton != null) playPauseButton.requestFocus();
+        } else if (!isControlFocus(getCurrentFocus())) {
+            if (playPauseButton != null) playPauseButton.requestFocus();
+        }
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event == null || event.getAction() != KeyEvent.ACTION_DOWN || player == null || remoteDialogVisible)
+        if (event == null || player == null || remoteDialogVisible)
             return super.dispatchKeyEvent(event);
-        switch (event.getKeyCode()) {
-            case KeyEvent.KEYCODE_DPAD_LEFT:
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event);
+
+        int key = event.getKeyCode();
+        switch (key) {
             case KeyEvent.KEYCODE_MEDIA_REWIND:
-                remoteSeekBy(-10000L);
-                showAssistantControls();
-                return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                remoteSeekBy(-10000L); showAssistantControls(); return true;
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
-                remoteSeekBy(10000L);
-                showAssistantControls();
-                return true;
-            case KeyEvent.KEYCODE_DPAD_UP:
-            case KeyEvent.KEYCODE_VOLUME_UP:
-                remoteChangeVolume(0.05f);
-                showAssistantControls();
-                return true;
-            case KeyEvent.KEYCODE_DPAD_DOWN:
-            case KeyEvent.KEYCODE_VOLUME_DOWN:
-                remoteChangeVolume(-0.05f);
-                showAssistantControls();
-                return true;
-            case KeyEvent.KEYCODE_DPAD_CENTER:
-            case KeyEvent.KEYCODE_ENTER:
-            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                remoteSeekBy(10000L); showAssistantControls(); return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+                player.play(); showAssistantControls(); return true;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                player.pause(); showAssistantControls(); return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                 if (event.getRepeatCount() == 0) remoteTogglePlayback();
                 return true;
-            case KeyEvent.KEYCODE_MEDIA_PLAY:
-                player.play();
-                showAssistantControls();
-                return true;
-            case KeyEvent.KEYCODE_MEDIA_PAUSE:
-                player.pause();
-                showAssistantControls();
-                return true;
+            case KeyEvent.KEYCODE_VOLUME_UP:
+                return super.dispatchKeyEvent(event);
+            case KeyEvent.KEYCODE_VOLUME_DOWN:
+                return super.dispatchKeyEvent(event);
             case KeyEvent.KEYCODE_MENU:
-                showQualityDialog();
-                showAssistantControls();
-                return true;
+                showQualityDialog(); showAssistantControls(); return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                revealControlsForRemote();
+                // Let Android's focus engine navigate controls. SeekBars receive
+                // left/right themselves and change their value in focused state.
+                return super.dispatchKeyEvent(event);
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (event.getRepeatCount() != 0) return true;
+                if (!controlsVisible || !isControlFocus(getCurrentFocus())) {
+                    revealControlsForRemote();
+                    if (playPauseButton != null) playPauseButton.performClick();
+                    return true;
+                }
+                // A focused button performs its click; a focused SeekBar is activated normally.
+                return super.dispatchKeyEvent(event);
             default:
                 return super.dispatchKeyEvent(event);
         }
