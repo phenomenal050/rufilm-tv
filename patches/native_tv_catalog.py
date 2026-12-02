@@ -99,32 +99,25 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         final String js = "(function(){try{" +
           "var out=[],seen={};function clean(s){return (s||'').replace(/\\s+/g,' ').trim();}" +
           "function abs(s){try{return new URL(s,location.href).href;}catch(e){return '';}}" +
-          "function validHref(h){try{var u=new URL(h);return u.hostname===location.hostname&&u.pathname!=='/films'&&u.pathname!=='/films/';}catch(e){return false;}}" +
-          "var heads=[].slice.call(document.querySelectorAll('h2,h3,h4'));" +
-          "heads.forEach(function(h){try{" +
-          "var heading=clean(h.innerText||h.textContent||'');" +
-          "if(!heading||heading.length<2||heading.length>140||/лучшие фильмы|фильмы онлайн|войти|регистрация/i.test(heading))return;" +
-          "var node=h,card=null,link=null,img=null;" +
-          "for(var n=0;n<7&&node;n++,node=node.parentElement){" +
-          "var links=[].slice.call(node.querySelectorAll('a[href]')).filter(function(a){return validHref(abs(a.getAttribute('href')||a.href));});" +
-          "var exact=links.find(function(a){return clean(a.innerText||a.textContent||'').indexOf(heading.split(/\\s+\\d{2}\\.\\d{2}\\.\\d{4}/)[0])>=0;});" +
-          "var candidate=exact||links.find(function(a){return a.querySelector('img');});" +
-          "var candidateImg=node.querySelector('img');" +
-          "if(candidate||candidateImg){card=node;link=candidate;img=candidateImg;if(node.innerText&&clean(node.innerText).length>heading.length+20)break;}" +
+          "function filmUrl(s){try{var u=new URL(s,location.href);return u.origin===location.origin&&/^\\/films\\/[^/]+\\.html$/i.test(u.pathname);}catch(e){return false;}}" +
+          "function imageFrom(node){if(!node)return '';var ims=[].slice.call(node.querySelectorAll('img,source'));for(var i=0;i<ims.length;i++){var x=ims[i],v=x.getAttribute('data-original')||x.getAttribute('data-lazy-src')||x.getAttribute('data-src')||x.getAttribute('data-srcset')||x.getAttribute('srcset')||x.getAttribute('src')||x.currentSrc||'';if(v){v=v.split(',')[0].trim().split(/\\s+/)[0];if(v&&!/^data:image/i.test(v))return abs(v);}}var nodes=[node].concat([].slice.call(node.querySelectorAll('[style*=\"background\"]')));for(var j=0;j<nodes.length;j++){var st=nodes[j].getAttribute('style')||'',m=st.match(/url\\([\\\"']?(.*?)[\\\"']?\\)/i);if(m&&m[1])return abs(m[1]);}return '';}" +
+          "var links=[].slice.call(document.querySelectorAll('a[href]'));" +
+          "links.forEach(function(a){try{" +
+          "var href=abs(a.getAttribute('href')||a.href);if(!filmUrl(href)||seen[href])return;" +
+          "var node=a,card=a,title=clean(a.innerText||a.textContent||a.getAttribute('title')||a.getAttribute('aria-label')||''),img='';" +
+          "for(var n=0;n<8&&node;n++,node=node.parentElement){" +
+          "var candidate=imageFrom(node);var txt=clean(node.innerText||node.textContent||'');" +
+          "if(candidate){card=node;img=candidate;if(txt.length>title.length+10)break;}" +
+          "if(!title){var h=node.querySelector('h2,h3,h4');if(h)title=clean(h.innerText||h.textContent||'');}" +
           "}" +
-          "if(!link){var direct=h.closest('a[href]');if(direct&&validHref(abs(direct.href)))link=direct;}" +
-          "if(!link||!card)return;" +
-          "var href=abs(link.getAttribute('href')||link.href);if(!href||seen[href])return;" +
-          "if(!img)img=link.querySelector('img')||card.querySelector('img');" +
-          "var src=img?(img.currentSrc||img.getAttribute('data-src')||img.getAttribute('data-lazy-src')||img.getAttribute('data-original')||img.getAttribute('src')||''):'';" +
-          "if(!src){var bg=card.querySelector('[style*=background-image]');if(bg){var m=(bg.getAttribute('style')||'').match(/url\\(['\\\"]?(.*?)['\\\"]?\\)/i);if(m)src=m[1];}}" +
-          "src=abs(src);" +
-          "var title=heading.replace(/\\s+\\d{2}\\.\\d{2}\\.\\d{4}.*$/,'').trim();" +
+          "if(!title){var h=card.querySelector('h2,h3,h4');if(h)title=clean(h.innerText||h.textContent||'');}" +
+          "if(!title&&img){var im=card.querySelector('img');if(im)title=clean(im.alt||im.title||'');}" +
+          "title=title.replace(/\\s+\\d{2}\\.\\d{2}\\.\\d{4}.*$/,'').trim();" +
           "if(!title||title.length<2)return;" +
-          "var meta=clean(card.innerText||card.textContent||'').replace(heading,'').slice(0,180);" +
-          "seen[href]=1;out.push({title:title,url:href,image:src,meta:meta});" +
+          "var meta=clean(card.innerText||card.textContent||'').replace(title,'').slice(0,150);" +
+          "seen[href]=1;out.push({title:title,url:href,image:img,meta:meta});" +
           "}catch(e){}});" +
-          "return JSON.stringify(out.slice(0,100));}catch(e){return '[]';}})()";
+          "return JSON.stringify(out.slice(0,120));}catch(e){return '[]';}})()";
         view.evaluateJavascript(js, raw -> {
             if (generation != nativeCatalogGeneration || nativeCatalogGrid == null) return;
             try {
@@ -168,6 +161,8 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
             v.setBackground(shape(focused ? accent : panel, 12));
         });
         card.setOnClickListener(v -> {
+            selectedNativeFilmPoster = imageUrl == null ? "" : imageUrl;
+            selectedNativeFilmTitle = title == null ? "" : title;
             if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
             if (web != null && target != null && target.startsWith(BASE)) {
                 // Keep the previous catalog hidden until the selected detail page finishes loading.
@@ -194,13 +189,31 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         lp.width = dp(142); lp.height = -2;
         lp.setMargins(dp(5), dp(5), dp(5), dp(10));
         nativeCatalogGrid.addView(card, lp);
-        if (imageUrl != null && imageUrl.startsWith("https://")) {
+        if (imageUrl != null && (imageUrl.startsWith("https://") || imageUrl.startsWith("http://"))) {
             catalogImagePool.execute(() -> {
                 android.graphics.Bitmap bitmap = null;
-                try (InputStream in = new URL(imageUrl).openStream()) {
-                    bitmap = BitmapFactory.decodeStream(in);
+                java.net.HttpURLConnection connection = null;
+                try {
+                    connection = (java.net.HttpURLConnection) new URL(imageUrl).openConnection();
+                    connection.setConnectTimeout(12000);
+                    connection.setReadTimeout(18000);
+                    connection.setInstanceFollowRedirects(true);
+                    String ua = cachedWebViewUserAgent;
+                    connection.setRequestProperty("User-Agent", ua == null || ua.isEmpty()
+                            ? "Mozilla/5.0 (Linux; Android 10; Android TV) AppleWebKit/537.36 Chrome/120 Safari/537.36" : ua);
+                    connection.setRequestProperty("Referer", BASE + "/films");
+                    try {
+                        String cookie = android.webkit.CookieManager.getInstance().getCookie(imageUrl);
+                        if (cookie != null && !cookie.isEmpty()) connection.setRequestProperty("Cookie", cookie);
+                    } catch (Exception ignored) { }
+                    connection.connect();
+                    try (InputStream in = connection.getInputStream()) {
+                        bitmap = BitmapFactory.decodeStream(in);
+                    }
                 } catch (Exception e) {
                     android.util.Log.w("RuFilmTV", "Poster load failed: " + imageUrl, e);
+                } finally {
+                    if (connection != null) connection.disconnect();
                 }
                 final android.graphics.Bitmap result = bitmap;
                 if (result != null) runOnUiThread(() -> {
