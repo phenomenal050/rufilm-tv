@@ -240,9 +240,10 @@ methods = r'''
         if (container == null || web == null) return;
         final String js = "(function(){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
-          "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='';try{h=(new URL(u,location.href)).hostname.toLowerCase();}catch(e){}" +
+          "var body=(root.innerText||'').replace(/\\s+/g,' '),cm=body.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||body.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i),sm=body.match(/(\\d+)\\s*сезон/i);" +
+          "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
           "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
-          "return {index:i,provider:p,src:u,title:f.title||'',host:h};}).filter(Boolean);" +
+          "var alloha=!!(q.token_movie||/alloha|stravers/.test(h));return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:Number(q.season||(sm&&sm[1])||1),episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (container.getParent() == null) return;
@@ -270,6 +271,28 @@ methods = r'''
                     final int index = frame.optInt("index", -1);
                     if (index < 0) continue;
                     String provider = frame.optString("provider", "Плеер");
+                    boolean alloha = frame.optBoolean("alloha", false) && frame.optBoolean("hasEpisodeParam", false);
+                    int episodeCount = Math.min(60, Math.max(0, frame.optInt("episodeCount", 0)));
+                    int season = Math.max(1, frame.optInt("season", 1));
+                    if (alloha && episodeCount > 1) {
+                        TextView seasonHeading = text("СЕЗОН " + season + " • " + provider, 14, Color.WHITE, true);
+                        seasonHeading.setPadding(0, dp(8), 0, dp(8));
+                        section.addView(seasonHeading);
+                        for (int ep = 1; ep <= episodeCount; ep++) {
+                            final int selectedEpisode = ep;
+                            Button episodeButton = button("СЕРИЯ " + ep, frame.optInt("episode", 0) == ep);
+                            episodeButton.setTextSize(13);
+                            episodeButton.setMinWidth(dp(112));
+                            LinearLayout.LayoutParams epParams = new LinearLayout.LayoutParams(-2, dp(46));
+                            epParams.setMargins(0, 0, dp(8), dp(8));
+                            buttons.addView(episodeButton, epParams);
+                            episodeButton.setOnClickListener(v -> {
+                                for (int j = 0; j < buttons.getChildCount(); j++) buttons.getChildAt(j).setEnabled(false);
+                                startNativeAllohaEpisode(index, season, selectedEpisode);
+                            });
+                        }
+                        continue;
+                    }
                     String label = frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1);
                     Button item = button(label, false);
                     item.setTextSize(13);
@@ -291,6 +314,30 @@ methods = r'''
                 android.util.Log.w("RuFilmTV", "Native frame chooser parse failed", e);
             }
         }));
+    }
+
+    private void startNativeAllohaEpisode(int frameIndex, int season, int episode) {
+        if (web == null || frameIndex < 0 || season < 1 || episode < 1) return;
+        clearCapturedMediaForNativeSelection();
+        armMxPlayIntent();
+        final String js = "(function(idx,season,episode){try{" +
+          "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+          "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
+          "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
+          "if(!u.searchParams.has('token_movie'))return 'not-alloha';" +
+          "u.searchParams.set('season',String(season));u.searchParams.set('episode',String(episode));" +
+          "f.src=u.toString();return 'selected:'+season+':'+episode;" +
+          "}catch(e){return 'error:'+String(e);}})("+frameIndex+","+season+","+episode+")";
+        web.evaluateJavascript(js, result -> {
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ALLOHA_EPISODE season=" + season + " episode=" + episode + " result=" + result);
+            if (result == null || !result.contains("selected:")) {
+                mxPlayIntentUntil = 0L;
+                Toast.makeText(this, "Не удалось выбрать серию AllohaTV", Toast.LENGTH_LONG).show();
+            } else {
+                selectedNativeEpisodeLabel = season + " сезон, " + episode + " серия";
+                Toast.makeText(this, "Запускаем " + selectedNativeEpisodeLabel + "…", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void startNativeFrameSource(int frameIndex, String provider) {
