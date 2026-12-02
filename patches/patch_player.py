@@ -26,6 +26,10 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private long capturedMediaAt = 0L;
     private int capturedMediaPriority = 0; // HLS/DASH manifests outrank individual MP4 fragments.
     private String capturedMediaPageUrl = null;
+    // Cached only from WebView UI-thread callbacks. shouldInterceptRequest and
+    // JavascriptInterface callbacks may execute on worker threads.
+    private volatile String cachedWebViewUrl = null;
+    private volatile String cachedWebViewUserAgent = null;
     private long mediaCaptureGeneration = 0L;
     private long lastNativePlayerLaunchAt = 0L;
     private boolean nativePlayerLaunching = false;''', "media fields")
@@ -152,8 +156,9 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     }
 
     private void resetCapturedMediaForPageIfNeeded() {
-        String page = null;
-        try { if (web != null) page = web.getUrl(); } catch (Exception ignored) { }
+        // Do not call WebView APIs here: this method is also reached from
+        // shouldInterceptRequest / JS bridge worker threads.
+        String page = cachedWebViewUrl;
         if (page == null || page.isEmpty()) return;
         boolean invalidateOkSession = false;
         synchronized (mediaCaptureLock) {
@@ -242,8 +247,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             String cookie = android.webkit.CookieManager.getInstance().getCookie(url);
             if (cookie != null && !cookie.isEmpty()) safeHeaders.put("Cookie", cookie);
         } catch (Exception ignored) { }
-        if ((userAgent == null || userAgent.isEmpty()) && web != null) {
-            try { userAgent = web.getSettings().getUserAgentString(); } catch (Exception ignored) { }
+        if (userAgent == null || userAgent.isEmpty()) {
+            userAgent = cachedWebViewUserAgent;
         }
         if (okChunk) {
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
@@ -594,6 +599,19 @@ if "installEpisodeSelectorSupport()" not in s:
         raise SystemExit("Could not find insertion point for episode selector support.")
     s = s.replace(anchor, episode_support + anchor, 1)
 
+# Cache WebView state on its UI thread. Network interception runs on a worker thread.
+if "MainActivity.this.cachedWebViewUrl = url;" not in s:
+    page_finished = re.search(r'(public\\s+void\\s+onPageFinished\\s*\\([^)]*\\)\\s*\\{)', s)
+    if not page_finished:
+        raise SystemExit("onPageFinished anchor missing for WebView state cache")
+    s = s[:page_finished.end()] + "\\n                MainActivity.this.cachedWebViewUrl = url;\\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }" + s[page_finished.end():]
+if not re.search(r'public\\s+void\\s+onPageStarted\\s*\\(', s):
+    page_finished = re.search(r'(public\\s+void\\s+onPageFinished\\s*\\([^)]*\\)\\s*\\{)', s)
+    if not page_finished:
+        raise SystemExit("onPageFinished anchor missing for onPageStarted cache")
+    started = "            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {\\n                super.onPageStarted(view, url, favicon);\\n                MainActivity.this.cachedWebViewUrl = url;\\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }\\n            }\\n"
+    s = s[:page_finished.start()] + started + s[page_finished.start():]
+
 if "MainActivity.this.installEpisodeSelectorSupport();\n                MainActivity.this.installPremiumTopNavigation();" not in s:
     page_finished = re.search(
         r'(public\s+void\s+onPageFinished\s*\([^)]*\)\s*\{)',
@@ -773,7 +791,11 @@ if web_ctor and 'setAcceptThirdPartyCookies(web, true)' not in s:
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         try {
             String ua = web.getSettings().getUserAgentString();
-            if (ua != null) web.getSettings().setUserAgentString(ua.replace("; wv", "").replace("Version/4.0 ", ""));
+            if (ua != null) {
+                ua = ua.replace("; wv", "").replace("Version/4.0 ", "");
+                web.getSettings().setUserAgentString(ua);
+                cachedWebViewUserAgent = ua;
+            }
         } catch (Exception ignored) { }
 '''
     s = s[:web_ctor.end()] + setup + s[web_ctor.end():]
