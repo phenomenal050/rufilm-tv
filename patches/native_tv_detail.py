@@ -428,7 +428,14 @@ methods = r'''
           "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
-            if (container.getParent() == null) return;
+            if (container.getParent() == null) {
+                if (attempt < 20) {
+                    container.postDelayed(() -> loadNativePlayerFrameButtons(container, attempt + 1), 150L);
+                } else {
+                    android.util.Log.w("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER deferred: detail container never attached");
+                }
+                return;
+            }
             try {
                 Object decoded = new org.json.JSONTokener(raw == null ? "{}" : raw).nextValue();
                 org.json.JSONObject payload = new org.json.JSONObject(decoded instanceof String ? (String) decoded : "{}");
