@@ -203,7 +203,7 @@ methods = r'''
                     org.json.JSONObject seasonValue = seasonEntry.optJSONObject("value");
                     if (seasonValue == null) seasonValue = seasonEntry;
                     Object rawEpisodes = seasonValue.opt("episodes");
-                    java.util.TreeSet<Integer> episodeSet = new org.json.TreeSet<>();
+                    java.util.TreeSet<Integer> episodeSet = new java.util.TreeSet<>();
                     if (rawEpisodes instanceof org.json.JSONObject) {
                         org.json.JSONObject episodeMap = (org.json.JSONObject) rawEpisodes;
                         java.util.Iterator<String> epKeys = episodeMap.keys();
