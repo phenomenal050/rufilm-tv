@@ -176,6 +176,9 @@ methods = r'''
             android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_FILELIST_OK seasons=" + inventory.length() +
                     " active=" + result.optInt("activeSeason") + ":" + result.optInt("activeEpisode") +
                     " activeTranslation=" + activeTranslationId);
+            android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_PLAYER_CONTEXT tokenPresent=" + !result.optString("token").isEmpty() +
+                    " refPresent=" + !result.optString("refToken").isEmpty() +
+                    " lidPresent=" + !result.optString("loadId").isEmpty());
             return result;
         } finally {
             if (connection != null) connection.disconnect();
@@ -185,9 +188,10 @@ methods = r'''
     private String extractNativeAllohaHtmlValue(String html, String key) {
         if (html == null || key == null) return "";
         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("\\b" + java.util.regex.Pattern.quote(key) + "\\s*:\\s*'([^']*)'")
+                .compile("\\b" + java.util.regex.Pattern.quote(key) + "\\s*[:=]\\s*([\"'])(.*?)\\1",
+                        java.util.regex.Pattern.DOTALL)
                 .matcher(html);
-        return matcher.find() ? matcher.group(1) : "";
+        return matcher.find() ? matcher.group(2) : "";
     }
 
     private String requestNativeAllohaEpisodeStream(long mediaId) throws Exception {
@@ -206,7 +210,8 @@ methods = r'''
             connection.setDoOutput(true);
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(25000);
-            connection.setRequestProperty("Accept", "application/json, text/plain, */*");
+            connection.setRequestProperty("Accept", "*/*");
+            connection.setRequestProperty("X-Requested-With", "XMLHttpRequest");
             connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
             String userAgent = cachedWebViewUserAgent;
             if (userAgent == null || userAgent.isEmpty())
@@ -220,12 +225,11 @@ methods = r'''
             } catch (Exception ignored) { }
             StringBuilder form = new StringBuilder();
             form.append("token=").append(java.net.URLEncoder.encode(nativeAllohaToken, "UTF-8"));
-            form.append("&av1=true&autoplay=1");
+            form.append("&av1=true&autoplay=0");
             if (!nativeAllohaRefToken.isEmpty())
                 form.append("&_ref=").append(java.net.URLEncoder.encode(nativeAllohaRefToken, "UTF-8"));
             if (!nativeAllohaLoadId.isEmpty())
                 form.append("&lid=").append(java.net.URLEncoder.encode(nativeAllohaLoadId, "UTF-8"));
-            form.append("&audio=&subtitle=");
             byte[] body = form.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
             connection.setFixedLengthStreamingMode(body.length);
             try (java.io.OutputStream output = connection.getOutputStream()) { output.write(body); }
@@ -240,8 +244,22 @@ methods = r'''
                     while ((count = input.read(buffer)) != -1) responseBytes.write(buffer, 0, count);
                 }
             }
-            if (code < 200 || code >= 300) throw new IllegalStateException("Alloha episode API HTTP " + code);
-            org.json.JSONObject response = new org.json.JSONObject(responseBytes.toString("UTF-8"));
+            String responseText = responseBytes.toString("UTF-8");
+            if (code < 200 || code >= 300) {
+                String safeError = responseText
+                        .replaceAll("(?i)(token|_ref|lid)=([^&\\s\\\"']+)", "$1=<redacted>")
+                        .replaceAll("(?i)(\\\"?(?:token|_ref|lid)\\\"?\\s*:\\s*\\\")[^\\\"]*\\\"", "$1<redacted>\\\"")
+                        .replaceAll("https?://[^\\s\\\"']+", "<url-redacted>")
+                        .replaceAll("[\\r\\n\\t]+", " ");
+                if (safeError.length() > 240) safeError = safeError.substring(0, 240);
+                android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_EPISODE_HTTP_ERROR status=" + code +
+                        " refPresent=" + !nativeAllohaRefToken.isEmpty() +
+                        " lidPresent=" + !nativeAllohaLoadId.isEmpty() +
+                        " contentType=" + connection.getContentType() +
+                        " bodyLength=" + responseBytes.size() + " body=" + safeError);
+                throw new IllegalStateException("Alloha episode API HTTP " + code);
+            }
+            org.json.JSONObject response = new org.json.JSONObject(responseText);
             org.json.JSONArray sources = response.optJSONArray("hlsSource");
             if (sources == null || sources.length() == 0)
                 throw new IllegalStateException("Alloha episode response contains no HLS sources");
