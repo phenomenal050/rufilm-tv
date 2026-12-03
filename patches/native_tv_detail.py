@@ -85,6 +85,7 @@ methods = r'''
                     ? "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/158 Safari/537.36"
                     : cachedWebViewUserAgent);
             int code = connection.getResponseCode();
+            android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_HTTP code=" + code + " queryType=" + (query.contains("&kp=") ? "kp" : (query.contains("&name=") ? "name" : "other")));
             java.io.InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
             java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
             if (stream != null) {
@@ -94,7 +95,11 @@ methods = r'''
                 }
             }
             if (code < 200 || code >= 300) throw new IllegalStateException("HTTP " + code);
-            org.json.JSONObject response = new org.json.JSONObject(output.toString("UTF-8"));
+            String responseText = output.toString("UTF-8");
+            org.json.JSONObject response = new org.json.JSONObject(responseText);
+            android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_RESPONSE status=" + response.optString("status") +
+                    " rootKeys=" + response.names() + " dataType=" + (response.opt("data") == null ? "null" : response.opt("data").getClass().getSimpleName()) +
+                    " length=" + responseText.length());
             if (!"success".equalsIgnoreCase(response.optString("status")))
                 throw new IllegalStateException("API status=" + response.optString("status"));
             Object raw = response.opt("data");
@@ -144,13 +149,23 @@ methods = r'''
                                 " title=" + title + " reason=" + (kpFailure == null ? "record-without-seasons" : kpFailure.toString()));
                         selected = null;
                     }
+                } else {
+                    android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_KP_ID_MISSING title=" + title + " pageYear=" + year);
                 }
+                Exception nameFailure = null;
                 if (selected == null && title != null && !title.trim().isEmpty()) {
                     String encoded = java.net.URLEncoder.encode(title.trim(), "UTF-8");
-                    selected = fetchNativeAllohaRecord("token=" + token + "&name=" + encoded);
-                    if (selected != null && !selected.has("seasons")) selected = null;
+                    try {
+                        selected = fetchNativeAllohaRecord("token=" + token + "&name=" + encoded);
+                        if (selected != null && !selected.has("seasons")) selected = null;
+                    } catch (Exception e) {
+                        nameFailure = e;
+                        android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_NAME_LOOKUP_FAILED title=" + title + " reason=" + e.toString());
+                    }
                 }
-                if (selected == null) throw new IllegalStateException("Alloha series record not found by KP id or title");
+                if (selected == null) throw new IllegalStateException("Alloha record not found; kp=" +
+                        (kpFailure == null ? "not-used-or-empty" : kpFailure.toString()) + "; name=" +
+                        (nameFailure == null ? "no-record-or-empty" : nameFailure.toString()));
                 org.json.JSONObject seasonMap = selected.optJSONObject("seasons");
                 if (seasonMap == null) throw new IllegalStateException("Alloha response has no seasons object");
                 java.util.ArrayList<Integer> seasonNumbers = new java.util.ArrayList<>();
@@ -396,6 +411,9 @@ methods = r'''
           "var yearMatch=body.match(/(?:^|\\s)(19\\d{2}|20\\d{2})(?:\\s|$)/),seriesYear=yearMatch?Number(yearMatch[1]):0,kpId='';" +
           "var idNodes=[].slice.call(document.querySelectorAll('a[href], [data-kp], [data-kinopoisk-id], [data-id-kp], [data-kinopoisk]'));for(var ni=0;ni<idNodes.length&&!kpId;ni++){var ne=idNodes[ni],nt=[ne.href||'',ne.getAttribute('data-kp')||'',ne.getAttribute('data-kinopoisk-id')||'',ne.getAttribute('data-id-kp')||'',ne.getAttribute('data-kinopoisk')||''].join(' '),nm=nt.match(/kinopoisk\\.ru\\/(?:film|series)\\/(\\d+)/i)||nt.match(/(?:data-kp|data-kinopoisk-id|data-id-kp|data-kinopoisk)[=\\\"']+(\\d{4,})/i);if(nm)kpId=nm[1];}" +
           "if(!kpId){var scriptText=[].slice.call(document.scripts).map(function(x){return x.textContent||'';}).join(' '),km=scriptText.match(/(?:kinopoisk_id|id_kp|kp_id|kinopoiskId|kpId)[\\\"']?\\s*[:=]\\s*[\\\"']?(\\d{4,})/i);if(km)kpId=km[1];}" +
+          "if(!kpId){var metas=[].slice.call(document.querySelectorAll('meta[name],meta[property]'));for(var mi=0;mi<metas.length&&!kpId;mi++){var mv=(metas[mi].getAttribute('content')||'')+' '+(metas[mi].getAttribute('name')||'')+' '+(metas[mi].getAttribute('property')||''),mm=mv.match(/kinopoisk(?:\\.ru)?\\/(?:film|series)\\/(\\d+)/i)||mv.match(/(?:kinopoisk|kp)[_-]?(?:id)?[^0-9]{0,12}(\\d{4,})/i);if(mm)kpId=mm[1];}}" +
+          "if(!kpId){var ld=[].slice.call(document.querySelectorAll('script[type=\\\"application/ld+json\\\"]')).map(function(x){return x.textContent||'';}).join(' '),lm=ld.match(/kinopoisk\\.ru\\/(?:film|series)\\/(\\d+)/i)||ld.match(/(?:kinopoisk_id|id_kp|kp_id|kinopoiskId|kpId)[\\\"']?\\s*[:=]\\s*[\\\"']?(\\d{4,})/i);if(lm)kpId=lm[1];}" +
+          "if(!kpId){var html=document.documentElement?document.documentElement.innerHTML:'';var hm=html.match(/kinopoisk\\.ru\\/(?:film|series)\\/(\\d+)/i)||html.match(/(?:kinopoisk_id|id_kp|kp_id|kinopoiskId|kpId)[\\\"']?\\s*[:=]\\s*[\\\"']?(\\d{4,})/i);if(hm)kpId=hm[1];}" +
           "var seasonLinks={};function addSeason(href,label){try{var u=new URL(href,location.href),path=u.pathname.toLowerCase();if(!/^\\/serials\\//.test(path))return;var sl=decodeURIComponent(path.split('/').pop().replace(/\\.html$/i,'')),base=sl.replace(/-\\d+-sezon(?=-|$)/i,'');if(base!==baseSlug)return;var m=sl.match(/-(\\d+)-sezon(?:-|$)/i),sn=m?Number(m[1]):1,txt=(label||'')+' '+sl,ec=txt.match(/(\\d+)\\s*(?:серий|серии|эпизодов|episodes)/i);seasonLinks[sn]={season:sn,url:u.href,episodeCount:ec?Number(ec[1]):0};}catch(e){}}" +
           "addSeason(location.href,document.title);[].slice.call(document.querySelectorAll('a[href]')).forEach(function(a){addSeason(a.href,(a.innerText||a.textContent||'').trim());});" +
           "var currentSeasonMatch=slug.match(/-(\\d+)-sezon(?:-|$)/i);if(currentSeasonMatch&&Number(currentSeasonMatch[1])>1)addSeason('/serials/'+baseSlug+'.html','1 сезон');" +
