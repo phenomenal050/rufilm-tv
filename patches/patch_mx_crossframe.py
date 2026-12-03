@@ -48,6 +48,16 @@ java = r"""
                         String data = message == null ? null : message.getData();
                         if (data == null || data.length() > 1200000) return;
                         org.json.JSONObject payload = new org.json.JSONObject(data);
+                        String kind = payload.optString("kind", "");
+                        if ("alloha-episode-error".equals(kind)) {
+                            String sourceHost = sourceOrigin.getHost();
+                            if (sourceHost == null || !(sourceHost.equalsIgnoreCase("quartz-as.stravers.live") ||
+                                    sourceHost.toLowerCase(java.util.Locale.ROOT).endsWith(".stravers.live"))) return;
+                            String reason = payload.optString("error", "unknown");
+                            if (reason.length() > 160) reason = reason.substring(0, 160);
+                            android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_BROWSER_FETCH_ERROR reason=" + reason);
+                            return;
+                        }
                         String mediaUrl = payload.optString("url", "");
                         String referer = payload.optString("referer", sourceOrigin.toString());
                         String userAgent = payload.optString("userAgent",
@@ -112,7 +122,30 @@ java = r"""
                 "window.addEventListener('message',function(e){try{var d=e.data||{};if(d.__rfGetEpisodeSelectors){var fp=Array.isArray(d.framePath)?d.framePath:(d.frameIndex>=0?[d.frameIndex]:[]);epScan(fp.length?fp[fp.length-1]:-1).then(function(a){a.forEach(function(x){x.framePath=fp;x.frameIndex=fp.length?fp[0]:-1;});try{e.source.postMessage({__rfEpisodeSelectors:a},'*');}catch(x){}});}if(d.__rfEpisodeSelect){var q=d.__rfEpisodeSelect;if(q.index>=0){var s=document.querySelectorAll('select')[q.index];if(s){s.value=q.value;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));}}else{var n=document.querySelector(q.value);if(n)n.click();}}}catch(x){}});" +
                 "}catch(e){}})();";
 
-            WebViewCompat.addDocumentStartJavaScript(target, js, Collections.singleton("*"));
+            String allohaEpisodeJs =
+                "(function(){try{var host=String(location.hostname||'').toLowerCase();" +
+                "if(!/(^|\\.)stravers\\.live$/.test(host)||window.__rfAllohaEpisodeBridge)return;" +
+                "window.__rfAllohaEpisodeBridge=true;window.addEventListener('message',function(e){try{" +
+                "var d=e.data||{};if(!d.__rfAllohaEpisodeRequest||e.source!==window.parent)return;" +
+                "var parentHost='';try{parentHost=new URL(e.origin).hostname.toLowerCase();}catch(x){}" +
+                "if(!/(^|\\.)rufilmtv\\.tv$/.test(parentHost))return;" +
+                "var id=String(d.mediaId||'');if(!/^\\d+$/.test(id))return;" +
+                "var form=new URLSearchParams();form.set('token',String(d.token||''));form.set('av1','true');form.set('autoplay','0');" +
+                "if(d.refToken)form.set('_ref',String(d.refToken));if(d.loadId)form.set('lid',String(d.loadId));" +
+                "fetch('/bnsi/movies/'+encodeURIComponent(id),{method:'POST',credentials:'same-origin',cache:'no-store'," +
+                "headers:{'Accept':'*/*','X-Requested-With':'XMLHttpRequest','Content-Type':'application/x-www-form-urlencoded; charset=UTF-8'}," +
+                "body:form.toString()}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(data){" +
+                "var sources=Array.isArray(data.hlsSource)?data.hlsSource:[],quality=null;" +
+                "for(var i=0;i<sources.length;i++){if(sources[i]&&sources[i].quality){quality=sources[i].quality;break;}}" +
+                "if(!quality)throw new Error('HLS quality map missing');var url='';" +
+                "['1080','720','480','360'].some(function(k){var v=quality[k];if(typeof v==='string'&&v){url=v.split(/\\s+or\\s+/)[0].trim();return !!url;}return false;});" +
+                "if(!/^https?:\\/\\//i.test(url)||!/(\\.m3u8|\\.mpd)(?:[?#]|$)/i.test(url))throw new Error('Playable manifest missing');" +
+                "var bridge=window.RuFilmCapture;if(bridge&&bridge.postMessage)bridge.postMessage(JSON.stringify({" +
+                "url:url,referer:String(location.href||''),userAgent:String(navigator.userAgent||''),kind:'alloha-episode-response'}));" +
+                "}).catch(function(err){try{var bridge=window.RuFilmCapture;if(bridge&&bridge.postMessage)bridge.postMessage(JSON.stringify({" +
+                "kind:'alloha-episode-error',error:String(err&&err.message||err).slice(0,160)}));}catch(x){}});" +
+                "}catch(x){}},true); }catch(e){}})();";
+            WebViewCompat.addDocumentStartJavaScript(target, js + allohaEpisodeJs, Collections.singleton("*"));
             android.util.Log.i("RuFilmMX", "Cross-frame WebSocket/media capture installed");
         } catch (Exception e) {
             android.util.Log.e("RuFilmMX", "Cross-frame capture installation failed", e);
