@@ -732,8 +732,8 @@ methods = r'''
     }
 
     private void startNativeAllohaEpisode(int frameIndex, int season, int episode, long mediaId) {
-        if (mediaId <= 0L || nativeAllohaFrameUrl.isEmpty()) {
-            Toast.makeText(this, "Не найден ID серии в оригинальном плеере", Toast.LENGTH_LONG).show();
+        if (web == null || mediaId <= 0L || nativeAllohaFrameUrl.isEmpty() || nativeAllohaToken.isEmpty()) {
+            Toast.makeText(this, "Не найден контекст выбранной серии AllohaTV", Toast.LENGTH_LONG).show();
             return;
         }
         clearCapturedMediaForNativeSelection();
@@ -741,24 +741,37 @@ methods = r'''
         armMxPlayIntent();
         selectedNativeEpisodeLabel = season + " сезон, " + episode + " серия";
         Toast.makeText(this, "Получаем поток: " + selectedNativeEpisodeLabel + "…", Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            try {
-                String streamUrl = requestNativeAllohaEpisodeStream(mediaId);
-                runOnUiThread(() -> {
-                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ALLOHA_EPISODE_READY season=" + season +
-                            " episode=" + episode + " id=" + mediaId);
-                    captureMxMedia(streamUrl, nativeAllohaFrameUrl, cachedWebViewUserAgent);
-                });
-            } catch (Exception e) {
-                android.util.Log.e("RuFilmTV-DIAG", "NATIVE_ALLOHA_EPISODE_FAILED season=" + season +
-                        " episode=" + episode + " id=" + mediaId, e);
-                runOnUiThread(() -> {
-                    mxPlayIntentUntil = 0L;
-                    mxOfferTriggered = false;
-                    Toast.makeText(this, "Не удалось получить поток выбранной серии AllohaTV", Toast.LENGTH_LONG).show();
-                });
+
+        // Execute the episode request inside the actual Alloha iframe. This preserves
+        // the iframe's browser cookies, full Referer, Fetch Metadata and WebView TLS stack.
+        final String iframeLiteral = org.json.JSONObject.quote(nativeAllohaFrameUrl);
+        final String tokenLiteral = org.json.JSONObject.quote(nativeAllohaToken);
+        final String refLiteral = org.json.JSONObject.quote(nativeAllohaRefToken);
+        final String lidLiteral = org.json.JSONObject.quote(nativeAllohaLoadId);
+        final String js = "(function(){try{" +
+                "var expected=new URL(" + iframeLiteral + ",location.href);" +
+                "var token=" + tokenLiteral + ",frames=[].slice.call(document.querySelectorAll('iframe'));" +
+                "var f=frames.find(function(x){try{var u=new URL(x.src||x.getAttribute('data-src')||'',location.href);" +
+                "return u.origin===expected.origin&&u.searchParams.get('token')===token&&" +
+                "u.searchParams.get('token_movie')===expected.searchParams.get('token_movie');}catch(e){return false;}});" +
+                "if(!f&&" + frameIndex + ">=0)f=frames[" + frameIndex + "];" +
+                "if(!f||!f.contentWindow)return false;" +
+                "f.contentWindow.postMessage({__rfAllohaEpisodeRequest:true,mediaId:" + mediaId +
+                ",token:token,refToken:" + refLiteral + ",loadId:" + lidLiteral +
+                ",season:" + season + ",episode:" + episode + "},expected.origin);" +
+                "return true;}catch(e){return false;}})()";
+        web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
+            if (!"true".equals(raw)) {
+                mxPlayIntentUntil = 0L;
+                mxOfferTriggered = false;
+                android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_BROWSER_FETCH_NOT_DISPATCHED season=" +
+                        season + " episode=" + episode + " id=" + mediaId);
+                Toast.makeText(this, "Не удалось передать выбор серии в плеер AllohaTV", Toast.LENGTH_LONG).show();
+                return;
             }
-        }, "RuFilmTV-AllohaEpisode").start();
+            android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_BROWSER_FETCH_DISPATCHED season=" +
+                    season + " episode=" + episode + " id=" + mediaId);
+        }));
     }
 
     private void startNativeFrameSource(int frameIndex, String provider) {
