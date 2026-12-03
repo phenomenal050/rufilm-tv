@@ -711,6 +711,11 @@ methods = r'''
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
                     item.setOnClickListener(v -> {
+                        if ("OK.ru".equalsIgnoreCase(provider)) {
+                            if (nativePlayerLaunching) return;
+                            startNativeFrameSource(index, provider);
+                            return;
+                        }
                         item.setEnabled(false);
                         item.setText("ПОДКЛЮЧЕНИЕ…");
                         startNativeFrameSource(index, provider);

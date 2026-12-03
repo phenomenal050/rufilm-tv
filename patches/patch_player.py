@@ -500,6 +500,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             playerMode = "original";
             if (!launched) {
                 nativePlayerLaunching = false;
+                if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) mxOfferTriggered = false;
                 Toast.makeText(this, "Не удалось перехватить видео для Media3. Оригинальный плеер оставлен на паузе.", Toast.LENGTH_LONG).show();
             }
         });
@@ -570,6 +571,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                             try { startActivity(launchIntent); }
                             catch (Exception e) {
                                 nativePlayerLaunching = false;
+                                if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) mxOfferTriggered = false;
                                 syncOriginalPlayback(0L, false);
                                 android.util.Log.e("RuFilmTV", "Cannot launch native player", e);
                                 Toast.makeText(MainActivity.this, "Не удалось открыть встроенный плеер", Toast.LENGTH_LONG).show();
