@@ -22,8 +22,8 @@ android {
         applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
-        versionCode = 240
-        versionName = "4.3.23"
+        versionCode = 241
+        versionName = "4.3.24"
     }
 
     if (hasStableSigning) {
@@ -61,4 +61,4 @@ dependencies {
 // Native test build: separate package ID and dedicated signing key.
 // Stable RuFilmTV (tv.rufilm.app) remains untouched.
 
-// Rebuild after correcting the native film detail patch template.
+// Route Alloha episode requests through the browser iframe before handing the manifest to Media3.
