@@ -724,7 +724,7 @@ methods = r'''
                 section.setTag("rf-native-alloha-chooser");
                 nativeEpisodeOptionsView = section;
                 container.addView(section);
-                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER frames=" + frames.length() + " data=" + payload);
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER frames=" + frames.length());
             } catch (Exception e) {
                 android.util.Log.w("RuFilmTV", "Native frame chooser parse failed", e);
             }
