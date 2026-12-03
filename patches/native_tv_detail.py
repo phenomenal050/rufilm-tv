@@ -14,7 +14,7 @@ def once(old, new, label):
     s = s.replace(old, new, 1)
 
 once('    private FrameLayout nativeCatalogLayer;\n',
-     '    private String nativeAllohaApiRequestKey = "";\n    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
+     '    private String nativeAllohaApiRequestKey = "";\n    private String nativeAllohaFrameUrl = "";\n    private String nativeAllohaToken = "";\n    private String nativeAllohaRefToken = "";\n    private String nativeAllohaLoadId = "";\n    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
      'detail layer field')
 
 once('''        contentFrame.addView(nativeCatalogLayer, new FrameLayout.LayoutParams(-1, -1));
@@ -71,195 +71,245 @@ once('''                    if (isNativeFilmsCatalogUrl(url)) {
 
 anchor = '    private boolean isSameOkRuPlayerPage(String referer, String selected) {'
 methods = r'''
-    private org.json.JSONObject fetchNativeAllohaRecord(String query) throws Exception {
+    private org.json.JSONObject fetchNativeAllohaPlayerFileList(String iframeUrl) throws Exception {
         java.net.HttpURLConnection connection = null;
         try {
-            URL apiUrl = new URL("https://api.alloha.tv/?" + query);
-            connection = (java.net.HttpURLConnection) apiUrl.openConnection();
+            URL playerUrl = new URL(iframeUrl);
+            connection = (java.net.HttpURLConnection) playerUrl.openConnection();
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(15000);
-            connection.setReadTimeout(20000);
+            connection.setReadTimeout(25000);
             connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", cachedWebViewUserAgent == null || cachedWebViewUserAgent.isEmpty()
-                    ? "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/158 Safari/537.36"
-                    : cachedWebViewUserAgent);
+            connection.setRequestProperty("Accept", "text/html,application/xhtml+xml");
+            String userAgent = cachedWebViewUserAgent;
+            if (userAgent == null || userAgent.isEmpty())
+                userAgent = "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/158 Safari/537.36";
+            connection.setRequestProperty("User-Agent", userAgent);
+            if (cachedWebViewUrl != null && !cachedWebViewUrl.isEmpty())
+                connection.setRequestProperty("Referer", cachedWebViewUrl);
+            try {
+                String cookie = android.webkit.CookieManager.getInstance().getCookie(iframeUrl);
+                if (cookie != null && !cookie.isEmpty()) connection.setRequestProperty("Cookie", cookie);
+            } catch (Exception ignored) { }
             int code = connection.getResponseCode();
-            android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_HTTP code=" + code + " queryType=" + (query.contains("&kp=") ? "kp" : (query.contains("&name=") ? "name" : "other")));
-            java.io.InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+            if (code < 200 || code >= 300) throw new IllegalStateException("Alloha player HTML HTTP " + code);
             java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-            if (stream != null) {
-                try (java.io.InputStream input = stream) {
-                    byte[] buffer = new byte[8192]; int count;
-                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                }
+            try (java.io.InputStream input = connection.getInputStream()) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
             }
-            if (code < 200 || code >= 300) throw new IllegalStateException("HTTP " + code);
-            String responseText = output.toString("UTF-8");
-            org.json.JSONObject response = new org.json.JSONObject(responseText);
-            android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_RESPONSE status=" + response.optString("status") +
-                    " rootKeys=" + response.names() + " dataType=" + (response.opt("data") == null ? "null" : response.opt("data").getClass().getSimpleName()) +
-                    " length=" + responseText.length());
-            if (!"success".equalsIgnoreCase(response.optString("status")))
-                throw new IllegalStateException("API status=" + response.optString("status"));
-            Object raw = response.opt("data");
-            org.json.JSONObject record = findNativeAllohaRecord(raw, 0);
-            if (record != null) return record;
-            if (response.has("seasons")) return response;
-            String shape = raw instanceof org.json.JSONObject
-                    ? "objectKeys=" + ((org.json.JSONObject) raw).names()
-                    : (raw == null ? "data=null" : "dataType=" + raw.getClass().getSimpleName());
-            throw new IllegalStateException("No series record in API response; " + shape);
+            String html = output.toString("UTF-8");
+            java.util.regex.Matcher fileListMatcher = java.util.regex.Pattern
+                    .compile("const\\s+fileList\\s*=\\s*JSON\\.parse\\('([\\s\\S]*?)'\\);")
+                    .matcher(html);
+            if (!fileListMatcher.find()) throw new IllegalStateException("Alloha fileList JSON was not found in player HTML");
+            org.json.JSONObject fileList = new org.json.JSONObject(fileListMatcher.group(1));
+            org.json.JSONObject all = fileList.optJSONObject("all");
+            if (all == null || all.length() == 0) throw new IllegalStateException("Alloha fileList has no season inventory");
+            org.json.JSONObject active = fileList.optJSONObject("active");
+            int activeTranslationId = active == null ? -1 : active.optInt("id_translation", -1);
+            java.util.TreeMap<Integer, org.json.JSONObject> sortedSeasons = new java.util.TreeMap<>();
+            java.util.Iterator<String> seasonKeys = all.keys();
+            while (seasonKeys.hasNext()) {
+                String seasonKey = seasonKeys.next();
+                int seasonNumber;
+                try { seasonNumber = Integer.parseInt(seasonKey); } catch (Exception ignored) { continue; }
+                org.json.JSONObject episodeMap = all.optJSONObject(seasonKey);
+                if (episodeMap == null) continue;
+                java.util.TreeMap<Integer, org.json.JSONObject> sortedEpisodes = new java.util.TreeMap<>();
+                java.util.Iterator<String> episodeKeys = episodeMap.keys();
+                while (episodeKeys.hasNext()) {
+                    String episodeKey = episodeKeys.next();
+                    int episodeNumber;
+                    try { episodeNumber = Integer.parseInt(episodeKey); } catch (Exception ignored) { continue; }
+                    org.json.JSONObject translationMap = episodeMap.optJSONObject(episodeKey);
+                    if (translationMap == null || translationMap.length() == 0) continue;
+                    String preferredKey = activeTranslationId > 0 ? "t" + activeTranslationId : "";
+                    org.json.JSONObject selectedVariant = preferredKey.isEmpty() ? null : translationMap.optJSONObject(preferredKey);
+                    String selectedTranslationKey = preferredKey;
+                    if (selectedVariant == null) {
+                        java.util.Iterator<String> variants = translationMap.keys();
+                        while (variants.hasNext()) {
+                            selectedTranslationKey = variants.next();
+                            selectedVariant = translationMap.optJSONObject(selectedTranslationKey);
+                            if (selectedVariant != null) break;
+                        }
+                    }
+                    if (selectedVariant == null) continue;
+                    long mediaId = selectedVariant.optLong("id", -1L);
+                    if (mediaId <= 0L) continue;
+                    org.json.JSONObject episode = new org.json.JSONObject();
+                    episode.put("episode", episodeNumber);
+                    episode.put("id", mediaId);
+                    episode.put("translation", selectedVariant.optString("translation", ""));
+                    episode.put("translationId", selectedVariant.optInt("id_translation", -1));
+                    episode.put("translationKey", selectedTranslationKey);
+                    sortedEpisodes.put(episodeNumber, episode);
+                }
+                if (sortedEpisodes.isEmpty()) continue;
+                org.json.JSONArray episodes = new org.json.JSONArray();
+                org.json.JSONArray episodeNumbers = new org.json.JSONArray();
+                for (java.util.Map.Entry<Integer, org.json.JSONObject> entry : sortedEpisodes.entrySet()) {
+                    episodes.put(entry.getValue());
+                    episodeNumbers.put(entry.getKey());
+                }
+                org.json.JSONObject season = new org.json.JSONObject();
+                season.put("season", seasonNumber);
+                season.put("episodeCount", episodes.length());
+                season.put("episodeNumbers", episodeNumbers);
+                season.put("episodes", episodes);
+                sortedSeasons.put(seasonNumber, season);
+            }
+            org.json.JSONArray inventory = new org.json.JSONArray();
+            for (org.json.JSONObject season : sortedSeasons.values()) inventory.put(season);
+            if (inventory.length() == 0) throw new IllegalStateException("Alloha fileList has no playable episode IDs");
+            org.json.JSONObject result = new org.json.JSONObject();
+            result.put("seasons", inventory);
+            result.put("activeSeason", active == null ? 1 : active.optInt("seasons", 1));
+            result.put("activeEpisode", active == null ? 1 : active.optInt("episode", 1));
+            result.put("activeTranslationId", activeTranslationId);
+            result.put("token", android.net.Uri.parse(iframeUrl).getQueryParameter("token"));
+            result.put("refToken", extractNativeAllohaHtmlValue(html, "refToken"));
+            result.put("loadId", extractNativeAllohaHtmlValue(html, "loadId"));
+            result.put("iframeUrl", iframeUrl);
+            android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_FILELIST_OK seasons=" + inventory.length() +
+                    " active=" + result.optInt("activeSeason") + ":" + result.optInt("activeEpisode") +
+                    " activeTranslation=" + activeTranslationId);
+            return result;
         } finally {
             if (connection != null) connection.disconnect();
         }
     }
 
-    private org.json.JSONObject findNativeAllohaRecord(Object node, int depth) {
-        if (node == null || depth > 6) return null;
-        if (node instanceof org.json.JSONObject) {
-            org.json.JSONObject object = (org.json.JSONObject) node;
-            if (object.has("seasons")) return object;
-            java.util.Iterator<String> keys = object.keys();
-            while (keys.hasNext()) {
-                Object child = object.opt(keys.next());
-                org.json.JSONObject found = findNativeAllohaRecord(child, depth + 1);
-                if (found != null) return found;
-            }
-        } else if (node instanceof org.json.JSONArray) {
-            org.json.JSONArray array = (org.json.JSONArray) node;
-            for (int i = 0; i < array.length(); i++) {
-                org.json.JSONObject found = findNativeAllohaRecord(array.opt(i), depth + 1);
-                if (found != null) return found;
-            }
-        }
-        return null;
+    private String extractNativeAllohaHtmlValue(String html, String key) {
+        if (html == null || key == null) return "";
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("\\b" + java.util.regex.Pattern.quote(key) + "\\s*:\\s*'([^']*)'")
+                .matcher(html);
+        return matcher.find() ? matcher.group(1) : "";
     }
 
-    private void requestNativeAllohaSeasonInventory(String kpId, String title, int year, LinearLayout container) {
-        if (container == null || web == null) return;
-        String requestKey = (kpId == null ? "" : kpId) + "|" + (title == null ? "" : title) + "|" + year;
+    private String requestNativeAllohaEpisodeStream(long mediaId) throws Exception {
+        if (mediaId <= 0L || nativeAllohaFrameUrl.isEmpty() || nativeAllohaToken.isEmpty())
+            throw new IllegalStateException("Alloha episode request is missing player credentials");
+        android.net.Uri iframe = android.net.Uri.parse(nativeAllohaFrameUrl);
+        String host = iframe.getHost();
+        if (host == null || !(host.equalsIgnoreCase("quartz-as.stravers.live") ||
+                host.toLowerCase(java.util.Locale.ROOT).endsWith(".stravers.live")))
+            throw new IllegalStateException("Unexpected Alloha player host");
+        java.net.HttpURLConnection connection = null;
+        try {
+            URL endpoint = new URL(iframe.getScheme() + "://" + host + "/bnsi/movies/" + mediaId);
+            connection = (java.net.HttpURLConnection) endpoint.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(25000);
+            connection.setRequestProperty("Accept", "application/json, text/plain, */*");
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+            String userAgent = cachedWebViewUserAgent;
+            if (userAgent == null || userAgent.isEmpty())
+                userAgent = "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/158 Safari/537.36";
+            connection.setRequestProperty("User-Agent", userAgent);
+            connection.setRequestProperty("Referer", nativeAllohaFrameUrl);
+            connection.setRequestProperty("Origin", iframe.getScheme() + "://" + host);
+            try {
+                String cookie = android.webkit.CookieManager.getInstance().getCookie(nativeAllohaFrameUrl);
+                if (cookie != null && !cookie.isEmpty()) connection.setRequestProperty("Cookie", cookie);
+            } catch (Exception ignored) { }
+            StringBuilder form = new StringBuilder();
+            form.append("token=").append(java.net.URLEncoder.encode(nativeAllohaToken, "UTF-8"));
+            form.append("&av1=true&autoplay=1");
+            if (!nativeAllohaRefToken.isEmpty())
+                form.append("&_ref=").append(java.net.URLEncoder.encode(nativeAllohaRefToken, "UTF-8"));
+            if (!nativeAllohaLoadId.isEmpty())
+                form.append("&lid=").append(java.net.URLEncoder.encode(nativeAllohaLoadId, "UTF-8"));
+            form.append("&audio=&subtitle=");
+            byte[] body = form.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            connection.setFixedLengthStreamingMode(body.length);
+            try (java.io.OutputStream output = connection.getOutputStream()) { output.write(body); }
+            int code = connection.getResponseCode();
+            java.io.InputStream responseStream = code >= 200 && code < 300 ?
+                    connection.getInputStream() : connection.getErrorStream();
+            java.io.ByteArrayOutputStream responseBytes = new java.io.ByteArrayOutputStream();
+            if (responseStream != null) {
+                try (java.io.InputStream input = responseStream) {
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) responseBytes.write(buffer, 0, count);
+                }
+            }
+            if (code < 200 || code >= 300) throw new IllegalStateException("Alloha episode API HTTP " + code);
+            org.json.JSONObject response = new org.json.JSONObject(responseBytes.toString("UTF-8"));
+            org.json.JSONArray sources = response.optJSONArray("hlsSource");
+            if (sources == null || sources.length() == 0)
+                throw new IllegalStateException("Alloha episode response contains no HLS sources");
+            org.json.JSONObject source = null;
+            for (int i = 0; i < sources.length(); i++) {
+                org.json.JSONObject candidate = sources.optJSONObject(i);
+                if (candidate != null && candidate.optJSONObject("quality") != null) {
+                    source = candidate;
+                    break;
+                }
+            }
+            if (source == null) throw new IllegalStateException("Alloha HLS quality map is empty");
+            org.json.JSONObject quality = source.optJSONObject("quality");
+            String streamUrl = "";
+            String[] preferredQualities = {"1080", "720", "480", "360"};
+            for (String qualityName : preferredQualities) {
+                String candidate = quality.optString(qualityName, "");
+                if (!candidate.isEmpty()) {
+                    streamUrl = candidate.split("\\s+or\\s+", 2)[0].trim();
+                    if (!streamUrl.isEmpty()) break;
+                }
+            }
+            String lowerStreamUrl = streamUrl.toLowerCase(java.util.Locale.ROOT);
+            if (!(streamUrl.startsWith("https://") || streamUrl.startsWith("http://")) ||
+                    !(lowerStreamUrl.contains(".m3u8") || lowerStreamUrl.contains(".mpd")))
+                throw new IllegalStateException("Alloha response did not contain a usable HLS/DASH URL");
+            android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_EPISODE_STREAM_OK id=" + mediaId +
+                    " label=" + source.optString("label") + " qualities=" + quality.length());
+            return streamUrl;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void requestNativeAllohaSeasonInventory(String iframeUrl, LinearLayout container) {
+        if (container == null || web == null || iframeUrl == null || iframeUrl.isEmpty()) return;
+        String requestKey = iframeUrl;
         if (requestKey.equals(nativeAllohaApiRequestKey)) return;
         nativeAllohaApiRequestKey = requestKey;
         new Thread(() -> {
-            org.json.JSONArray inventory = new org.json.JSONArray();
+            org.json.JSONObject playerData = null;
             try {
-                String token = "04941a9a3ca3ac16e2b4327347bbc1";
-                org.json.JSONObject selected = null;
-                Exception kpFailure = null;
-                if (kpId != null && kpId.matches("\\d{4,}")) {
-                    try { selected = fetchNativeAllohaRecord("token=" + token + "&kp=" + kpId); }
-                    catch (Exception e) { kpFailure = e; }
-                    if (selected == null || !selected.has("seasons")) {
-                        android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_KP_LOOKUP_FAILED kp=" + kpId +
-                                " title=" + title + " reason=" + (kpFailure == null ? "record-without-seasons" : kpFailure.toString()));
-                        selected = null;
-                    }
-                } else {
-                    android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_KP_ID_MISSING title=" + title + " pageYear=" + year);
-                }
-                Exception nameFailure = null;
-                if (selected == null && title != null && !title.trim().isEmpty()) {
-                    String encoded = java.net.URLEncoder.encode(title.trim(), "UTF-8");
-                    try {
-                        selected = fetchNativeAllohaRecord("token=" + token + "&name=" + encoded);
-                        if (selected != null && !selected.has("seasons")) selected = null;
-                    } catch (Exception e) {
-                        nameFailure = e;
-                        android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_NAME_LOOKUP_FAILED title=" + title + " reason=" + e.toString());
-                    }
-                }
-                if (selected == null) throw new IllegalStateException("Alloha record not found; kp=" +
-                        (kpFailure == null ? "not-used-or-empty" : kpFailure.toString()) + "; name=" +
-                        (nameFailure == null ? "no-record-or-empty" : nameFailure.toString()));
-                Object rawSeasons = selected.opt("seasons");
-                if (rawSeasons == null) throw new IllegalStateException("Alloha response has no seasons");
-                java.util.ArrayList<org.json.JSONObject> seasonEntries = new java.util.ArrayList<>();
-                if (rawSeasons instanceof org.json.JSONObject) {
-                    org.json.JSONObject seasonMap = (org.json.JSONObject) rawSeasons;
-                    java.util.Iterator<String> seasonKeys = seasonMap.keys();
-                    while (seasonKeys.hasNext()) {
-                        String key = seasonKeys.next();
-                        org.json.JSONObject entry = new org.json.JSONObject();
-                        entry.put("key", key);
-                        entry.put("value", seasonMap.opt(key));
-                        seasonEntries.add(entry);
-                    }
-                } else if (rawSeasons instanceof org.json.JSONArray) {
-                    org.json.JSONArray seasonsArray = (org.json.JSONArray) rawSeasons;
-                    for (int i = 0; i < seasonsArray.length(); i++) {
-                        org.json.JSONObject entry = seasonsArray.optJSONObject(i);
-                        if (entry != null) seasonEntries.add(entry);
-                    }
-                } else {
-                    throw new IllegalStateException("Unsupported Alloha seasons type=" + rawSeasons.getClass().getSimpleName());
-                }
-                java.util.TreeMap<Integer, org.json.JSONArray> sortedInventory = new java.util.TreeMap<>();
-                for (org.json.JSONObject seasonEntry : seasonEntries) {
-                    String seasonKey = seasonEntry.optString("key",
-                            seasonEntry.optString("season", seasonEntry.optString("number", "")));
-                    int seasonNumber;
-                    try { seasonNumber = Integer.parseInt(seasonKey); } catch (Exception ignored) { continue; }
-                    org.json.JSONObject seasonValue = seasonEntry.optJSONObject("value");
-                    if (seasonValue == null) seasonValue = seasonEntry;
-                    Object rawEpisodes = seasonValue.opt("episodes");
-                    java.util.TreeSet<Integer> episodeSet = new java.util.TreeSet<>();
-                    if (rawEpisodes instanceof org.json.JSONObject) {
-                        org.json.JSONObject episodeMap = (org.json.JSONObject) rawEpisodes;
-                        java.util.Iterator<String> epKeys = episodeMap.keys();
-                        while (epKeys.hasNext()) {
-                            try { episodeSet.add(Integer.parseInt(epKeys.next())); } catch (Exception ignored) { }
-                        }
-                    } else if (rawEpisodes instanceof org.json.JSONArray) {
-                        org.json.JSONArray eps = (org.json.JSONArray) rawEpisodes;
-                        for (int i = 0; i < eps.length(); i++) {
-                            Object ep = eps.opt(i);
-                            int number = -1;
-                            if (ep instanceof org.json.JSONObject) {
-                                org.json.JSONObject epObj = (org.json.JSONObject) ep;
-                                Object keyValue = epObj.opt("key");
-                                if (keyValue != null) {
-                                    try { number = Integer.parseInt(String.valueOf(keyValue)); } catch (Exception ignored) { }
-                                }
-                                if (number < 1) number = epObj.optInt("episode", epObj.optInt("number", -1));
-                            } else {
-                                try { number = Integer.parseInt(String.valueOf(ep)); } catch (Exception ignored) { }
-                            }
-                            if (number > 0) episodeSet.add(number);
-                        }
-                    } else if (rawEpisodes instanceof Number) {
-                        int count = ((Number) rawEpisodes).intValue();
-                        for (int n = 1; n <= count; n++) episodeSet.add(n);
-                    }
-                    if (episodeSet.isEmpty()) continue;
-                    org.json.JSONArray episodeNumbers = new org.json.JSONArray();
-                    for (Integer number : episodeSet) episodeNumbers.put(number);
-                    sortedInventory.put(seasonNumber, episodeNumbers);
-                }
-                for (java.util.Map.Entry<Integer, org.json.JSONArray> season : sortedInventory.entrySet()) {
-                    org.json.JSONObject item = new org.json.JSONObject();
-                    item.put("season", season.getKey());
-                    item.put("episodeCount", season.getValue().length());
-                    item.put("episodeNumbers", season.getValue());
-                    item.put("url", "");
-                    inventory.put(item);
-                }
-                if (inventory.length() == 0) throw new IllegalStateException("Alloha seasons contain no episode lists");
-                android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_API_OK kp=" + selected.optString("id_kp") +
-                        " title=" + selected.optString("name") + " seasons=" + inventory.length());
+                playerData = fetchNativeAllohaPlayerFileList(iframeUrl);
             } catch (Exception e) {
-                android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_API_FAILED kp=" + kpId + " title=" + title, e);
+                android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_FILELIST_FAILED reason=" + e);
             }
-            final String inventoryJson = inventory.toString();
-            final boolean failed = inventory.length() == 0;
+            final org.json.JSONObject finalData = playerData;
+            final boolean failed = finalData == null || finalData.optJSONArray("seasons") == null ||
+                    finalData.optJSONArray("seasons").length() == 0;
             runOnUiThread(() -> {
-                if (failed) nativeAllohaApiRequestKey = "";
                 if (web == null || container.getParent() == null) return;
-                String updateJs = "(function(){window.__rfNativeApiSeasons=" + inventoryJson +
-                        ";window.__rfNativeApiFailed=" + failed + ";window.__rfNativeApiRequested=true;return true;})()";
+                if (failed) nativeAllohaApiRequestKey = "";
+                if (!failed) {
+                    nativeAllohaFrameUrl = finalData.optString("iframeUrl", iframeUrl);
+                    nativeAllohaToken = finalData.optString("token", "");
+                    nativeAllohaRefToken = finalData.optString("refToken", "");
+                    nativeAllohaLoadId = finalData.optString("loadId", "");
+                }
+                String dataJson = failed ? "null" : finalData.toString();
+                String updateJs = "(function(){var d=" + dataJson + ";" +
+                        "window.__rfNativeApiSeasons=d?d.seasons:null;" +
+                        "window.__rfNativeApiActiveSeason=d?d.activeSeason:0;" +
+                        "window.__rfNativeApiActiveEpisode=d?d.activeEpisode:0;" +
+                        "window.__rfNativeApiFailed=" + failed + ";" +
+                        "window.__rfNativeApiRequested=true;return true;})()";
                 web.evaluateJavascript(updateJs, result -> loadNativePlayerFrameButtons(container, 0));
             });
-        }, "RuFilmTV-AllohaCatalog").start();
+        }, "RuFilmTV-AllohaFileList").start();
     }
 
     private void showNativeFilmSourceDialog() {
@@ -482,8 +532,7 @@ methods = r'''
                     org.json.JSONObject f = frames.optJSONObject(i);
                     if (f == null || !f.optBoolean("alloha", false)) continue;
                     if (f.optBoolean("apiRequestNeeded", false)) {
-                        requestNativeAllohaSeasonInventory(f.optString("kpId", ""),
-                                f.optString("seriesTitle", ""), f.optInt("seriesYear", 0), container);
+                        requestNativeAllohaSeasonInventory(f.optString("src", ""), container);
                         return;
                     }
                     if (f.optBoolean("seasonLoading", false)) seasonLoading = true;
@@ -580,23 +629,40 @@ methods = r'''
                                     }
                                 }
                                 java.util.ArrayList<Integer> episodeIds = new java.util.ArrayList<>();
-                                if (episodeNumbers != null) {
-                                    for (int ei = 0; ei < episodeNumbers.length(); ei++) {
-                                        int n = episodeNumbers.optInt(ei, -1);
-                                        if (n > 0) episodeIds.add(n);
+                                java.util.ArrayList<Long> mediaIds = new java.util.ArrayList<>();
+                                org.json.JSONArray episodeItems = null;
+                                for (org.json.JSONObject seasonItem : seasonItems) {
+                                    if (seasonItem.optInt("season", -1) == selectedSeason[0]) {
+                                        episodeItems = seasonItem.optJSONArray("episodes");
+                                        break;
+                                    }
+                                }
+                                if (episodeItems != null) {
+                                    for (int ei = 0; ei < episodeItems.length(); ei++) {
+                                        org.json.JSONObject episodeItem = episodeItems.optJSONObject(ei);
+                                        if (episodeItem == null) continue;
+                                        int number = episodeItem.optInt("episode", -1);
+                                        long mediaId = episodeItem.optLong("id", -1L);
+                                        if (number > 0 && mediaId > 0L) {
+                                            episodeIds.add(number);
+                                            mediaIds.add(mediaId);
+                                        }
                                     }
                                 }
                                 if (episodeIds.isEmpty()) {
-                                    for (int n = 1; n <= selectedCount[0]; n++) episodeIds.add(n);
+                                    Toast.makeText(this, "У этого сезона нет идентификаторов серий плеера", Toast.LENGTH_LONG).show();
+                                    return;
                                 }
                                 String[] labels = new String[episodeIds.size()];
                                 for (int epIndex = 0; epIndex < episodeIds.size(); epIndex++) labels[epIndex] = "Серия " + episodeIds.get(epIndex);
                                 final java.util.ArrayList<Integer> selectableEpisodeIds = episodeIds;
+                                final java.util.ArrayList<Long> selectableMediaIds = mediaIds;
                                 new AlertDialog.Builder(this).setTitle("Сезон " + selectedSeason[0] + " — выберите серию")
                                     .setItems(labels, (dialog, which) -> {
                                         int selectedEpisode = selectableEpisodeIds.get(which);
+                                        long selectedMediaId = selectableMediaIds.get(which);
                                         episodeButton.setText("СЕРИЯ " + selectedEpisode + "  ▾");
-                                        startNativeAllohaEpisode(index, selectedSeason[0], selectedEpisode);
+                                        startNativeAllohaEpisode(index, selectedSeason[0], selectedEpisode, selectedMediaId);
                                     }).setNegativeButton("Закрыть", null).show();
                             });
                         } else {
@@ -625,6 +691,12 @@ methods = r'''
                 }
                 horizontal.addView(buttons);
                 section.addView(horizontal);
+                for (int childIndex = container.getChildCount() - 1; childIndex >= 0; childIndex--) {
+                    View existing = container.getChildAt(childIndex);
+                    if ("rf-native-alloha-chooser".equals(existing.getTag())) container.removeViewAt(childIndex);
+                }
+                section.setTag("rf-native-alloha-chooser");
+                nativeEpisodeOptionsView = section;
                 container.addView(section);
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER frames=" + frames.length() + " data=" + payload);
             } catch (Exception e) {
@@ -633,29 +705,34 @@ methods = r'''
         }));
     }
 
-    private void startNativeAllohaEpisode(int frameIndex, int season, int episode) {
-        if (web == null || frameIndex < 0 || season < 1 || episode < 1) return;
+    private void startNativeAllohaEpisode(int frameIndex, int season, int episode, long mediaId) {
+        if (mediaId <= 0L || nativeAllohaFrameUrl.isEmpty()) {
+            Toast.makeText(this, "Не найден ID серии в оригинальном плеере", Toast.LENGTH_LONG).show();
+            return;
+        }
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider("AllohaTV");
         armMxPlayIntent();
-        final String js = "(function(idx,season,episode){try{" +
-          "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
-          "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
-          "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
-          "if(!u.searchParams.has('token_movie')&&!/alloha|stravers|quartz/i.test(u.hostname))return 'not-alloha';" +
-          "u.searchParams.set('season',String(season));u.searchParams.set('episode',String(episode));u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');" +
-          "f.src=u.toString();return 'selected:'+season+':'+episode;" +
-          "}catch(e){return 'error:'+String(e);}})("+frameIndex+","+season+","+episode+")";
-        web.evaluateJavascript(js, result -> {
-            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ALLOHA_EPISODE season=" + season + " episode=" + episode + " result=" + result);
-            if (result == null || !result.contains("selected:")) {
-                mxPlayIntentUntil = 0L;
-                Toast.makeText(this, "Не удалось выбрать серию AllohaTV", Toast.LENGTH_LONG).show();
-            } else {
-                selectedNativeEpisodeLabel = season + " сезон, " + episode + " серия";
-                Toast.makeText(this, "Запускаем " + selectedNativeEpisodeLabel + "…", Toast.LENGTH_SHORT).show();
+        selectedNativeEpisodeLabel = season + " сезон, " + episode + " серия";
+        Toast.makeText(this, "Получаем поток: " + selectedNativeEpisodeLabel + "…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                String streamUrl = requestNativeAllohaEpisodeStream(mediaId);
+                runOnUiThread(() -> {
+                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ALLOHA_EPISODE_READY season=" + season +
+                            " episode=" + episode + " id=" + mediaId);
+                    captureMxMedia(streamUrl, nativeAllohaFrameUrl, cachedWebViewUserAgent);
+                });
+            } catch (Exception e) {
+                android.util.Log.e("RuFilmTV-DIAG", "NATIVE_ALLOHA_EPISODE_FAILED season=" + season +
+                        " episode=" + episode + " id=" + mediaId, e);
+                runOnUiThread(() -> {
+                    mxPlayIntentUntil = 0L;
+                    mxOfferTriggered = false;
+                    Toast.makeText(this, "Не удалось получить поток выбранной серии AllohaTV", Toast.LENGTH_LONG).show();
+                });
             }
-        });
+        }, "RuFilmTV-AllohaEpisode").start();
     }
 
     private void startNativeFrameSource(int frameIndex, String provider) {
@@ -720,7 +797,8 @@ methods = r'''
                     addNativeSelectorOptions(section, episodeSelector, "episode");
                 }
                 if (section.getChildCount() > 0) {
-                    nativeEpisodeOptionsView = section;
+                    if (nativeEpisodeOptionsView == null || !"rf-native-alloha-chooser".equals(nativeEpisodeOptionsView.getTag()))
+                        nativeEpisodeOptionsView = section;
                     container.addView(section);
                 }
             } catch (Exception e) {
