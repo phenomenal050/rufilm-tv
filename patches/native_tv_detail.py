@@ -732,46 +732,29 @@ methods = r'''
     }
 
     private void startNativeAllohaEpisode(int frameIndex, int season, int episode, long mediaId) {
-        if (web == null || mediaId <= 0L || nativeAllohaFrameUrl.isEmpty() || nativeAllohaToken.isEmpty()) {
-            Toast.makeText(this, "Не найден контекст выбранной серии AllohaTV", Toast.LENGTH_LONG).show();
-            return;
-        }
+        if (web == null || frameIndex < 0 || season < 1 || episode < 1) return;
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider("AllohaTV");
         armMxPlayIntent();
-        selectedNativeEpisodeLabel = season + " сезон, " + episode + " серия";
-        Toast.makeText(this, "Получаем поток: " + selectedNativeEpisodeLabel + "…", Toast.LENGTH_SHORT).show();
-
-        // Execute the episode request inside the actual Alloha iframe. This preserves
-        // the iframe's browser cookies, full Referer, Fetch Metadata and WebView TLS stack.
-        final String iframeLiteral = org.json.JSONObject.quote(nativeAllohaFrameUrl);
-        final String tokenLiteral = org.json.JSONObject.quote(nativeAllohaToken);
-        final String refLiteral = org.json.JSONObject.quote(nativeAllohaRefToken);
-        final String lidLiteral = org.json.JSONObject.quote(nativeAllohaLoadId);
-        final String js = "(function(){try{" +
-                "var expected=new URL(" + iframeLiteral + ",location.href);" +
-                "var token=" + tokenLiteral + ",frames=[].slice.call(document.querySelectorAll('iframe'));" +
-                "var f=frames.find(function(x){try{var u=new URL(x.src||x.getAttribute('data-src')||'',location.href);" +
-                "return u.origin===expected.origin&&u.searchParams.get('token')===token&&" +
-                "u.searchParams.get('token_movie')===expected.searchParams.get('token_movie');}catch(e){return false;}});" +
-                "if(!f&&" + frameIndex + ">=0)f=frames[" + frameIndex + "];" +
-                "if(!f||!f.contentWindow)return false;" +
-                "f.contentWindow.postMessage({__rfAllohaEpisodeRequest:true,mediaId:" + mediaId +
-                ",token:token,refToken:" + refLiteral + ",loadId:" + lidLiteral +
-                ",season:" + season + ",episode:" + episode + "},expected.origin);" +
-                "return true;}catch(e){return false;}})()";
-        web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
-            if (!"true".equals(raw)) {
+        final String js = "(function(idx,season,episode){try{" +
+          "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+          "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
+          "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
+          "if(!u.searchParams.has('token_movie')&&!/alloha|stravers|quartz/i.test(u.hostname))return 'not-alloha';" +
+          "u.searchParams.set('season',String(season));u.searchParams.set('episode',String(episode));" +
+          "f.src=u.toString();return 'selected:'+season+':'+episode;" +
+          "}catch(e){return 'error:'+String(e);}})("+frameIndex+","+season+","+episode+")";
+        web.evaluateJavascript(js, result -> {
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ALLOHA_EPISODE season=" + season + " episode=" + episode + " result=" + result);
+            if (result == null || !result.contains("selected:")) {
                 mxPlayIntentUntil = 0L;
                 mxOfferTriggered = false;
-                android.util.Log.w("RuFilmTV-DIAG", "ALLOHA_BROWSER_FETCH_NOT_DISPATCHED season=" +
-                        season + " episode=" + episode + " id=" + mediaId);
-                Toast.makeText(this, "Не удалось передать выбор серии в плеер AllohaTV", Toast.LENGTH_LONG).show();
-                return;
+                Toast.makeText(this, "Не удалось выбрать серию AllohaTV", Toast.LENGTH_LONG).show();
+            } else {
+                selectedNativeEpisodeLabel = season + " сезон, " + episode + " серия";
+                Toast.makeText(this, "Запускаем " + selectedNativeEpisodeLabel + "…", Toast.LENGTH_SHORT).show();
             }
-            android.util.Log.i("RuFilmTV-DIAG", "ALLOHA_BROWSER_FETCH_DISPATCHED season=" +
-                    season + " episode=" + episode + " id=" + mediaId);
-        }));
+        });
     }
 
     private void startNativeFrameSource(int frameIndex, String provider) {
