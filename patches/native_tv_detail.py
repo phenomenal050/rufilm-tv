@@ -103,31 +103,37 @@ methods = r'''
             if (!"success".equalsIgnoreCase(response.optString("status")))
                 throw new IllegalStateException("API status=" + response.optString("status"));
             Object raw = response.opt("data");
-            if (raw instanceof org.json.JSONObject) {
-                org.json.JSONObject obj = (org.json.JSONObject) raw;
-                if (obj.has("seasons")) return obj;
-                Object nested = obj.opt("data");
-                if (nested instanceof org.json.JSONObject && ((org.json.JSONObject) nested).has("seasons"))
-                    return (org.json.JSONObject) nested;
-                for (String key : new String[]{"results", "items", "list"}) {
-                    Object list = obj.opt(key);
-                    if (list instanceof org.json.JSONArray && ((org.json.JSONArray) list).length() > 0)
-                        return ((org.json.JSONArray) list).optJSONObject(0);
-                }
-                return obj;
-            }
-            if (raw instanceof org.json.JSONArray) {
-                org.json.JSONArray array = (org.json.JSONArray) raw;
-                for (int i = 0; i < array.length(); i++) {
-                    org.json.JSONObject candidate = array.optJSONObject(i);
-                    if (candidate != null && candidate.has("seasons")) return candidate;
-                }
-            }
+            org.json.JSONObject record = findNativeAllohaRecord(raw, 0);
+            if (record != null) return record;
             if (response.has("seasons")) return response;
-            throw new IllegalStateException("No series record in API response");
+            String shape = raw instanceof org.json.JSONObject
+                    ? "objectKeys=" + ((org.json.JSONObject) raw).names()
+                    : (raw == null ? "data=null" : "dataType=" + raw.getClass().getSimpleName());
+            throw new IllegalStateException("No series record in API response; " + shape);
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    private org.json.JSONObject findNativeAllohaRecord(Object node, int depth) {
+        if (node == null || depth > 6) return null;
+        if (node instanceof org.json.JSONObject) {
+            org.json.JSONObject object = (org.json.JSONObject) node;
+            if (object.has("seasons")) return object;
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                Object child = object.opt(keys.next());
+                org.json.JSONObject found = findNativeAllohaRecord(child, depth + 1);
+                if (found != null) return found;
+            }
+        } else if (node instanceof org.json.JSONArray) {
+            org.json.JSONArray array = (org.json.JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                org.json.JSONObject found = findNativeAllohaRecord(array.opt(i), depth + 1);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private void requestNativeAllohaSeasonInventory(String kpId, String title, int year, LinearLayout container) {
@@ -166,51 +172,75 @@ methods = r'''
                 if (selected == null) throw new IllegalStateException("Alloha record not found; kp=" +
                         (kpFailure == null ? "not-used-or-empty" : kpFailure.toString()) + "; name=" +
                         (nameFailure == null ? "no-record-or-empty" : nameFailure.toString()));
-                org.json.JSONObject seasonMap = selected.optJSONObject("seasons");
-                if (seasonMap == null) throw new IllegalStateException("Alloha response has no seasons object");
-                java.util.ArrayList<Integer> seasonNumbers = new java.util.ArrayList<>();
-                java.util.Iterator<String> keys = seasonMap.keys();
-                while (keys.hasNext()) {
-                    String key = keys.next();
-                    try { seasonNumbers.add(Integer.parseInt(key)); } catch (Exception ignored) { }
+                Object rawSeasons = selected.opt("seasons");
+                if (rawSeasons == null) throw new IllegalStateException("Alloha response has no seasons");
+                java.util.ArrayList<org.json.JSONObject> seasonEntries = new java.util.ArrayList<>();
+                if (rawSeasons instanceof org.json.JSONObject) {
+                    org.json.JSONObject seasonMap = (org.json.JSONObject) rawSeasons;
+                    java.util.Iterator<String> seasonKeys = seasonMap.keys();
+                    while (seasonKeys.hasNext()) {
+                        String key = seasonKeys.next();
+                        org.json.JSONObject entry = new org.json.JSONObject();
+                        entry.put("key", key);
+                        entry.put("value", seasonMap.opt(key));
+                        seasonEntries.add(entry);
+                    }
+                } else if (rawSeasons instanceof org.json.JSONArray) {
+                    org.json.JSONArray seasonsArray = (org.json.JSONArray) rawSeasons;
+                    for (int i = 0; i < seasonsArray.length(); i++) {
+                        org.json.JSONObject entry = seasonsArray.optJSONObject(i);
+                        if (entry != null) seasonEntries.add(entry);
+                    }
+                } else {
+                    throw new IllegalStateException("Unsupported Alloha seasons type=" + rawSeasons.getClass().getSimpleName());
                 }
-                java.util.Collections.sort(seasonNumbers);
-                for (Integer seasonNumber : seasonNumbers) {
-                    org.json.JSONObject seasonNode = seasonMap.optJSONObject(String.valueOf(seasonNumber));
-                    if (seasonNode == null) continue;
-                    Object rawEpisodes = seasonNode.opt("episodes");
-                    org.json.JSONArray episodeNumbers = new org.json.JSONArray();
+                java.util.TreeMap<Integer, org.json.JSONArray> sortedInventory = new java.util.TreeMap<>();
+                for (org.json.JSONObject seasonEntry : seasonEntries) {
+                    String seasonKey = seasonEntry.optString("key",
+                            seasonEntry.optString("season", seasonEntry.optString("number", "")));
+                    int seasonNumber;
+                    try { seasonNumber = Integer.parseInt(seasonKey); } catch (Exception ignored) { continue; }
+                    org.json.JSONObject seasonValue = seasonEntry.optJSONObject("value");
+                    if (seasonValue == null) seasonValue = seasonEntry;
+                    Object rawEpisodes = seasonValue.opt("episodes");
+                    org.json.TreeSet<Integer> episodeSet = new org.json.TreeSet<>();
                     if (rawEpisodes instanceof org.json.JSONObject) {
-                        java.util.ArrayList<Integer> nums = new java.util.ArrayList<>();
-                        java.util.Iterator<String> epKeys = ((org.json.JSONObject) rawEpisodes).keys();
+                        org.json.JSONObject episodeMap = (org.json.JSONObject) rawEpisodes;
+                        java.util.Iterator<String> epKeys = episodeMap.keys();
                         while (epKeys.hasNext()) {
-                            String key = epKeys.next();
-                            try { nums.add(Integer.parseInt(key)); } catch (Exception ignored) { }
+                            try { episodeSet.add(Integer.parseInt(epKeys.next())); } catch (Exception ignored) { }
                         }
-                        java.util.Collections.sort(nums);
-                        for (Integer n : nums) episodeNumbers.put(n);
                     } else if (rawEpisodes instanceof org.json.JSONArray) {
                         org.json.JSONArray eps = (org.json.JSONArray) rawEpisodes;
                         for (int i = 0; i < eps.length(); i++) {
                             Object ep = eps.opt(i);
+                            int number = -1;
                             if (ep instanceof org.json.JSONObject) {
                                 org.json.JSONObject epObj = (org.json.JSONObject) ep;
-                                int n = epObj.optInt("episode", epObj.optInt("number", i + 1));
-                                if (n > 0) episodeNumbers.put(n);
+                                Object keyValue = epObj.opt("key");
+                                if (keyValue != null) {
+                                    try { number = Integer.parseInt(String.valueOf(keyValue)); } catch (Exception ignored) { }
+                                }
+                                if (number < 1) number = epObj.optInt("episode", epObj.optInt("number", -1));
                             } else {
-                                try { int n = Integer.parseInt(String.valueOf(ep)); if (n > 0) episodeNumbers.put(n); }
-                                catch (Exception ignored) { if (i >= 0) episodeNumbers.put(i + 1); }
+                                try { number = Integer.parseInt(String.valueOf(ep)); } catch (Exception ignored) { }
                             }
+                            if (number > 0) episodeSet.add(number);
                         }
                     } else if (rawEpisodes instanceof Number) {
                         int count = ((Number) rawEpisodes).intValue();
-                        for (int n = 1; n <= count; n++) episodeNumbers.put(n);
+                        for (int n = 1; n <= count; n++) episodeSet.add(n);
                     }
-                    if (episodeNumbers.length() == 0) continue;
+                    if (episodeSet.isEmpty()) continue;
+                    org.json.JSONArray episodeNumbers = new org.json.JSONArray();
+                    for (Integer number : episodeSet) episodeNumbers.put(number);
+                    sortedInventory.put(seasonNumber, episodeNumbers);
+                }
+                for (java.util.Map.Entry<Integer, org.json.JSONArray> season : sortedInventory.entrySet()) {
                     org.json.JSONObject item = new org.json.JSONObject();
-                    item.put("season", seasonNumber);
-                    item.put("episodeCount", episodeNumbers.length());
-                    item.put("episodeNumbers", episodeNumbers);
+                    item.put("season", season.getKey());
+                    item.put("episodeCount", season.getValue().length());
+                    item.put("episodeNumbers", season.getValue());
                     item.put("url", "");
                     inventory.put(item);
                 }
@@ -223,6 +253,7 @@ methods = r'''
             final String inventoryJson = inventory.toString();
             final boolean failed = inventory.length() == 0;
             runOnUiThread(() -> {
+                if (failed) nativeAllohaApiRequestKey = "";
                 if (web == null || container.getParent() == null) return;
                 String updateJs = "(function(){window.__rfNativeApiSeasons=" + inventoryJson +
                         ";window.__rfNativeApiFailed=" + failed + ";window.__rfNativeApiRequested=true;return true;})()";
