@@ -403,6 +403,7 @@ methods = r'''
 
     private void loadNativePlayerFrameButtons(LinearLayout container, int attempt) {
         if (container == null || web == null) return;
+        if (attempt == 0) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SCAN start attached=" + (container.getParent() != null));
         final String js = "(function(){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var body=(root.innerText||'').replace(/\\s+/g,' '),cm=body.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||body.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i),sm=body.match(/(\\d+)\\s*сезон/i);" +
@@ -428,6 +429,7 @@ methods = r'''
           "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
+            if (attempt == 0) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SCAN_RESULT " + (raw == null ? "null" : raw));
             if (container.getParent() == null) {
                 if (attempt < 20) {
                     container.postDelayed(() -> loadNativePlayerFrameButtons(container, attempt + 1), 150L);
@@ -836,8 +838,6 @@ methods = r'''
             }
         });
         page.addView(hero, new LinearLayout.LayoutParams(-1, -2));
-        loadNativeEpisodeButtons(page);
-        loadNativePlayerFrameButtons(page);
         if (!description.isEmpty()) {
             TextView heading = text("О ФИЛЬМЕ", 14, Color.WHITE, true);
             heading.setPadding(0, dp(24), 0, dp(8));
@@ -847,6 +847,16 @@ methods = r'''
             page.addView(synopsis);
         }
         nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        // Start WebView scans only after the native detail hierarchy is attached.
+        scroll.post(() -> {
+            if (nativeFilmDetailLayer == null || scroll.getParent() != nativeFilmDetailLayer || page.getParent() != scroll) {
+                android.util.Log.w("RuFilmTV-DIAG", "NATIVE_DETAIL_SCAN skipped: detail hierarchy not attached");
+                return;
+            }
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_DETAIL_SCAN start attached=true");
+            loadNativeEpisodeButtons(page);
+            loadNativePlayerFrameButtons(page);
+        });
         if (posterUrl.startsWith("https://") || posterUrl.startsWith("http://")) {
             final String detailPosterUrl = posterUrl;
             catalogImagePool.execute(() -> {
