@@ -609,9 +609,16 @@ methods = r'''
                         }
                         if (!availableSeasons.isEmpty()) {
                             final java.util.ArrayList<org.json.JSONObject> seasonItems = availableSeasons;
-                            final int[] selectedSeason = {season};
-                            final int[] selectedCount = {episodeCount};
-                            Button seasonButton = button("СЕЗОН " + season + "  ▾", true);
+                            org.json.JSONObject initialSeason = seasonItems.get(0);
+                            for (org.json.JSONObject candidate : seasonItems) {
+                                if (candidate.optInt("season", -1) == season) {
+                                    initialSeason = candidate;
+                                    break;
+                                }
+                            }
+                            final int[] selectedSeason = {initialSeason.optInt("season", 1)};
+                            final int[] selectedCount = {initialSeason.optInt("episodeCount", 0)};
+                            Button seasonButton = button("СЕЗОН " + selectedSeason[0] + "  ▾", true);
                             Button episodeButton = button("ВЫБРАТЬ СЕРИЮ  ▾", false);
                             seasonButton.setTextSize(13);
                             episodeButton.setTextSize(13);

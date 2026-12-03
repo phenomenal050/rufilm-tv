@@ -772,9 +772,23 @@ public class NativePlayerActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (event == null || player == null || remoteDialogVisible)
             return super.dispatchKeyEvent(event);
-        if (event.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event);
-
         int key = event.getKeyCode();
+        // Remote timeline keys seek directly; touch dragging keeps its existing listener.
+        if (controlsVisible && timelineSeek != null && timelineSeek.hasFocus() &&
+                (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                long duration = player.getDuration();
+                if (duration > 0L && duration != C.TIME_UNSET && player.isCurrentMediaItemSeekable()) {
+                    remoteSeekBy(key == KeyEvent.KEYCODE_DPAD_LEFT ? -10000L : 10000L);
+                    long position = player.getCurrentPosition();
+                    timelineSeek.setProgress((int)Math.min(1000L, position * 1000L / duration));
+                    currentTimeText.setText(formatTime(position));
+                }
+                showAssistantControls();
+            }
+            return true;
+        }
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event);
         switch (key) {
             case KeyEvent.KEYCODE_MEDIA_REWIND:
                 remoteSeekBy(-10000L); showAssistantControls(); return true;
