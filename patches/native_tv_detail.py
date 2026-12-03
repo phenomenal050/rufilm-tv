@@ -297,7 +297,9 @@ methods = r'''
     private void requestNativeAllohaSeasonInventory(String iframeUrl, LinearLayout container) {
         if (container == null || web == null || iframeUrl == null || iframeUrl.isEmpty()) return;
         String requestKey = iframeUrl;
-        if (requestKey.equals(nativeAllohaApiRequestKey)) return;
+        // The JavaScript page state is recreated on navigation. Do not keep a
+        // successful iframe URL as a permanent dedupe key: the same Alloha
+        // iframe can be opened again and needs a fresh inventory fetch.
         nativeAllohaApiRequestKey = requestKey;
         new Thread(() -> {
             org.json.JSONObject playerData = null;
