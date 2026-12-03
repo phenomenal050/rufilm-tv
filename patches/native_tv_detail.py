@@ -212,6 +212,11 @@ methods = r'''
             connection.setReadTimeout(25000);
             connection.setRequestProperty("Accept", "*/*");
             connection.setRequestProperty("X-Requested-With", "XMLHttpRequest");
+            // Match the browser fetch metadata observed in the successful Alloha HAR.
+            // The player endpoint may return an HTML 404 when these same-origin headers are absent.
+            connection.setRequestProperty("Sec-Fetch-Dest", "empty");
+            connection.setRequestProperty("Sec-Fetch-Mode", "cors");
+            connection.setRequestProperty("Sec-Fetch-Site", "same-origin");
             connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
             String userAgent = cachedWebViewUserAgent;
             if (userAgent == null || userAgent.isEmpty())
