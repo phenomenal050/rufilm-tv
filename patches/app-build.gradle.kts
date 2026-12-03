@@ -22,8 +22,8 @@ android {
         applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
-        versionCode = 231
-        versionName = "4.3.14"
+        versionCode = 232
+        versionName = "4.3.15"
     }
 
     if (hasStableSigning) {
@@ -58,6 +58,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
 }
 
-// Native test build: separate package ID and dedicated signing key.\n// Stable RuFilmTV (tv.rufilm.app) remains untouched.
+// Native test build: separate package ID and dedicated signing key.
+// Stable RuFilmTV (tv.rufilm.app) remains untouched.
 
 // Rebuild after correcting the native film detail patch template.
