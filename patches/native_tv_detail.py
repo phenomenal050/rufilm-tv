@@ -222,7 +222,7 @@ methods = r'''
             if (userAgent == null || userAgent.isEmpty())
                 userAgent = "Mozilla/5.0 (Linux; Android 11; Android TV) AppleWebKit/537.36 Chrome/158 Safari/537.36";
             connection.setRequestProperty("User-Agent", userAgent);
-            connection.setRequestProperty("Referer", nativeAllohaFrameUrl);
+            // The original Alloha player sends the origin root as Referer, not the iframe URL with tokens.\n            connection.setRequestProperty("Referer", iframe.getScheme() + "://" + host + "/");
             connection.setRequestProperty("Origin", iframe.getScheme() + "://" + host);
             try {
                 String cookie = android.webkit.CookieManager.getInstance().getCookie(nativeAllohaFrameUrl);
