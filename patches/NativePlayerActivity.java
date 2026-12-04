@@ -568,6 +568,26 @@ public class NativePlayerActivity extends Activity {
                             " sampleRate=" + format.sampleRate);
                     }
                 }
+                // The progressive merged period publishes its track groups
+                // only after its children have prepared. Check actual supported
+                // sample formats before waiting for decoder output or READY.
+                // Ignore empty transition groups and ordinary standalone sources.
+                if (!vkValidationToken.isEmpty() && vkDataSourceFactory != null &&
+                        !startPositionApplied && !vkTrackValidationFailed &&
+                        !tracks.getGroups().isEmpty() && player != null && !playerReleased) {
+                    boolean videoSupported = false;
+                    for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
+                        if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+                        for (int i = 0; i < group.length; i++)
+                            if (group.isTrackSupported(i)) videoSupported = true;
+                    }
+                    android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_EARLY_TRACK_CHECK audio="+
+                        (supportedAudioTracks > 0)+" video="+videoSupported);
+                    if (supportedAudioTracks == 0 || !videoSupported) {
+                        queueVkSourceRecovery("early-invalid-tracks", supportedAudioTracks == 0);
+                        return;
+                    }
+                }
                 if (vkAudioHandoff && !vkAudioRecoveryAttempted && supportedAudioTracks > 0 &&
                         selectedAudioTracks == 0) scheduleVkAudioCheck();
                 android.util.Log.i("RuFilmTV-DIAG", "Media3 audio tracks=" + audioTracks +
