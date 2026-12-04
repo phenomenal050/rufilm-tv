@@ -49,6 +49,11 @@ java = r"""
                         if (data == null || data.length() > 1200000) return;
                         org.json.JSONObject payload = new org.json.JSONObject(data);
                         String kind = payload.optString("kind", "");
+                        if ("vgtrk-selected-hls".equals(kind)) {
+                            if (isMainFrame || !"player.smotrim.ru".equalsIgnoreCase(sourceOrigin.getHost())) return;
+                            onNativeVgtrkManifest(payload.optString("url", ""), payload.optString("selection", ""));
+                            return;
+                        }
                         if ("alloha-episode-error".equals(kind)) {
                             String sourceHost = sourceOrigin.getHost();
                             if (sourceHost == null || !(sourceHost.equalsIgnoreCase("quartz-as.stravers.live") ||
@@ -145,7 +150,17 @@ java = r"""
                 "}).catch(function(err){try{var bridge=window.RuFilmCapture;if(bridge&&bridge.postMessage)bridge.postMessage(JSON.stringify({" +
                 "kind:'alloha-episode-error',error:String(err&&err.message||err).slice(0,160)}));}catch(x){}});" +
                 "}catch(x){}},true); }catch(e){}})();";
-            WebViewCompat.addDocumentStartJavaScript(target, js + allohaEpisodeJs, Collections.singleton("*"));
+            String vgtrkJs =
+                "(function(){try{if(location.hostname!=='player.smotrim.ru'||window.__rfVgtrkHlsInstalled)return;" +
+                "window.__rfVgtrkHlsInstalled=true;var master='',selection='';" +
+                "function send(){if(!master||!selection)return;try{var b=window.RuFilmCapture;if(b&&b.postMessage)b.postMessage(JSON.stringify({kind:'vgtrk-selected-hls',url:master,selection:selection}));}catch(e){}}" +
+                "function remember(url,body){try{var u=new URL(url,location.href);if(u.protocol!=='https:'||u.hostname!=='vod.smotrim.ru'||!u.pathname.toLowerCase().endsWith('.m3u8'))return;" +
+                "if(typeof body!=='string'||body.indexOf('#EXTM3U')!==0||body.indexOf('#EXT-X-STREAM-INF:')<0||body.indexOf('#EXT-X-SESSION-KEY:')>=0)return;master=u.href;send();}catch(e){}}" +
+                "window.addEventListener('message',function(e){try{if(e.source!==parent||new URL(e.origin).hostname!=='rufilmtv.tv')return;var d=e.data||{};if(typeof d.__rfVgtrkSelection!=='string'||d.__rfVgtrkSelection.length!==36)return;selection=d.__rfVgtrkSelection;send();}catch(x){}});" +
+                "var oldFetch=window.fetch;if(oldFetch)window.fetch=function(){return oldFetch.apply(this,arguments).then(function(r){try{var u=new URL(r.url,location.href);if(r.ok&&u.hostname==='vod.smotrim.ru'&&u.pathname.toLowerCase().endsWith('.m3u8'))r.clone().text().then(function(t){remember(r.url,t);}).catch(function(){});}catch(e){}return r;});};" +
+                "var oldOpen=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(){this.addEventListener('load',function(){try{if(this.status>=200&&this.status<300&&(!this.responseType||this.responseType==='text'))remember(this.responseURL,this.responseText);}catch(e){}});return oldOpen.apply(this,arguments);};" +
+                "}catch(e){}})();";
+            WebViewCompat.addDocumentStartJavaScript(target, js + allohaEpisodeJs + vgtrkJs, Collections.singleton("*"));
             android.util.Log.i("RuFilmMX", "Cross-frame WebSocket/media capture installed");
         } catch (Exception e) {
             android.util.Log.e("RuFilmMX", "Cross-frame capture installation failed", e);

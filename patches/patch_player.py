@@ -16,6 +16,8 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile long mxPlayIntentUntil = 0L;
     private volatile boolean mxOfferTriggered = false;
     private volatile String nativeSelectedProvider = "";
+    private volatile String nativeVgtrkSelectionToken = "";
+    private String nativeVgtrkSelectionPage = "";
     private final Object mediaCaptureLock = new Object();
     private String capturedMediaUrl = null;
     private String capturedMediaReferer = null;
@@ -46,6 +48,10 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         String host = parsed.getHost();
         if (host == null) return false;
         String h = host.toLowerCase(Locale.ROOT);
+        // Keep the original Smotrim player assets intact; preserve the server response and MIME.
+        if (h.equals("player.vgtrk.com") || h.equals("player.smotrim.ru") ||
+                h.equals("player-api.smotrim.ru") || h.equals("cdn.smotrim.ru") ||
+                h.equals("vod.smotrim.ru")) return true;
         // VK/OK player bootstrap, API and media must never be mistaken for ad requests.
         boolean vkHost = h.equals("vk.com") || h.endsWith(".vk.com") ||
             h.equals("vk.ru") || h.endsWith(".vk.ru") ||
@@ -209,6 +215,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 !"GET".equalsIgnoreCase(request.getMethod())) return;
         resetCapturedMediaForPageIfNeeded();
         String url = request.getUrl().toString();
+        if ("ВГТРК".equals(nativeSelectedProvider) ||
+                "vod.smotrim.ru".equalsIgnoreCase(request.getUrl().getHost())) return;
         String lower = url.toLowerCase(Locale.ROOT);
         String mediaPath = request.getUrl().getPath();
         if (mediaPath != null && mediaPath.toLowerCase(Locale.ROOT).endsWith("/stub.mp4")) {
@@ -342,7 +350,38 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
 
     private void setNativeSelectedProvider(String provider) {
         nativeSelectedProvider = provider == null ? "" : provider.trim();
+        if (!"ВГТРК".equals(nativeSelectedProvider)) nativeVgtrkSelectionToken = "";
         android.util.Log.i("RuFilmTV-DIAG", "Native source capture provider=" + nativeSelectedProvider);
+    }
+
+    // Accept only a successfully loaded public HLS master from the selected official iframe.
+    private void onNativeVgtrkManifest(String url, String token) {
+        runOnUiThread(() -> {
+            if (web == null || nativePlayerLaunching || !"ВГТРК".equals(nativeSelectedProvider) ||
+                    token == null || token.isEmpty() || !token.equals(nativeVgtrkSelectionToken) ||
+                    !java.util.Objects.equals(nativeVgtrkSelectionPage, web.getUrl())) return;
+            Uri manifest = Uri.parse(url);
+            String path = manifest.getPath();
+            if (!"https".equalsIgnoreCase(manifest.getScheme()) ||
+                    !"vod.smotrim.ru".equalsIgnoreCase(manifest.getHost()) ||
+                    path == null || !path.toLowerCase(Locale.ROOT).endsWith(".m3u8")) return;
+            nativeVgtrkSelectionToken = "";
+            synchronized (mediaCaptureLock) {
+                capturedMediaUrl = url;
+                capturedMediaReferer = "https://player.smotrim.ru/";
+                capturedMediaUserAgent = cachedWebViewUserAgent;
+                capturedMediaHeaders = new HashMap<>();
+                capturedMediaHeaders.put("Referer", capturedMediaReferer);
+                capturedMediaHeaders.put("Origin", "https://player.smotrim.ru");
+                if (cachedWebViewUserAgent != null) capturedMediaHeaders.put("User-Agent", cachedWebViewUserAgent);
+                capturedMediaMimeType = null;
+                capturedMediaPageUrl = web.getUrl();
+                capturedMediaAt = System.currentTimeMillis();
+                capturedMediaPriority = 3;
+            }
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VGTRK_MASTER_READY");
+            armMxPlayIntent();
+        });
     }
 
     private boolean isNativeProviderRefererMismatch(String referer) {
@@ -388,6 +427,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     private void captureMxMedia(String rawUrl, String referer, String userAgent) {
         resetCapturedMediaForPageIfNeeded();
         if (rawUrl == null || !(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) return;
+        if ("ВГТРК".equals(nativeSelectedProvider) ||
+                "vod.smotrim.ru".equalsIgnoreCase(Uri.parse(rawUrl).getHost())) return;
         String lower = rawUrl.toLowerCase(Locale.ROOT);
         String mediaPath = Uri.parse(rawUrl).getPath();
         if (mediaPath != null && mediaPath.toLowerCase(Locale.ROOT).endsWith("/stub.mp4")) {

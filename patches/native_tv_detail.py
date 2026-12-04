@@ -717,12 +717,12 @@ methods = r'''
                             return;
                         }
                         item.setEnabled(false);
-                        item.setText("ПОДКЛЮЧЕНИЕ…");
+                        item.setText("ВГТРК".equals(provider) ? label + " · ПОДКЛЮЧЕНИЕ…" : "ПОДКЛЮЧЕНИЕ…");
                         startNativeFrameSource(index, provider);
                         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
                             if (item.getParent() != null && !item.isEnabled()) {
                                 item.setEnabled(true);
-                                item.setText("ПОВТОРИТЬ");
+                                item.setText("ВГТРК".equals(provider) ? label + " · ПОВТОРИТЬ" : "ПОВТОРИТЬ");
                             }
                         }, 30000L);
                     });
@@ -769,8 +769,43 @@ methods = r'''
         });
     }
 
+    private void startNativeVgtrkFrame(int frameIndex) {
+        if (web == null || nativePlayerLaunching) return;
+        clearCapturedMediaForNativeSelection();
+        setNativeSelectedProvider("ВГТРК");
+        nativeVgtrkSelectionPage = web.getUrl();
+        final String selection = java.util.UUID.randomUUID().toString();
+        nativeVgtrkSelectionToken = selection;
+        final String js = "(function(idx,sel){try{" +
+            "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+            "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
+            "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
+            "if(u.hostname!=='player.vgtrk.com'&&u.hostname!=='player.smotrim.ru')return 'wrong-provider';" +
+            "function notify(){try{f.contentWindow.postMessage({__rfVgtrkSelection:sel},'https://player.smotrim.ru');}catch(e){}}" +
+            "f.addEventListener('load',notify,{once:true});notify();[250,1000,3000].forEach(function(ms){setTimeout(notify,ms);});return 'selected';" +
+            "}catch(e){return 'error';}})("+frameIndex+","+org.json.JSONObject.quote(selection)+")";
+        web.evaluateJavascript(js, result -> {
+            if (!selection.equals(nativeVgtrkSelectionToken)) return;
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VGTRK_SELECTED index=" + frameIndex + " result=" + result);
+            if (result == null || !result.contains("selected")) {
+                nativeVgtrkSelectionToken = "";
+                Toast.makeText(this, "Не удалось выбрать ВГТРК", Toast.LENGTH_LONG).show();
+            }
+        });
+        web.postDelayed(() -> {
+            if (!selection.equals(nativeVgtrkSelectionToken)) return;
+            nativeVgtrkSelectionToken = "";
+            android.util.Log.w("RuFilmTV-DIAG", "NATIVE_VGTRK_MASTER_TIMEOUT");
+            Toast.makeText(this, "ВГТРК: поток не получен. Повторите попытку.", Toast.LENGTH_LONG).show();
+        }, 25000L);
+    }
+
     private void startNativeFrameSource(int frameIndex, String provider) {
         if (web == null || frameIndex < 0) return;
+        if ("ВГТРК".equals(provider)) {
+            startNativeVgtrkFrame(frameIndex);
+            return;
+        }
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider(provider);
         armMxPlayIntent();
