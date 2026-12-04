@@ -393,6 +393,7 @@ methods = r'''
         nativeVkReloadPage = "";
         nativeVkReloadExpected = "";
         nativeVkReloadIndex = -1;
+        nativeVkReloadAttempt = 0;
         nativeVkReloadStarted = false;
         nativeVkReloadDispatched = false;
         finishNativeVkButton();
@@ -1256,6 +1257,7 @@ methods = r'''
     private String nativeVkReloadPage = "";
     private String nativeVkReloadExpected = "";
     private int nativeVkReloadIndex = -1;
+    private int nativeVkReloadAttempt = 0;
     private boolean nativeVkReloadStarted = false;
     private boolean nativeVkReloadDispatched = false;
     // UI-only preservation, scoped to the navigation that was triggered by VK.
@@ -1269,6 +1271,32 @@ methods = r'''
     }
 
     private void startNativeVkFrame(int frameIndex, String expectedSource) {
+        startNativeVkFrameReload(frameIndex, expectedSource, 0);
+    }
+
+    private void retryNativeVkFrame(int frameIndex, String expectedSource, String page,
+            int retry, String reason, String message) {
+        if (web == null || nativePlayerLaunching || !java.util.Objects.equals(page,web.getUrl())) return;
+        android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_ATTEMPT_FAILED index="+frameIndex+
+            " retry="+retry+" reason="+reason);
+        if (retry >= 1) {
+            clearCapturedMediaForNativeSelection();
+            Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            return;
+        }
+        final Button item = nativeVkPendingButton;
+        final String label = nativeVkPendingLabel;
+        startNativeVkFrameReload(frameIndex,expectedSource,retry+1);
+        if (item != null && item.getParent() != null && !nativeVkReloadToken.isEmpty()) {
+            nativeVkPendingButton = item;
+            nativeVkPendingLabel = label;
+            item.setEnabled(false);
+            item.setText(label+" · ПОВТОР…");
+        }
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_AUTO_RETRY index="+frameIndex);
+    }
+
+    private void startNativeVkFrameReload(int frameIndex, String expectedSource, int retry) {
         if (web == null || frameIndex < 0 || nativePlayerLaunching) return;
         final String page = web.getUrl();
         if (page == null || !isNativeFilmDetailUrl(page)) return;
@@ -1279,7 +1307,8 @@ methods = r'''
         nativeVkReloadPage = page;
         nativeVkReloadExpected = expectedSource == null ? "" : expectedSource;
         nativeVkReloadIndex = frameIndex;
-        android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_PAGE_RELOAD_REQUEST index=" + frameIndex);
+        nativeVkReloadAttempt = retry;
+        android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_PAGE_RELOAD_REQUEST index=" + frameIndex + " retry=" + retry);
         // Mark the old document so a late onPageFinished from it cannot start playback.
         web.evaluateJavascript("window.__rfVkOldDocument="+org.json.JSONObject.quote(token)+";true;", ignored -> {
             if (!token.equals(nativeVkReloadToken) || !java.util.Objects.equals(page,web.getUrl())) return;
@@ -1287,9 +1316,8 @@ methods = r'''
         });
         web.postDelayed(() -> {
             if (!token.equals(nativeVkReloadToken)) return;
-            clearCapturedMediaForNativeSelection();
-            android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_PAGE_RELOAD_TIMEOUT index="+frameIndex);
-            Toast.makeText(this,"VK: не удалось обновить страницу выбранной серии",Toast.LENGTH_LONG).show();
+            retryNativeVkFrame(frameIndex,expectedSource,page,retry,"page-timeout",
+                "VK: не удалось обновить страницу выбранной серии");
         }, 30000L);
     }
 
@@ -1305,6 +1333,13 @@ methods = r'''
                 nativeFilmDetailLayer.getChildAt(0) instanceof ScrollView)
             nativeVkPreservedDetailPage = url;
         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PAGE_RELOAD_STARTED");
+        // Begin checking the new document before all its subresources finish.
+        // The old-document marker and readyState guard remain authoritative.
+        if (!nativeVkReloadDispatched && web != null) {
+            nativeVkReloadDispatched = true;
+            final String token = nativeVkReloadToken;
+            web.postDelayed(() -> findNativeVkFrameAfterReload(token,0),200L);
+        }
     }
 
     private void onNativeVkReloadPageFinished(WebView view, String url) {
@@ -1319,6 +1354,8 @@ methods = r'''
                 !java.util.Objects.equals(nativeVkReloadPage,web.getUrl())) return;
         final String expected = nativeVkReloadExpected;
         final int previousIndex = nativeVkReloadIndex;
+        final int retry = nativeVkReloadAttempt;
+        final String page = nativeVkReloadPage;
         String js = "(function(idx,expected,token){try{" +
             "if(window.__rfVkOldDocument===token||document.readyState==='loading')return -1;" +
             "var r=document.querySelector('main')||document.querySelector('article')||document.body;if(!r)return -1;" +
@@ -1333,20 +1370,17 @@ methods = r'''
             int index = -1;
             try { index = Integer.parseInt(result); } catch (Exception ignored) { }
             if (index < 0) {
-                if (attempt < 40) web.postDelayed(() -> findNativeVkFrameAfterReload(token,attempt+1),500L);
-                else {
-                    clearCapturedMediaForNativeSelection();
-                    android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_RELOADED_FRAME_NOT_FOUND");
-                    Toast.makeText(this,"VK: выбранная серия не найдена после обновления",Toast.LENGTH_LONG).show();
-                }
+                if (attempt < 100) web.postDelayed(() -> findNativeVkFrameAfterReload(token,attempt+1),250L);
+                else retryNativeVkFrame(previousIndex,expected,page,retry,"frame-not-found",
+                    "VK: выбранная серия не найдена после обновления");
                 return;
             }
             android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PAGE_RELOAD_READY oldIndex="+previousIndex+" newIndex="+index);
-            startNativeVkFrameLoaded(index,expected);
+            startNativeVkFrameLoaded(index,expected,retry);
         });
     }
 
-    private void startNativeVkFrameLoaded(int frameIndex, String expectedSource) {
+    private void startNativeVkFrameLoaded(int frameIndex, String expectedSource, int retry) {
         if (web == null || frameIndex < 0 || nativePlayerLaunching) return;
         final Button loadingButton = nativeVkPendingButton;
         final String loadingLabel = nativeVkPendingLabel;
@@ -1379,8 +1413,8 @@ methods = r'''
                 if (parsed instanceof String) embed = (String) parsed;
             } catch (Exception ignored) {}
             if (!isNativeVkEmbed(embed)) {
-                clearCapturedMediaForNativeSelection();
-                Toast.makeText(this, "Не удалось определить выбранную серию VK", Toast.LENGTH_LONG).show();
+                retryNativeVkFrame(frameIndex,expectedSource,page,retry,"frame-invalid",
+                    "Не удалось определить выбранную серию VK");
                 return;
             }
             nativeVkSelectedEmbed = embed;
@@ -1392,23 +1426,29 @@ methods = r'''
             web.evaluateJavascript(activate, result -> {
                 if (!selection.equals(nativeVkSelectionToken) || !java.util.Objects.equals(page, web.getUrl())) return;
                 if (!"true".equals(result)) {
-                    unloadNativeVkOriginal(selection);
-                    clearCapturedMediaForNativeSelection();
-                    android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_FAILED index="+frameIndex);
-                    Toast.makeText(this,"Не удалось загрузить выбранный плеер VK",Toast.LENGTH_LONG).show();
+                    retryNativeVkFrame(frameIndex,expectedSource,page,retry,"activation-failed",
+                        "Не удалось загрузить выбранный плеер VK");
                     return;
                 }
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true loaded=true");
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_AUTOPLAY_ARMED index=" + frameIndex + " freshFrame=true");
             });
-            // Bound the lifetime of a selected iframe; never leave hidden playback running.
+            // One bounded retry if the first attempt has no progress at all.
+            // Allow partially received tracks the full existing 45-second budget.
+            if (retry == 0) web.postDelayed(() -> {
+                if (!selection.equals(nativeVkSelectionToken) ||
+                    !java.util.Objects.equals(page, web.getUrl()) || nativeVkHandoffStarted) return;
+                synchronized (mediaCaptureLock) {
+                    if (capturedOkVideoUrl != null || capturedOkAudioUrl != null || mxOfferTriggered) return;
+                }
+                retryNativeVkFrame(frameIndex,expectedSource,page,retry,"no-media-progress",
+                    "VK: не получены дорожки выбранной серии");
+            }, 20000L);
             web.postDelayed(() -> {
                 if (!selection.equals(nativeVkSelectionToken) ||
                     !java.util.Objects.equals(page, web.getUrl()) || nativeVkHandoffStarted) return;
-                unloadNativeVkOriginal(selection);
-                clearCapturedMediaForNativeSelection();
-                android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_EXPIRED index="+frameIndex);
-                Toast.makeText(this,"VK: не получены дорожки выбранной серии",Toast.LENGTH_LONG).show();
+                retryNativeVkFrame(frameIndex,expectedSource,page,retry,"track-timeout",
+                    "VK: не получены дорожки выбранной серии");
             }, 45000L);
         });
     }
