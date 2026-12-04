@@ -16,6 +16,8 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile long mxPlayIntentUntil = 0L;
     private volatile boolean mxOfferTriggered = false;
     private volatile String nativeSelectedProvider = "";
+    private volatile String nativeVkSelectionToken = "";
+    private volatile String nativeVkSelectedEmbed = "";
     private volatile String nativeVgtrkSelectionToken = "";
     private volatile String nativeOkDashSelectionToken = "";
     private String nativeOkDashSelectionPage = "";
@@ -289,6 +291,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         if (userAgent == null || userAgent.isEmpty()) {
             userAgent = cachedWebViewUserAgent;
         }
+        if (!isNativeVkSourceCandidate(url, referer)) return;
         if (okChunk && isNativeProviderRefererMismatch(referer)) {
             android.util.Log.w("RuFilmTV-DIAG", "Discarded stale CDN track from other provider; selected=" +
                     nativeSelectedProvider + " refererHost=" + Uri.parse(referer).getHost());
@@ -360,6 +363,10 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         nativeSelectedProvider = provider == null ? "" : provider.trim();
         if (!"ВГТРК".equals(nativeSelectedProvider)) nativeVgtrkSelectionToken = "";
         if (!"OK.ru".equalsIgnoreCase(nativeSelectedProvider)) nativeOkDashSelectionToken = "";
+        if (!"VK".equalsIgnoreCase(nativeSelectedProvider)) {
+            nativeVkSelectionToken = "";
+            nativeVkSelectedEmbed = "";
+        }
         android.util.Log.i("RuFilmTV-DIAG", "Native source capture provider=" + nativeSelectedProvider);
     }
 
@@ -433,6 +440,39 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_READY host=" + host);
             armMxPlayIntent();
         });
+    }
+
+    private boolean isNativeVkEmbed(String value) {
+        if (value == null || value.isEmpty()) return false;
+        try {
+            Uri u = Uri.parse(value);
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
+            return "https".equalsIgnoreCase(u.getScheme()) &&
+                (host.equals("vkvideo.ru") || host.endsWith(".vkvideo.ru") ||
+                 host.equals("vk.com") || host.endsWith(".vk.com") ||
+                 host.equals("vk.ru") || host.endsWith(".vk.ru")) &&
+                "/video_ext.php".equals(u.getPath()) &&
+                u.getQueryParameter("oid") != null && u.getQueryParameter("id") != null;
+        } catch (Exception ignored) { return false; }
+    }
+
+    // A VK CDN fragment alone is not an independently playable episode.
+    // Only accept a complete standard source attributable to the selected embed.
+    private boolean isNativeVkSourceCandidate(String url, String referer) {
+        if (!"VK".equalsIgnoreCase(nativeSelectedProvider)) return true;
+        String embed = nativeVkSelectedEmbed;
+        if (!isNativeVkEmbed(embed) || !isNativeVkEmbed(referer) || url == null) return false;
+        try {
+            Uri a = Uri.parse(embed), b = Uri.parse(referer), u = Uri.parse(url);
+            String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
+            return java.util.Objects.equals(a.getQueryParameter("oid"), b.getQueryParameter("oid")) &&
+                java.util.Objects.equals(a.getQueryParameter("id"), b.getQueryParameter("id")) &&
+                java.util.Objects.equals(a.getHost(), b.getHost()) &&
+                "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null &&
+                (path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".mp4") ||
+                 path.endsWith(".m4v") || path.endsWith(".webm")) &&
+                u.getQueryParameter("bytes") == null && !isOkChunkUrl(url);
+        } catch (Exception ignored) { return false; }
     }
 
     private boolean isNativeProviderRefererMismatch(String referer) {
@@ -510,6 +550,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             String cookie = android.webkit.CookieManager.getInstance().getCookie(rawUrl);
             if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
         } catch (Exception ignored) { }
+        if (!isNativeVkSourceCandidate(rawUrl, referer)) return;
         if (okChunk && isNativeProviderRefererMismatch(referer)) {
             android.util.Log.w("RuFilmTV-DIAG", "Discarded stale JS CDN track from other provider; selected=" +
                     nativeSelectedProvider);
@@ -614,6 +655,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                     capturedMediaUrl == null || now - capturedMediaAt > 90000L ||
                     ((capturedOkId != null || isOkRuPageUrl(capturedMediaReferer)) &&
                      capturedMediaPageUrl != null && activePage != null && !capturedMediaPageUrl.equals(activePage))) return false;
+            if (!isNativeVkSourceCandidate(capturedMediaUrl, capturedMediaReferer)) return false;
             if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
                 android.util.Log.w("RuFilmTV", "Waiting for OK.ru audio track before Media3 handoff");
                 return false;
@@ -1731,6 +1773,8 @@ once('''        if (okChunk) {
 once('''    private void armMxPlayIntent() {
         mxPlayIntentUntil = System.currentTimeMillis() + 60000L;''',
      '''    private void armMxPlayIntent() {
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider) &&
+                (nativePlayerLaunching || mxOfferTriggered || nativeVkSelectedEmbed.isEmpty())) return;
         if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) &&
                 (nativePlayerLaunching || mxOfferTriggered || nativeOkDashExpired)) return;
         android.util.Log.i("RuFilmTV-DIAG", "Play intent armed; previous capture ageMs=" +

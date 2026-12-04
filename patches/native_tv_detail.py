@@ -872,6 +872,47 @@ methods = r'''
         }, 75000L);
     }
 
+    private void startNativeVkFrame(int frameIndex) {
+        if (web == null || frameIndex < 0 || nativePlayerLaunching) return;
+        clearCapturedMediaForNativeSelection();
+        setNativeSelectedProvider("VK");
+        final String selection = java.util.UUID.randomUUID().toString();
+        nativeVkSelectionToken = selection;
+        final String page = web.getUrl();
+        final String js = "(function(idx){try{" +
+            "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+            "var a=Array.from(root.querySelectorAll('iframe')),f=a[idx];if(!f)return '';" +
+            "function vk(el){try{var u=new URL(el.getAttribute('src')||el.getAttribute('data-src')||'',location.href);return u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'?u:null;}catch(e){return null;}}" +
+            "var u=vk(f);if(!u||!u.searchParams.get('oid')||!u.searchParams.get('id'))return '';" +
+            "a.forEach(function(el){if(vk(el))el.setAttribute('srcdoc','');});return u.href;" +
+            "}catch(e){return '';}})(" + frameIndex + ")";
+        web.evaluateJavascript(js, value -> {
+            if (!selection.equals(nativeVkSelectionToken) || !java.util.Objects.equals(page, web.getUrl())) return;
+            String embed = "";
+            try {
+                Object parsed = new org.json.JSONTokener(value == null ? "\"\"" : value).nextValue();
+                if (parsed instanceof String) embed = (String) parsed;
+            } catch (Exception ignored) {}
+            if (!isNativeVkEmbed(embed)) {
+                Toast.makeText(this, "Не удалось определить выбранную серию VK", Toast.LENGTH_LONG).show();
+                return;
+            }
+            nativeVkSelectedEmbed = embed;
+            armMxPlayIntent();
+            final String restore = "(function(idx,src){try{var root=document.querySelector('main')||document.querySelector('article')||document.body;var f=root.querySelectorAll('iframe')[idx];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;f.removeAttribute('srcdoc');f.src=u.href;return true;}catch(e){return false;}})("+
+                frameIndex+","+org.json.JSONObject.quote(embed)+")";
+            web.evaluateJavascript(restore, result -> {
+                if (!selection.equals(nativeVkSelectionToken)) return;
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " restored=" + result);
+                if (!"true".equals(result)) {
+                    mxPlayIntentUntil = 0L;
+                    nativeVkSelectedEmbed = "";
+                    Toast.makeText(this, "Не удалось открыть выбранный VK-плеер", Toast.LENGTH_LONG).show();
+                }
+            });
+        });
+    }
+
     private void startNativeFrameSource(int frameIndex, String provider) {
         if (web == null || frameIndex < 0) return;
         if ("OK.ru".equalsIgnoreCase(provider)) {
@@ -880,6 +921,10 @@ methods = r'''
         }
         if ("ВГТРК".equals(provider)) {
             startNativeVgtrkFrame(frameIndex);
+            return;
+        }
+        if ("VK".equalsIgnoreCase(provider)) {
+            startNativeVkFrame(frameIndex);
             return;
         }
         clearCapturedMediaForNativeSelection();
