@@ -995,6 +995,7 @@ methods = r'''
         final String selection = java.util.UUID.randomUUID().toString();
         nativeVkSelectionToken = selection;
         final String page = web.getUrl();
+        nativeVkSelectionPage = page;
         final String js = "(function(idx){try{" +
             "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
             "var a=Array.from(root.querySelectorAll('iframe')),f=a[idx];if(!f)return '';" +

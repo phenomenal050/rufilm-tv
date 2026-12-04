@@ -127,7 +127,10 @@ public class NativePlayerActivity extends Activity {
         String audioHost = referer == null ? "" : Uri.parse(referer).getHost();
         audioHost = audioHost == null ? "" : audioHost.toLowerCase(Locale.ROOT);
         okAudioHandoff = audioHost.equals("ok.ru") || audioHost.endsWith(".ok.ru") ||
-            audioHost.equals("odnoklassniki.ru") || audioHost.endsWith(".odnoklassniki.ru");
+            audioHost.equals("odnoklassniki.ru") || audioHost.endsWith(".odnoklassniki.ru") ||
+            audioHost.equals("vkvideo.ru") || audioHost.endsWith(".vkvideo.ru") ||
+            audioHost.equals("vk.com") || audioHost.endsWith(".vk.com") ||
+            audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
         if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
             Toast.makeText(this, "Не удалось получить прямую ссылку на видео", Toast.LENGTH_LONG).show();

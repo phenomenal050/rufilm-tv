@@ -19,6 +19,8 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile String nativeVkSelectionToken = "";
     private volatile String nativeVkSelectedEmbed = "";
     private volatile String nativeVkMetadataUrl = "";
+    private volatile String nativeVkSelectionPage = "";
+    private volatile boolean nativeVkHandoffStarted = false;
     private volatile String nativeVgtrkSelectionToken = "";
     private volatile String nativeOkDashSelectionToken = "";
     private String nativeOkDashSelectionPage = "";
@@ -193,6 +195,10 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 boolean hadOkSession = capturedOkId != null || capturedOkPageUrl != null ||
                         isOkRuPageUrl(capturedMediaReferer) || isOkRuPageUrl(page);
                 capturedMediaPageUrl = page;
+                if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
+                    setNativeSelectedProvider("");
+                    hadOkSession = true;
+                }
                 if (hadOkSession) {
                     capturedMediaUrl = null;
                     capturedMediaReferer = null;
@@ -368,6 +374,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             nativeVkSelectionToken = "";
             nativeVkSelectedEmbed = "";
             nativeVkMetadataUrl = "";
+            nativeVkSelectionPage = "";
+            nativeVkHandoffStarted = false;
         }
         android.util.Log.i("RuFilmTV-DIAG", "Native source capture provider=" + nativeSelectedProvider);
     }
@@ -476,6 +484,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     private boolean isNativeVkSourceCandidate(String url, String referer) {
         if (!"VK".equalsIgnoreCase(nativeSelectedProvider)) return true;
         String embed = nativeVkSelectedEmbed;
+        if (nativeVkSelectionToken.isEmpty() || nativeVkHandoffStarted ||
+                !java.util.Objects.equals(nativeVkSelectionPage, cachedWebViewUrl)) return false;
         if (!isNativeVkEmbed(embed) || !isNativeVkEmbed(referer) || url == null) return false;
         try {
             Uri a = Uri.parse(embed), b = Uri.parse(referer), u = Uri.parse(url);
@@ -661,7 +671,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
 
     private boolean launchCapturedMedia() {
         final String url, referer, userAgent, audioUrl;
-        final String okLaunchSelection;
+        final String okLaunchSelection, vkLaunchSelection, vkLaunchPage;
         final HashMap<String, String> headers;
         synchronized (mediaCaptureLock) {
             long now = System.currentTimeMillis();
@@ -683,7 +693,14 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             userAgent = capturedMediaUserAgent;
             headers = new HashMap<>(capturedMediaHeaders);
             okLaunchSelection = "OK.ru".equalsIgnoreCase(nativeSelectedProvider) ? nativeOkDashSelectionToken : "";
+            vkLaunchSelection = "VK".equalsIgnoreCase(nativeSelectedProvider) ? nativeVkSelectionToken : "";
+            vkLaunchPage = nativeVkSelectionPage;
             nativePlayerLaunching = true;
+            if (!vkLaunchSelection.isEmpty()) {
+                nativeVkHandoffStarted = true;
+                mxPlayIntentUntil = 0L;
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_HANDOFF_STARTED");
+            }
             if (!okLaunchSelection.isEmpty()) {
                 nativeOkHandoffStarted = true;
                 mxPlayIntentUntil = 0L;
@@ -739,6 +756,15 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_LAUNCH_CANCELLED");
                                 return;
                             }
+                            if (!vkLaunchSelection.isEmpty() &&
+                                    (!vkLaunchSelection.equals(nativeVkSelectionToken) ||
+                                     !nativePlayerLaunching || !java.util.Objects.equals(vkLaunchPage, web.getUrl()))) {
+                                if (vkLaunchSelection.equals(nativeVkSelectionToken)) nativePlayerLaunching = false;
+                                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_LAUNCH_CANCELLED");
+                                return;
+                            }
+                            if (!vkLaunchSelection.isEmpty())
+                                launchIntent.putExtra(NativePlayerActivity.EXTRA_START_POSITION_MS, 0L);
                             try { startActivity(launchIntent); }
                             catch (Exception e) {
                                 nativePlayerLaunching = false;
@@ -978,6 +1004,12 @@ bridge_fields = '''
                     java.util.Objects.equals(a.nativeOkDashSelectionPage, a.web.getUrl())) {
                 if (nativeActive) a.stopNativeOkOriginal();
                 else if (a.nativeOkHandoffStarted) a.unloadNativeOkOriginal();
+                return;
+            }
+            if ("VK".equalsIgnoreCase(a.nativeSelectedProvider) &&
+                    a.nativeVkHandoffStarted &&
+                    java.util.Objects.equals(a.nativeVkSelectionPage, a.web.getUrl())) {
+                // The VK embeds were unloaded at selection. Do not resume them on return.
                 return;
             }
             double seconds = syncPositionMs > 0L ? syncPositionMs / 1000.0 : -1.0;
@@ -1790,7 +1822,8 @@ once('''    private void armMxPlayIntent() {
         mxPlayIntentUntil = System.currentTimeMillis() + 60000L;''',
      '''    private void armMxPlayIntent() {
         if ("VK".equalsIgnoreCase(nativeSelectedProvider) &&
-                (nativePlayerLaunching || mxOfferTriggered || nativeVkSelectedEmbed.isEmpty())) return;
+                (nativePlayerLaunching || mxOfferTriggered || nativeVkHandoffStarted ||
+                 nativeVkSelectedEmbed.isEmpty())) return;
         if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) &&
                 (nativePlayerLaunching || mxOfferTriggered || nativeOkDashExpired)) return;
         android.util.Log.i("RuFilmTV-DIAG", "Play intent armed; previous capture ageMs=" +
