@@ -361,7 +361,22 @@ public final class LocalStreamProxy {
     private static boolean isOkChunkUrl(String target) {
         try {
             Uri u = Uri.parse(target); String host = u.getHost();
-            return host != null && host.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") &&
+            String h = host == null ? "" : host.toLowerCase(Locale.ROOT);
+            boolean supported = h.endsWith(".vkuser.net");
+            if (!supported && "https".equalsIgnoreCase(u.getScheme()) &&
+                    h.matches("vkvd[0-9]+[.]okcdn[.]ru") && "/".equals(u.getPath())) {
+                for (Map.Entry<String,String> entry : sessionHeaders.entrySet()) {
+                    if (!"Referer".equalsIgnoreCase(entry.getKey()) || entry.getValue() == null) continue;
+                    Uri ref = Uri.parse(entry.getValue());
+                    String rh = ref.getHost() == null ? "" : ref.getHost().toLowerCase(Locale.ROOT);
+                    supported = "https".equalsIgnoreCase(ref.getScheme()) &&
+                        (rh.equals("vk.ru") || rh.endsWith(".vk.ru") ||
+                         rh.equals("vkvideo.ru") || rh.endsWith(".vkvideo.ru") ||
+                         rh.equals("vk.com") || rh.endsWith(".vk.com"));
+                    break;
+                }
+            }
+            return supported &&
                 u.getQueryParameter("bytes") != null && u.getQueryParameter("sig") != null &&
                 u.getQueryParameter("id") != null &&
                 ("2".equals(u.getQueryParameter("type")) || "3".equals(u.getQueryParameter("type")) || "4".equals(u.getQueryParameter("type")));
