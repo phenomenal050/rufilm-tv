@@ -771,8 +771,38 @@ methods = r'''
         });
     }
 
+    // Reuse the stable 4.0.0 fullscreen handoff for an explicitly selected OK.ru iframe.
+    private void startNativeOkSelectedFrame(int frameIndex) {
+        if (web == null || nativePlayerLaunching) return;
+        clearCapturedMediaForNativeSelection();
+        setNativeSelectedProvider("OK.ru");
+        final long selectionGeneration = mediaCaptureGeneration;
+        final String js = "(function(idx){try{" +
+          "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+          "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
+          "var src=f.getAttribute('src')||f.getAttribute('data-src')||'';if(!src)return 'empty';" +
+          "var u=new URL(src,location.href),h=u.hostname.toLowerCase();" +
+          "if(!(h==='ok.ru'||h.endsWith('.ok.ru')||h==='odnoklassniki.ru'||h.endsWith('.odnoklassniki.ru')))return 'wrong-provider';" +
+          "if(!/^[/](video|videoembed)[/][0-9-]+/.test(u.pathname))return 'unsupported';" +
+          "window.__rufilmTouchedOkIframe=f;window.__rufilmTouchedOkIframeAt=Date.now();" +
+          "return 'selected';}catch(e){return 'error';}})("+frameIndex+")";
+        web.evaluateJavascript(js, result -> {
+            if (selectionGeneration != mediaCaptureGeneration || nativePlayerLaunching) return;
+            if (!"\"selected\"".equals(result)) {
+                Toast.makeText(this, "Не удалось определить выбранную серию OK.ru", Toast.LENGTH_LONG).show();
+                return;
+            }
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_STABLE_HANDOFF index=" + frameIndex);
+            startMedia3FromFullscreenButton();
+        });
+    }
+
     private void startNativeFrameSource(int frameIndex, String provider) {
         if (web == null || frameIndex < 0) return;
+        if ("OK.ru".equalsIgnoreCase(provider)) {
+            startNativeOkSelectedFrame(frameIndex);
+            return;
+        }
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider(provider);
         armMxPlayIntent();
