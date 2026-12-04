@@ -427,11 +427,19 @@ public class NativePlayerActivity extends Activity {
             }
             @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
                 if (qualityButton != null) qualityButton.setEnabled(hasVideoTracks());
+                int audioTracks = 0, selectedAudioTracks = 0, supportedAudioTracks = 0;
                 for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
                     androidx.media3.common.TrackGroup mediaGroup = group.getMediaTrackGroup();
+                    if (group.getType() == C.TRACK_TYPE_AUDIO) {
+                        audioTracks += mediaGroup.length;
+                        for (int i = 0; i < mediaGroup.length; i++) {
+                            if (group.isTrackSelected(i)) selectedAudioTracks++;
+                            if (group.isTrackSupported(i)) supportedAudioTracks++;
+                        }
+                    }
                     for (int i = 0; i < mediaGroup.length; i++) {
                         Format format = mediaGroup.getFormat(i);
-                        android.util.Log.i("RuFilmTV-AudioDiag", "track type=" + group.getType() +
+                        android.util.Log.i("RuFilmTV-DIAG", "Media3 track type=" + group.getType() +
                             " supported=" + group.isTrackSupported(i) +
                             " selected=" + group.isTrackSelected(i) +
                             " mime=" + format.sampleMimeType +
@@ -440,6 +448,9 @@ public class NativePlayerActivity extends Activity {
                             " sampleRate=" + format.sampleRate);
                     }
                 }
+                android.util.Log.i("RuFilmTV-DIAG", "Media3 audio tracks=" + audioTracks +
+                    " supported=" + supportedAudioTracks + " selected=" + selectedAudioTracks +
+                    " volume=" + (player == null ? -1f : player.getVolume()));
             }
         });
         player.prepare();

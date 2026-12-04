@@ -816,7 +816,7 @@ methods = r'''
             "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
             "var f=root.querySelectorAll('iframe')[i];if(!f)return false;" +
             "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
-            "if(!/(^|\\\\.)(ok\\\\.ru|odnoklassniki\\\\.ru)$/.test(u.hostname))return false;" +
+            "if(!/(^|\\.)(ok\\.ru|odnoklassniki\\.ru)$/.test(u.hostname))return false;" +
             "f.contentWindow.postMessage({__rfOkDashStop:t},u.origin);return true;" +
             "}catch(e){return false;}})("+nativeOkDashFrameIndex+","+org.json.JSONObject.quote(nativeOkDashSelectionToken)+")";
         web.evaluateJavascript(js, null);
@@ -829,7 +829,7 @@ methods = r'''
             "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
             "var f=root.querySelectorAll('iframe')[i];if(!f)return false;" +
             "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
-            "if(!/(^|\\\\.)(ok\\\\.ru|odnoklassniki\\\\.ru)$/.test(u.hostname))return false;" +
+            "if(!/(^|\\.)(ok\\.ru|odnoklassniki\\.ru)$/.test(u.hostname))return false;" +
             "if(!f.hasAttribute('srcdoc'))f.setAttribute('srcdoc','');return true;" +
             "}catch(e){return false;}})("+nativeOkDashFrameIndex+")";
         web.evaluateJavascript(js, result -> android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_ORIGINAL_UNLOADED result=" + result));
