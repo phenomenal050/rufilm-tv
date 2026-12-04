@@ -1563,16 +1563,16 @@ methods = r'''
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true loaded=true");
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_AUTOPLAY_ARMED index=" + frameIndex + " freshFrame=true");
             });
-            // One bounded retry if the first attempt has no progress at all.
-            // Allow partially received tracks the full existing 45-second budget.
-            if (retry == 0) web.postDelayed(() -> {
+            // Diagnose a slow embed without tearing it down prematurely.
+            // A slow source may need the complete 45-second capture window.
+            web.postDelayed(() -> {
                 if (!selection.equals(nativeVkSelectionToken) ||
                     !java.util.Objects.equals(page, web.getUrl()) || nativeVkHandoffStarted) return;
                 synchronized (mediaCaptureLock) {
-                    if (capturedOkVideoUrl != null || capturedOkAudioUrl != null || mxOfferTriggered) return;
+                    android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_MEDIA_PROGRESS index="+frameIndex+
+                        " retry="+retry+" video="+(capturedOkVideoUrl!=null)+
+                        " audio="+(capturedOkAudioUrl!=null)+" source="+(capturedMediaUrl!=null));
                 }
-                retryNativeVkFrame(frameIndex,expectedSource,page,retry,"no-media-progress",
-                    "VK: не получены дорожки выбранной серии");
             }, 20000L);
             web.postDelayed(() -> {
                 if (!selection.equals(nativeVkSelectionToken) ||

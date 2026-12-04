@@ -13,6 +13,14 @@ val hasStableSigning = !stableKeystorePath.isNullOrBlank() &&
 android {
     namespace = "tv.rufilm.app"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/opus/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     lint {
         disable += "ExpiredTargetSdkVersion"
@@ -22,8 +30,16 @@ android {
         applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
-        versionCode = 281
-        versionName = "4.3.64"
+        versionCode = 282
+        versionName = "4.3.65"
+        externalNativeBuild {
+            cmake {
+                targets += "opusV2JNI"
+                arguments += listOf("-DOPUS_DISABLE_INTRINSICS=ON", "-DOPUS_BUILD_SHARED_LIBRARY=OFF",
+                    "-DCMAKE_POSITION_INDEPENDENT_CODE=ON", "-DOPUS_BUILD_TESTING=OFF",
+                    "-DOPUS_BUILD_PROGRAMS=OFF")
+            }
+        }
     }
 
     if (hasStableSigning) {
@@ -52,6 +68,7 @@ dependencies {
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.media3:media3-decoder:1.5.1")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.5.1")

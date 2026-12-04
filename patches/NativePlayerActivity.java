@@ -203,6 +203,24 @@ public class NativePlayerActivity extends Activity {
         }
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true);
+        if (!vkValidationToken.isEmpty()) {
+            // Use the bundled, independent Opus decoder for VK. The platform
+            // Codec2 Opus service crashes on this Android TV firmware.
+            boolean opusAvailable = androidx.media3.decoder.opus.OpusLibrary.isAvailable();
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_LIBOPUS available="+opusAvailable+
+                " version="+androidx.media3.decoder.opus.OpusLibrary.getVersion());
+            if (opusAvailable) {
+                renderersFactory.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER);
+                renderersFactory.setMediaCodecSelector((mime, secure, tunneling) -> {
+                    // Avoid the known crashing platform decoder when the
+                    // application supplies its own clear-content Opus renderer.
+                    if (MimeTypes.AUDIO_OPUS.equals(mime) && !secure)
+                        return java.util.Collections.emptyList();
+                    return androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT
+                        .getDecoderInfos(mime,secure,tunneling);
+                });
+            }
+        }
         player = new ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
             .setTrackSelector(trackSelector)
@@ -293,7 +311,7 @@ public class NativePlayerActivity extends Activity {
         currentTimeText.setFocusable(false);
         currentTimeText.setClickable(false);
         currentTimeText.setBackgroundColor(0x00000000);
-        timelineRow.addView(currentTimeText, new android.widget.LinearLayout.LayoutParams(dp(48), -2));
+        timelineRow.addView(currentTimeText, new android.widget.LinearLayout.LayoutParams(dp(64), -2));
         timelineSeek = new android.widget.SeekBar(this);
         timelineSeek.setMax(1000);
         timelineSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffa78bfa));
@@ -308,7 +326,7 @@ public class NativePlayerActivity extends Activity {
         durationTimeText.setClickable(false);
         durationTimeText.setBackgroundColor(0x00000000);
         durationTimeText.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        timelineRow.addView(durationTimeText, new android.widget.LinearLayout.LayoutParams(dp(48), -2));
+        timelineRow.addView(durationTimeText, new android.widget.LinearLayout.LayoutParams(dp(64), -2));
         timelineSeek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
                 if (fromUser && player != null) {
@@ -472,6 +490,9 @@ public class NativePlayerActivity extends Activity {
                     if (!vkValidationToken.isEmpty() && !validateVkPreparedTracks()) return;
                     startPositionApplied = true;
                     long duration = player.getDuration();
+                    if (!vkValidationToken.isEmpty())
+                        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DURATION_MS="+duration+
+                            " seekable="+player.isCurrentMediaItemSeekable());
                     long target = requestedStartPositionMs;
                     if (target > 0L && (duration == C.TIME_UNSET || duration <= 0L || target < duration)) {
                         player.seekTo(target);
