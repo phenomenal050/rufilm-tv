@@ -399,7 +399,10 @@ public class NativePlayerActivity extends Activity {
             String explicitMime = getIntent().getStringExtra(EXTRA_MIME_TYPE);
             boolean adaptiveManifest = MimeTypes.APPLICATION_M3U8.equals(explicitMime) ||
                 MimeTypes.APPLICATION_MPD.equals(explicitMime);
-            String playbackUrl = createPlaybackUrl(rawUrl, headers, adaptiveManifest);
+            boolean vkManifest = adaptiveManifest && (audioHost.equals("vkvideo.ru") ||
+                audioHost.endsWith(".vkvideo.ru") || audioHost.equals("vk.com") ||
+                audioHost.endsWith(".vk.com") || audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru"));
+            String playbackUrl = createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
             MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
             String lower = rawUrl.toLowerCase(Locale.ROOT);
             if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);

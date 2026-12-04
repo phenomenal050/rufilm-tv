@@ -874,21 +874,30 @@ methods = r'''
 
     // Use only structured metadata explicitly published by the selected embed.
     // Do not reconstruct signed fragments, request private APIs or manufacture tokens.
-    private String findNativeVkPublicMp4(Object node, String owner, String id, int depth, int[] budget) {
-        if (node == null || depth > 24 || --budget[0] < 0) return "";
+    private static final class NativeVkSource {
+        final String url, mime;
+        NativeVkSource(String u, String m) { url=u; mime=m; }
+    }
+
+    private NativeVkSource findNativeVkPublicSource(Object node, String owner, String id, int depth, int[] budget, boolean dash) {
+        if (node == null || depth > 24 || --budget[0] < 0) return null;
         if (node instanceof org.json.JSONObject) {
             org.json.JSONObject o = (org.json.JSONObject) node;
             if (o.optBoolean("is_private", false) || o.optInt("is_private", 0) != 0 ||
                 o.optBoolean("is_restricted", false) || o.optInt("is_restricted", 0) != 0 ||
                 o.optBoolean("is_drm", false) || o.optInt("is_drm", 0) != 0 ||
                 o.has("drm") || o.has("license_url") || o.has("access_key") ||
-                (o.has("can_play") && (!o.optBoolean("can_play", true) || "0".equals(o.optString("can_play"))))) return "";
+                (o.has("can_play") && (!o.optBoolean("can_play", true) || "0".equals(o.optString("can_play"))))) return null;
             if (owner.equals(o.optString("owner_id")) && id.equals(o.optString("id"))) {
                 org.json.JSONObject files = o.optJSONObject("files");
                 if (files != null && o.optLong("duration", 0L) > 0L) {
-                    for (String key : new String[]{"mp4_720", "mp4_480", "mp4_360", "mp4_1080", "mp4_240", "mp4_144"}) {
+                    String[] keys = dash
+                        ? new String[]{"dash", "dash_manifest_url", "dash_url"}
+                        : new String[]{"mp4_720", "mp4_480", "mp4_360", "mp4_1080", "mp4_240", "mp4_144"};
+                    for (String key : keys) {
                         String url = files.optString(key, "");
-                        if (isNativeVkPublicMediaUrl(url)) return url;
+                        if (isNativeVkPublicMediaUrl(url)) return new NativeVkSource(url,
+                            dash ? "application/dash+xml" : "video/mp4");
                     }
                 }
             }
@@ -896,23 +905,97 @@ methods = r'''
             while (keys.hasNext() && budget[0] > 0) {
                 String key = keys.next();
                 if (java.util.Arrays.asList("ads", "ad", "advertisement", "trailer", "preroll", "recommendations").contains(key.toLowerCase(java.util.Locale.ROOT))) continue;
-                String found = findNativeVkPublicMp4(o.opt(key), owner, id, depth + 1, budget);
-                if (!found.isEmpty()) return found;
+                NativeVkSource found = findNativeVkPublicSource(o.opt(key), owner, id, depth + 1, budget, dash);
+                if (found != null) return found;
             }
         } else if (node instanceof org.json.JSONArray) {
             org.json.JSONArray array = (org.json.JSONArray) node;
             for (int i=0; i<array.length() && budget[0]>0; i++) {
-                String found = findNativeVkPublicMp4(array.opt(i), owner, id, depth + 1, budget);
-                if (!found.isEmpty()) return found;
+                NativeVkSource found = findNativeVkPublicSource(array.opt(i), owner, id, depth + 1, budget, dash);
+                if (found != null) return found;
             }
         }
-        return "";
+        return null;
     }
 
-    private String readNativeVkPublicMetadata(String embed, String userAgent) {
+    private NativeVkSource chooseNativeVkSource(Object root, String owner, String id, String userAgent) {
+        NativeVkSource dash = findNativeVkPublicSource(root, owner, id, 0, new int[]{50000}, true);
+        if (dash != null && validateNativeVkDash(dash.url, userAgent)) return dash;
+        return findNativeVkPublicSource(root, owner, id, 0, new int[]{50000}, false);
+    }
+
+    // Validate a provider-published manifest without replaying browser credentials,
+    // signed fragments from a HAR, or modifying the provider's manifest.
+    private boolean validateNativeVkDash(String url, String userAgent) {
         javax.net.ssl.HttpsURLConnection c = null;
         try {
-            if (!isNativeVkEmbed(embed)) return "";
+            if (!isNativeVkPublicMediaUrl(url)) return false;
+            c = (javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(12000);
+            c.setRequestProperty("Accept", "application/dash+xml");
+            if (userAgent != null && !userAgent.isEmpty()) c.setRequestProperty("User-Agent", userAgent);
+            int code = c.getResponseCode();
+            String type = c.getContentType();
+            if (code != 200 || type == null ||
+                    !"application/dash+xml".equalsIgnoreCase(type.split(";", 2)[0].trim())) {
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_REJECT response=" + code);
+                return false;
+            }
+            byte[] manifest;
+            try (java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                byte[] b = new byte[8192]; int n;
+                while ((n=in.read(b)) != -1) {
+                    if (out.size()+n > 1024*1024) return false;
+                    out.write(b,0,n);
+                }
+                manifest = out.toByteArray();
+            }
+            String xml = new String(manifest, java.nio.charset.StandardCharsets.UTF_8);
+            String lower = xml.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("<!doctype") || lower.contains("<!entity")) return false;
+            org.xmlpull.v1.XmlPullParser p = android.util.Xml.newPullParser();
+            p.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
+            p.setInput(new java.io.StringReader(xml));
+            boolean root = false, video = false, audio = false;
+            String adaptation = "";
+            int nodes=0;
+            for (int e=p.getEventType(); e!=org.xmlpull.v1.XmlPullParser.END_DOCUMENT; e=p.next()) {
+                if (++nodes > 30000 || p.getDepth() > 40) return false;
+                if (e==org.xmlpull.v1.XmlPullParser.START_TAG) {
+                    String name=p.getName();
+                    if (!root) {
+                        if (!"MPD".equals(name)) return false;
+                        root=true;
+                    }
+                    if ("ContentProtection".equalsIgnoreCase(name) || "pssh".equalsIgnoreCase(name)) return false;
+                    if ("AdaptationSet".equals(name)) {
+                        adaptation = "";
+                        String m=p.getAttributeValue(null,"mimeType"), t=p.getAttributeValue(null,"contentType");
+                        if ("video".equals(t) || (m!=null && m.startsWith("video/"))) adaptation="video";
+                        else if ("audio".equals(t) || (m!=null && m.startsWith("audio/"))) adaptation="audio";
+                    } else if ("Representation".equals(name)) {
+                        String m=p.getAttributeValue(null,"mimeType"), codecs=p.getAttributeValue(null,"codecs");
+                        video |= "video".equals(adaptation) || (m!=null && m.startsWith("video/")) ||
+                            (codecs!=null && (codecs.startsWith("avc") || codecs.startsWith("hvc") || codecs.startsWith("hev") || codecs.startsWith("vp9") || codecs.startsWith("av01")));
+                        audio |= "audio".equals(adaptation) || (m!=null && m.startsWith("audio/")) ||
+                            (codecs!=null && (codecs.startsWith("mp4a") || codecs.startsWith("opus")));
+                    }
+                } else if (e==org.xmlpull.v1.XmlPullParser.END_TAG && "AdaptationSet".equals(p.getName())) adaptation="";
+            }
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_VALIDATION video=" + video + " audio=" + audio);
+            return root && video && audio;
+        } catch (Exception e) {
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_REJECT " + e.getClass().getSimpleName());
+            return false;
+        } finally { if(c!=null)c.disconnect(); }
+    }
+
+    private NativeVkSource readNativeVkPublicMetadata(String embed, String userAgent) {
+        javax.net.ssl.HttpsURLConnection c = null;
+        try {
+            if (!isNativeVkEmbed(embed)) return null;
             Uri selected = Uri.parse(embed);
             c = (javax.net.ssl.HttpsURLConnection)new java.net.URL(embed).openConnection();
             c.setInstanceFollowRedirects(false);
@@ -920,56 +1003,58 @@ methods = r'''
             c.setReadTimeout(12000);
             c.setRequestProperty("Accept", "text/html,application/json");
             if (userAgent != null && !userAgent.isEmpty()) c.setRequestProperty("User-Agent", userAgent);
-            if (c.getResponseCode() != 200) return "";
+            if (c.getResponseCode() != 200) return null;
             String body;
             try (java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
                 byte[] b = new byte[8192]; int n;
                 while ((n=in.read(b)) != -1) {
-                    if (out.size()+n > 4*1024*1024) return "";
+                    if (out.size()+n > 4*1024*1024) return null;
                     out.write(b,0,n);
                 }
                 body = out.toString("UTF-8");
             }
             String owner = selected.getQueryParameter("oid"), id = selected.getQueryParameter("id");
             String type = c.getContentType();
-            int[] budget = new int[]{50000};
             if (type != null && type.toLowerCase(java.util.Locale.ROOT).startsWith("application/json")) {
-                return findNativeVkPublicMp4(new org.json.JSONTokener(body).nextValue(), owner, id, 0, budget);
+                Object root = new org.json.JSONTokener(body).nextValue();
+                return chooseNativeVkSource(root, owner, id, userAgent);
             }
+            int[] budget = new int[]{50000};
             java.util.regex.Matcher scripts = java.util.regex.Pattern.compile(
                 "<script\\b[^>]*\\btype\\s*=\\s*['\"]application/(?:ld\\+)?json['\"][^>]*>(.*?)</script\\s*>",
                 java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL).matcher(body);
             while (scripts.find() && budget[0] > 0) {
                 try {
-                    String found = findNativeVkPublicMp4(new org.json.JSONTokener(scripts.group(1)).nextValue(), owner, id, 0, budget);
-                    if (!found.isEmpty()) return found;
+                    if (--budget[0] < 0) break;
+                    NativeVkSource found = chooseNativeVkSource(new org.json.JSONTokener(scripts.group(1)).nextValue(), owner, id, userAgent);
+                    if (found != null) return found;
                 } catch (org.json.JSONException ignored) {}
             }
         } catch (Exception e) {
             android.util.Log.w("RuFilmTV-DIAG", "NATIVE_VK_METADATA_READ_FAILED " + e.getClass().getSimpleName());
         } finally { if (c != null) c.disconnect(); }
-        return "";
+        return null;
     }
 
     private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {
         final long generation = mediaCaptureGeneration;
         final String userAgent = cachedWebViewUserAgent;
         new Thread(() -> {
-            String media = readNativeVkPublicMetadata(embed, userAgent);
+            NativeVkSource media = readNativeVkPublicMetadata(embed, userAgent);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || web == null || nativePlayerLaunching ||
                     !selection.equals(nativeVkSelectionToken) || generation != mediaCaptureGeneration ||
                     !"VK".equalsIgnoreCase(nativeSelectedProvider) || !java.util.Objects.equals(page, web.getUrl())) return;
                 nativeVkSelectedEmbed = embed;
-                if (isNativeVkPublicMediaUrl(media)) {
+                if (media != null && isNativeVkPublicMediaUrl(media.url)) {
                     synchronized (mediaCaptureLock) {
-                        nativeVkMetadataUrl = media;
-                        capturedMediaUrl = media;
+                        nativeVkMetadataUrl = media.url;
+                        capturedMediaUrl = media.url;
                         capturedMediaReferer = embed;
                         capturedMediaUserAgent = userAgent;
                         capturedMediaHeaders.clear();
                         if (userAgent != null && !userAgent.isEmpty()) capturedMediaHeaders.put("User-Agent", userAgent);
-                        capturedMediaMimeType = "video/mp4";
+                        capturedMediaMimeType = media.mime;
                         capturedMediaPageUrl = page;
                         capturedMediaAt = System.currentTimeMillis();
                         capturedMediaPriority = 5;
@@ -977,12 +1062,12 @@ methods = r'''
                         capturedOkVideoUrl = null;
                         capturedOkAudioUrl = null;
                     }
-                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_READY index=" + frameIndex + " format=video/mp4");
+                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_READY index=" + frameIndex + " format=" + media.mime);
                     armMxPlayIntent();
                 } else {
                     mxPlayIntentUntil = 0L;
                     android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_UNAVAILABLE index=" + frameIndex);
-                    Toast.makeText(this, "VK: доступный MP4 не предоставлен. Нативный запуск невозможен.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "VK: доступный DASH/MP4 не предоставлен для нативного воспроизведения.", Toast.LENGTH_LONG).show();
                 }
             });
         }, "RuFilmTV-VKMetadata").start();

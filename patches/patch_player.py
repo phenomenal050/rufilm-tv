@@ -494,9 +494,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 java.util.Objects.equals(a.getQueryParameter("id"), b.getQueryParameter("id")) &&
                 java.util.Objects.equals(a.getHost(), b.getHost()) &&
                 "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null &&
-                (url.equals(nativeVkMetadataUrl) && isNativeVkPublicMediaUrl(url) ||
-                 path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".mp4") ||
-                 path.endsWith(".m4v") || path.endsWith(".webm")) &&
+                url.equals(nativeVkMetadataUrl) && isNativeVkPublicMediaUrl(url) &&
                 u.getQueryParameter("bytes") == null && !isOkChunkUrl(url);
         } catch (Exception ignored) { return false; }
     }
