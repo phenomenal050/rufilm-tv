@@ -974,6 +974,13 @@ methods = r'''
             if (userAgent != null && !userAgent.isEmpty()) c.setRequestProperty("User-Agent", userAgent);
             int code = c.getResponseCode();
             String type = c.getContentType();
+            String cache = c.getHeaderField("Cache-Control");
+            // Only independently public manifests; private/session-bound responses
+            // and responses setting authentication cookies are not accepted.
+            String policy = cache == null ? "" : cache.toLowerCase(java.util.Locale.ROOT);
+            if (!java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public") ||
+                    policy.contains("private") || policy.contains("no-store") ||
+                    c.getHeaderField("Set-Cookie") != null) return false;
             if (code != 200 || type == null ||
                     !"application/dash+xml".equalsIgnoreCase(type.split(";", 2)[0].trim())) {
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_REJECT response=" + code);
@@ -1148,6 +1155,58 @@ methods = r'''
         }
     }
 
+    // The selected frame may advertise a standard, independently public MPD.
+    // Do not copy request cookies, authorization, referer headers or signed URLs.
+    private void considerNativeVkPublicManifest(String url, String referer) {
+        final String selection = nativeVkSelectionToken;
+        final String embed = nativeVkSelectedEmbed;
+        final String page = nativeVkSelectionPage;
+        if (selection.isEmpty() || nativeVkHandoffStarted || !isNativeVkEmbed(embed) ||
+                !isNativeVkEmbed(referer) || !isNativeVkPublicMediaUrl(url)) return;
+        Uri u=Uri.parse(url), a=Uri.parse(embed), b=Uri.parse(referer);
+        String path=u.getPath();
+        if (path==null || !path.toLowerCase(java.util.Locale.ROOT).endsWith(".mpd") ||
+                u.getEncodedQuery()!=null || u.getFragment()!=null ||
+                !java.util.Objects.equals(a.getHost(),b.getHost()) ||
+                !java.util.Objects.equals(a.getQueryParameter("oid"),b.getQueryParameter("oid")) ||
+                !java.util.Objects.equals(a.getQueryParameter("id"),b.getQueryParameter("id"))) return;
+        synchronized(nativeVkPublicChecks) {
+            if (!selection.equals(nativeVkSelectionToken) || nativeVkPublicChecks.size()>=3 ||
+                    !nativeVkPublicChecks.add(url)) return;
+        }
+        new Thread(() -> {
+            // Anonymous public validation; the original manifest is not modified.
+            if (!validateNativeVkDash(url, null)) return;
+            runOnUiThread(() -> {
+                if (web==null || isFinishing() || isDestroyed() || nativePlayerLaunching ||
+                        nativeVkHandoffStarted || !selection.equals(nativeVkSelectionToken) ||
+                        !"VK".equalsIgnoreCase(nativeSelectedProvider) ||
+                        !java.util.Objects.equals(page,web.getUrl()) || !nativeVkMetadataUrl.isEmpty()) return;
+                publishNativeVkSource(new NativeVkSource(url,"application/dash+xml"),embed,page,null);
+            });
+        },"RuFilmTV-VKPublicManifest").start();
+    }
+
+    private void publishNativeVkSource(NativeVkSource media,String embed,String page,String userAgent) {
+        synchronized(mediaCaptureLock) {
+            nativeVkMetadataUrl = media.url;
+            capturedMediaUrl = media.url;
+            capturedMediaReferer = embed;
+            capturedMediaUserAgent = userAgent;
+            capturedMediaHeaders.clear();
+            capturedMediaMimeType = media.mime;
+            capturedMediaPageUrl = page;
+            capturedMediaAt = System.currentTimeMillis();
+            capturedMediaPriority = 5;
+            capturedOkId = null;
+            capturedOkVideoUrl = null;
+            capturedOkAudioUrl = null;
+        }
+        finishNativeVkButton();
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_SOURCE_READY format="+media.mime);
+        armMxPlayIntent();
+    }
+
     private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {
         final long generation = mediaCaptureGeneration;
         final String userAgent = cachedWebViewUserAgent;
@@ -1157,31 +1216,12 @@ methods = r'''
                 if (isFinishing() || isDestroyed() || web == null || nativePlayerLaunching ||
                     !selection.equals(nativeVkSelectionToken) || generation != mediaCaptureGeneration ||
                     !"VK".equalsIgnoreCase(nativeSelectedProvider) || !java.util.Objects.equals(page, web.getUrl())) return;
-                nativeVkSelectedEmbed = embed;
-                finishNativeVkButton();
+                if (!nativeVkMetadataUrl.isEmpty() || nativeVkHandoffStarted) return;
                 if (media != null && isNativeVkPublicMediaUrl(media.url)) {
-                    synchronized (mediaCaptureLock) {
-                        nativeVkMetadataUrl = media.url;
-                        capturedMediaUrl = media.url;
-                        capturedMediaReferer = embed;
-                        capturedMediaUserAgent = userAgent;
-                        capturedMediaHeaders.clear();
-                        if (userAgent != null && !userAgent.isEmpty()) capturedMediaHeaders.put("User-Agent", userAgent);
-                        capturedMediaMimeType = media.mime;
-                        capturedMediaPageUrl = page;
-                        capturedMediaAt = System.currentTimeMillis();
-                        capturedMediaPriority = 5;
-                        capturedOkId = null;
-                        capturedOkVideoUrl = null;
-                        capturedOkAudioUrl = null;
-                    }
-                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_READY index=" + frameIndex + " format=" + media.mime);
-                    armMxPlayIntent();
+                    publishNativeVkSource(media,embed,page,userAgent);
                 } else {
-                    mxPlayIntentUntil = 0L;
-                    unloadNativeVkOriginal(selection);
+                    // Keep the current isolated selection alive until its bounded timeout.
                     android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_UNAVAILABLE index=" + frameIndex);
-                    Toast.makeText(this, "VK: доступный DASH/MP4 не предоставлен для нативного воспроизведения.", Toast.LENGTH_LONG).show();
                 }
             });
         }, "RuFilmTV-VKMetadata").start();
@@ -1248,6 +1288,7 @@ methods = r'''
                 unloadNativeVkOriginal(selection);
                 clearCapturedMediaForNativeSelection();
                 android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_EXPIRED index="+frameIndex);
+                Toast.makeText(this,"VK: открытый источник для Media3 не предоставлен",Toast.LENGTH_LONG).show();
             }, 45000L);
         });
     }

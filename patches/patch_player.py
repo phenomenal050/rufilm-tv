@@ -19,6 +19,7 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile String nativeVkSelectionToken = "";
     private volatile String nativeVkSelectedEmbed = "";
     private volatile String nativeVkMetadataUrl = "";
+    private final java.util.HashSet<String> nativeVkPublicChecks = new java.util.HashSet<>();
     private volatile String nativeVkSelectionPage = "";
     private int nativeVkFrameIndex = -1;
     private volatile boolean nativeVkHandoffStarted = false;
@@ -232,9 +233,11 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 !"GET".equalsIgnoreCase(request.getMethod())) return;
         resetCapturedMediaForPageIfNeeded();
         String url = request.getUrl().toString();
-        // VK uses explicitly published native metadata only. Browser requests
-        // must never replace the independent source or copy its credentials.
-        if ("VK".equalsIgnoreCase(nativeSelectedProvider)) return;
+        // Isolate VK from the legacy fragment and authenticated-request paths.
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
+            considerNativeVkPublicManifest(url, request.getRequestHeaders().get("Referer"));
+            return;
+        }
         if ("ВГТРК".equals(nativeSelectedProvider) ||
                 !nativeOkDashSelectionToken.isEmpty() ||
                 "vod.smotrim.ru".equalsIgnoreCase(request.getUrl().getHost())) return;
@@ -378,6 +381,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             nativeVkSelectionToken = "";
             nativeVkSelectedEmbed = "";
             nativeVkMetadataUrl = "";
+            synchronized (nativeVkPublicChecks) { nativeVkPublicChecks.clear(); }
             nativeVkSelectionPage = "";
             nativeVkFrameIndex = -1;
             nativeVkHandoffStarted = false;
