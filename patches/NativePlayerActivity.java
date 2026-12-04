@@ -55,6 +55,10 @@ public class NativePlayerActivity extends Activity {
     private boolean fallbackToOriginalScheduled;
     private boolean okAudioHandoff;
     private boolean vkAudioHandoff;
+    private boolean vkAudioAdvancing;
+    private boolean vkAudioRecoveryAttempted;
+    private boolean vkAudioRecoveryScheduled;
+    private boolean playerReleased;
     private PlayerView playerView;
     private DefaultTrackSelector trackSelector;
     private Button qualityButton;
@@ -177,7 +181,8 @@ public class NativePlayerActivity extends Activity {
         trackSelector = new DefaultTrackSelector(this);
         trackSelector.setParameters(trackSelector.buildUponParameters()
             .setTunnelingEnabled(false)
-            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false));
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false));
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(this, renderersFactory)
@@ -202,6 +207,7 @@ public class NativePlayerActivity extends Activity {
                     android.util.Log.i("RuFilmTV-DIAG", "Media3 audio decoder=" + decoderName);
                 }
                 @Override public void onAudioPositionAdvancing(EventTime eventTime, long playoutStartSystemTimeMs) {
+                    if (vkAudioHandoff) vkAudioAdvancing = true;
                     logOkAudioOutput("position-advancing");
                 }
                 @Override public void onAudioSinkError(EventTime eventTime, Exception audioSinkError) {
@@ -449,6 +455,9 @@ public class NativePlayerActivity extends Activity {
             @Override public void onPlaybackSuppressionReasonChanged(int reason) {
                 if (okAudioHandoff || vkAudioHandoff) logOkAudioOutput("suppression-changed");
             }
+            @Override public void onIsPlayingChanged(boolean isPlaying) {
+                if (isPlaying && vkAudioHandoff) scheduleVkAudioCheck();
+            }
             @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
                 String detail = "Ошибка потока, код: " + error.errorCode;
                 Throwable cause = error.getCause();
@@ -504,6 +513,8 @@ public class NativePlayerActivity extends Activity {
                             " sampleRate=" + format.sampleRate);
                     }
                 }
+                if (vkAudioHandoff && !vkAudioRecoveryAttempted && supportedAudioTracks > 0 &&
+                        selectedAudioTracks == 0) scheduleVkAudioCheck();
                 android.util.Log.i("RuFilmTV-DIAG", "Media3 audio tracks=" + audioTracks +
                     " supported=" + supportedAudioTracks + " selected=" + selectedAudioTracks +
                     " volume=" + (player == null ? -1f : player.getVolume()));
@@ -513,6 +524,44 @@ public class NativePlayerActivity extends Activity {
         syncHandler.postDelayed(syncRunnable, 1200L);
         assistantHandler.post(updateTimeline);
         scheduleAssistantHide();
+    }
+
+    // Restart only the audio renderer if the new VK player is progressing
+    // but has not started audio output. Never reset video or increase volume.
+    private void scheduleVkAudioCheck() {
+        if (player == null || playerReleased || vkAudioRecoveryAttempted || vkAudioRecoveryScheduled) return;
+        vkAudioRecoveryScheduled = true;
+        assistantHandler.postDelayed(() -> {
+            vkAudioRecoveryScheduled = false;
+            if (player == null || playerReleased || !vkAudioHandoff || vkAudioRecoveryAttempted ||
+                    !player.isPlaying() || vkAudioAdvancing || player.getVolume() <= 0f) return;
+            boolean supported = false, selected = false;
+            for (androidx.media3.common.Tracks.Group group : player.getCurrentTracks().getGroups()) {
+                if (group.getType() != C.TRACK_TYPE_AUDIO) continue;
+                for (int i=0; i<group.length; i++) {
+                    supported |= group.isTrackSupported(i);
+                    selected |= group.isTrackSelected(i);
+                }
+            }
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_AUDIO_CHECK supported="+supported+
+                " selected="+selected+" advancing="+vkAudioAdvancing+" position="+player.getCurrentPosition()+
+                " session="+player.getAudioSessionId());
+            if (!supported) return;
+            vkAudioRecoveryAttempted = true;
+            final ExoPlayer current = player;
+            if (selected) {
+                current.setTrackSelectionParameters(current.getTrackSelectionParameters().buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true).build());
+            }
+            assistantHandler.postDelayed(() -> {
+                if (playerReleased || player != current) return;
+                current.setTrackSelectionParameters(current.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false).build());
+                android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_AUDIO_RENDERER_RESELECTED");
+                logOkAudioOutput("audio-reselected");
+            }, selected ? 300L : 0L);
+        }, 7000L);
     }
 
     // Alloha was working in beta.30 with Media3 reading its original URL and
@@ -927,14 +976,17 @@ public class NativePlayerActivity extends Activity {
     @Override protected void onStop() { super.onStop(); releasePlayer(); }
     @Override protected void onDestroy() { releasePlayer(); super.onDestroy(); }
     private void releasePlayer() {
-        LocalStreamProxy.invalidateSession();
-        syncHandler.removeCallbacks(syncRunnable);
-        assistantHandler.removeCallbacks(updateTimeline);
-        assistantHandler.removeCallbacks(hideAssistantRunnable);
+        if (playerReleased) return;
+        playerReleased = true;
+        syncHandler.removeCallbacksAndMessages(null);
+        assistantHandler.removeCallbacksAndMessages(null);
         if (player != null) {
-            MainActivity.syncOriginalPlayback(player.getCurrentPosition(), false);
+            long position = player.getCurrentPosition();
             if (playerView != null) playerView.setPlayer(null);
             player.release(); player = null;
+            LocalStreamProxy.invalidateSession();
+            MainActivity.syncOriginalPlayback(position, false);
+            if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PLAYER_RELEASED_ONCE");
         }
     }
     @Override public void onBackPressed() { releasePlayer(); super.onBackPressed(); }
