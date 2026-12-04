@@ -383,6 +383,7 @@ methods = r'''
 
     private void clearCapturedMediaForNativeSelection() {
         finishNativeVkButton();
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider)) unloadNativeVkOriginal(nativeVkSelectionToken);
         if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) stopNativeOkOriginal();
         synchronized (mediaCaptureLock) {
             capturedMediaUrl = null;
@@ -579,6 +580,7 @@ methods = r'''
                 horizontal.setHorizontalScrollBarEnabled(false);
                 LinearLayout buttons = new LinearLayout(this);
                 buttons.setOrientation(LinearLayout.HORIZONTAL);
+                int vkEpisodeNumber = 0;
                 for (int i = 0; i < frames.length(); i++) {
                     org.json.JSONObject frame = frames.optJSONObject(i);
                     if (frame == null) continue;
@@ -705,7 +707,8 @@ methods = r'''
                         }
                         continue;
                     }
-                    String label = "OK.ru".equalsIgnoreCase(provider) ? "Ok.ru " + (i + 1) : ("ВГТРК".equals(provider) ? "ВГТРК " + (i + 1) : (frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1)));
+                    final String frameSource = frame.optString("src", "");
+                    String label = "VK".equalsIgnoreCase(provider) ? "VK " + (++vkEpisodeNumber) : ("OK.ru".equalsIgnoreCase(provider) ? "Ok.ru " + (i + 1) : ("ВГТРК".equals(provider) ? "ВГТРК " + (i + 1) : (frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1))));
                     Button item = button(label, false);
                     item.setTextSize(13);
                     item.setMinWidth(dp(120));
@@ -715,7 +718,7 @@ methods = r'''
                     item.setOnClickListener(v -> {
                         if ("VK".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching || web == null) return;
-                            startNativeVkFrame(index);
+                            startNativeVkFrame(index, frameSource);
                             if (nativeVkSelectionToken.isEmpty()) return;
                             final String pendingSelection = nativeVkSelectionToken;
                             nativeVkPendingButton = item;
@@ -1231,12 +1234,12 @@ methods = r'''
         if (web == null || !selection.equals(nativeVkSelectionToken) ||
                 !java.util.Objects.equals(nativeVkSelectionPage, web.getUrl()) ||
                 nativeVkFrameIndex < 0 || !isNativeVkEmbed(nativeVkSelectedEmbed)) return;
-        String js = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var f=r.querySelectorAll('iframe')[i];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;f.setAttribute('srcdoc','');return true;}catch(e){return false;}})("+
+        String js = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var f=r.querySelectorAll('iframe')[i];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);var e=new URL(src,location.href);if(u.hostname!==e.hostname||u.searchParams.get('oid')!==e.searchParams.get('oid')||u.searchParams.get('id')!==e.searchParams.get('id'))return false;f.setAttribute('srcdoc','');return true;}catch(e){return false;}})("+
             nativeVkFrameIndex+","+org.json.JSONObject.quote(nativeVkSelectedEmbed)+")";
         web.evaluateJavascript(js, value -> android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_ORIGINAL_UNLOADED result="+value));
     }
 
-    private void startNativeVkFrame(int frameIndex) {
+    private void startNativeVkFrame(int frameIndex, String expectedSource) {
         if (web == null || frameIndex < 0 || nativePlayerLaunching) return;
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider("VK");
@@ -1245,13 +1248,14 @@ methods = r'''
         final String page = web.getUrl();
         nativeVkSelectionPage = page;
         nativeVkFrameIndex = frameIndex;
-        final String js = "(function(idx){try{" +
+        final String js = "(function(idx,expected){try{" +
             "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
             "var a=Array.from(root.querySelectorAll('iframe')),f=a[idx];if(!f)return '';" +
             "function vk(el){try{var u=new URL(el.getAttribute('src')||el.getAttribute('data-src')||'',location.href);return u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'?u:null;}catch(e){return null;}}" +
             "var u=vk(f);if(!u||!u.searchParams.get('oid')||!u.searchParams.get('id'))return '';" +
+            "if(expected){var e=new URL(expected,location.href);if(e.hostname!==u.hostname||e.searchParams.get('oid')!==u.searchParams.get('oid')||e.searchParams.get('id')!==u.searchParams.get('id'))return '';}" +
             "a.forEach(function(el){if(vk(el))el.setAttribute('srcdoc','');});return u.href;" +
-            "}catch(e){return '';}})(" + frameIndex + ")";
+            "}catch(e){return '';}})(" + frameIndex + "," + org.json.JSONObject.quote(expectedSource) + ")";
         web.evaluateJavascript(js, value -> {
             if (!selection.equals(nativeVkSelectionToken) || !java.util.Objects.equals(page, web.getUrl())) return;
             String embed = "";
@@ -1266,8 +1270,9 @@ methods = r'''
             }
             nativeVkSelectedEmbed = embed;
             final String selectedEmbed = embed;
-            String activate = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var f=r.querySelectorAll('iframe')[i];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;f.src=u.href;f.removeAttribute('srcdoc');return true;}catch(e){return false;}})("+
+            String activate = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var f=r.querySelectorAll('iframe')[i];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;window.__rufilmNativeActive=false;window.__rufilmOriginalSuspended=false;window.__rufilmVkTime=0;u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');f.src=u.toString();f.removeAttribute('srcdoc');return true;}catch(e){return false;}})("+
                 frameIndex+","+org.json.JSONObject.quote(selectedEmbed)+")";
+            armMxPlayIntent();
             web.evaluateJavascript(activate, result -> {
                 if (!selection.equals(nativeVkSelectionToken) || !java.util.Objects.equals(page, web.getUrl())) return;
                 if (!"true".equals(result)) {
@@ -1278,8 +1283,7 @@ methods = r'''
                     return;
                 }
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true loaded=true");
-                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_START index=" + frameIndex);
-                resolveNativeVkSelection(selectedEmbed, selection, page, frameIndex);
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_AUTOPLAY_ARMED index=" + frameIndex);
             });
             // Bound the lifetime of a selected iframe; never leave hidden playback running.
             web.postDelayed(() -> {
@@ -1288,7 +1292,7 @@ methods = r'''
                 unloadNativeVkOriginal(selection);
                 clearCapturedMediaForNativeSelection();
                 android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_EXPIRED index="+frameIndex);
-                Toast.makeText(this,"VK: открытый источник для Media3 не предоставлен",Toast.LENGTH_LONG).show();
+                Toast.makeText(this,"VK: не получены дорожки выбранной серии",Toast.LENGTH_LONG).show();
             }, 45000L);
         });
     }
@@ -1304,7 +1308,7 @@ methods = r'''
             return;
         }
         if ("VK".equalsIgnoreCase(provider)) {
-            startNativeVkFrame(frameIndex);
+            startNativeVkFrame(frameIndex, "");
             return;
         }
         clearCapturedMediaForNativeSelection();
