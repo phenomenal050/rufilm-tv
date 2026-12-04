@@ -383,7 +383,11 @@ methods = r'''
 
     private void clearCapturedMediaForNativeSelection() {
         finishNativeVkButton();
-        if ("VK".equalsIgnoreCase(nativeSelectedProvider)) unloadNativeVkOriginal(nativeVkSelectionToken);
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
+            unloadNativeVkOriginal(nativeVkSelectionToken);
+            nativeVkFrameIsolated = false;
+            nativeVkSelectionToken = "";
+        }
         if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) stopNativeOkOriginal();
         synchronized (mediaCaptureLock) {
             capturedMediaUrl = null;
@@ -1269,6 +1273,7 @@ methods = r'''
                 return;
             }
             nativeVkSelectedEmbed = embed;
+            nativeVkFrameIsolated = true;
             final String selectedEmbed = embed;
             String activate = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var f=r.querySelectorAll('iframe')[i];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;window.__rufilmNativeActive=false;window.__rufilmOriginalSuspended=false;window.__rufilmVkTime=0;u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');f.src=u.toString();f.removeAttribute('srcdoc');return true;}catch(e){return false;}})("+
                 frameIndex+","+org.json.JSONObject.quote(selectedEmbed)+")";

@@ -23,6 +23,7 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile String nativeVkSelectionPage = "";
     private int nativeVkFrameIndex = -1;
     private volatile boolean nativeVkHandoffStarted = false;
+    private volatile boolean nativeVkFrameIsolated = false;
     private volatile String nativeVgtrkSelectionToken = "";
     private volatile String nativeOkDashSelectionToken = "";
     private String nativeOkDashSelectionPage = "";
@@ -304,10 +305,16 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             userAgent = cachedWebViewUserAgent;
         }
         if (vkRequest) {
-            if (!requestVkSelection.equals(nativeVkSelectionToken) || !isNativeVkSourceCandidate(url, referer)) return;
+            if (!requestVkSelection.equals(nativeVkSelectionToken) || !isNativeVkSourceCandidate(url, referer)) {
+                if (okChunk) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_TRACK_REJECTED selection_or_referer; isolated=" + nativeVkFrameIsolated);
+                return;
+            }
             // Do not transfer account credentials from the WebView to native playback.
             for (String key : safeHeaders.keySet()) {
-                if ("Cookie".equalsIgnoreCase(key) || "Authorization".equalsIgnoreCase(key)) return;
+                if ("Cookie".equalsIgnoreCase(key) || "Authorization".equalsIgnoreCase(key)) {
+                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_TRACK_REJECTED credentials_present");
+                    return;
+                }
             }
             safeHeaders.keySet().removeIf(key -> key.toLowerCase(Locale.ROOT).startsWith("x-"));
         }
@@ -397,6 +404,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             nativeVkSelectionPage = "";
             nativeVkFrameIndex = -1;
             nativeVkHandoffStarted = false;
+            nativeVkFrameIsolated = false;
         }
         android.util.Log.i("RuFilmTV-DIAG", "Native source capture provider=" + nativeSelectedProvider);
     }
@@ -500,21 +508,28 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         } catch (Exception ignored) { return false; }
     }
 
-    // A VK CDN fragment alone is not an independently playable episode.
-    // Only accept a complete standard source attributable to the selected embed.
+    // Cross-origin requests may contain an origin-only Referer under the browser
+    // referrer policy. Do not demand parameters that the browser does not send.
+    // A full reference to another episode is never accepted.
     private boolean isNativeVkSourceCandidate(String url, String referer) {
         if (!"VK".equalsIgnoreCase(nativeSelectedProvider)) return true;
         String embed = nativeVkSelectedEmbed;
-        if (nativeVkSelectionToken.isEmpty() || nativeVkHandoffStarted ||
+        if (nativeVkSelectionToken.isEmpty() || nativeVkHandoffStarted || !nativeVkFrameIsolated ||
                 !java.util.Objects.equals(nativeVkSelectionPage, cachedWebViewUrl) ||
                 System.currentTimeMillis() > mxPlayIntentUntil) return false;
-        if (!isNativeVkEmbed(embed) || !isNativeVkEmbed(referer) || url == null) return false;
+        if (!isNativeVkEmbed(embed) || referer == null || referer.isEmpty() || url == null) return false;
         try {
             Uri a = Uri.parse(embed), b = Uri.parse(referer), u = Uri.parse(url);
-            return java.util.Objects.equals(a.getQueryParameter("oid"), b.getQueryParameter("oid")) &&
-                java.util.Objects.equals(a.getQueryParameter("id"), b.getQueryParameter("id")) &&
-                java.util.Objects.equals(a.getHost(), b.getHost()) &&
-                "https".equalsIgnoreCase(u.getScheme()) &&
+            if (!"https".equalsIgnoreCase(b.getScheme()) || b.getUserInfo() != null ||
+                    !java.util.Objects.equals(a.getHost(), b.getHost()) ||
+                    (b.getPort() != -1 && b.getPort() != 443)) return false;
+            boolean fullMatch = isNativeVkEmbed(referer) &&
+                java.util.Objects.equals(a.getQueryParameter("oid"), b.getQueryParameter("oid")) &&
+                java.util.Objects.equals(a.getQueryParameter("id"), b.getQueryParameter("id"));
+            String refPath = b.getPath();
+            boolean originOnly = (refPath == null || refPath.isEmpty() || "/".equals(refPath)) &&
+                b.getEncodedQuery() == null && b.getFragment() == null;
+            return (fullMatch || originOnly) && "https".equalsIgnoreCase(u.getScheme()) &&
                 (isOkChunkUrl(url) || (url.equals(nativeVkMetadataUrl) && isNativeVkPublicMediaUrl(url)));
         } catch (Exception ignored) { return false; }
     }
@@ -688,7 +703,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             playerMode = "original";
             if (!launched) {
                 nativePlayerLaunching = false;
-                if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) mxOfferTriggered = false;
+                if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) || "VK".equalsIgnoreCase(nativeSelectedProvider)) mxOfferTriggered = false;
                 Toast.makeText(this, "Не удалось перехватить видео для Media3. Оригинальный плеер оставлен на паузе.", Toast.LENGTH_LONG).show();
             }
         });
