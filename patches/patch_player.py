@@ -16,7 +16,6 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile long mxPlayIntentUntil = 0L;
     private volatile boolean mxOfferTriggered = false;
     private volatile String nativeSelectedProvider = "";
-    private String nativeRejectedOkTrackId = null; // guarded by mediaCaptureLock
     private final Object mediaCaptureLock = new Object();
     private String capturedMediaUrl = null;
     private String capturedMediaReferer = null;
@@ -47,8 +46,6 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         String host = parsed.getHost();
         if (host == null) return false;
         String h = host.toLowerCase(Locale.ROOT);
-        // Preserve the official VGTRK player resources; do not replace server MIME types.
-        if (h.equals("vgtrk.com") || h.endsWith(".vgtrk.com") || h.equals("smotrim.ru") || h.endsWith(".smotrim.ru")) return true;
         // VK/OK player bootstrap, API and media must never be mistaken for ad requests.
         boolean vkHost = h.equals("vk.com") || h.endsWith(".vk.com") ||
             h.equals("vk.ru") || h.endsWith(".vk.ru") ||
@@ -285,10 +282,6 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
-                if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) && nativeRejectedOkTrackId != null && nativeRejectedOkTrackId.equals(id)) {
-                    android.util.Log.i("RuFilmTV-DIAG", "Ignored previous OK session during episode switch");
-                    return;
-                }
                 if(capturedOkId==null||!capturedOkId.equals(id)){
                     android.util.Log.w("RuFilmTV-DIAG", "OK TRACK ID CHANGE old=" + capturedOkId +
                         " new=" + id + " incomingType=" + type + " selectedProvider=" + nativeSelectedProvider +
@@ -431,10 +424,6 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
-                if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) && nativeRejectedOkTrackId != null && nativeRejectedOkTrackId.equals(id)) {
-                    android.util.Log.i("RuFilmTV-DIAG", "Ignored previous JS OK session during episode switch");
-                    return;
-                }
                 if(capturedOkId==null||!capturedOkId.equals(id)) {
                     capturedOkId=id; capturedOkVideoUrl=null; capturedOkAudioUrl=null;
                 }

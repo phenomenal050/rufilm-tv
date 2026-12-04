@@ -14,7 +14,7 @@ def once(old, new, label):
     s = s.replace(old, new, 1)
 
 once('    private FrameLayout nativeCatalogLayer;\n',
-     '    private boolean nativeOriginalFrameVisible = false;\n    private String nativeOkLastPage = "";\n    private int nativeOkLastFrame = -1;\n    private long nativeOkLastTapAt = 0L;\n    private String nativeAllohaApiRequestKey = "";\n    private String nativeAllohaFrameUrl = "";\n    private String nativeAllohaToken = "";\n    private String nativeAllohaRefToken = "";\n    private String nativeAllohaLoadId = "";\n    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
+     '    private String nativeAllohaApiRequestKey = "";\n    private String nativeAllohaFrameUrl = "";\n    private String nativeAllohaToken = "";\n    private String nativeAllohaRefToken = "";\n    private String nativeAllohaLoadId = "";\n    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
      'detail layer field')
 
 once('''        contentFrame.addView(nativeCatalogLayer, new FrameLayout.LayoutParams(-1, -1));
@@ -35,8 +35,7 @@ once('''                if (isNativeFilmsCatalogUrl(url)) {
                     if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
                     view.setVisibility(View.VISIBLE);
                 }''',
-'''                nativeOriginalFrameVisible = false;
-                if (isNativeFilmsCatalogUrl(url)) {
+'''                if (isNativeFilmsCatalogUrl(url)) {
                     if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.GONE);
                     if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.VISIBLE);
                     view.setVisibility(View.INVISIBLE);
@@ -704,8 +703,7 @@ methods = r'''
                         }
                         continue;
                     }
-                    String label = "OK.ru".equalsIgnoreCase(provider) ? "Ok.ru " + (i + 1) :
-                            ("ВГТРК".equals(provider) ? "ВГТРК " + (i + 1) : (frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1)));
+                    String label = "OK.ru".equalsIgnoreCase(provider) ? "Ok.ru " + (i + 1) : ("ВГТРК".equals(provider) ? "ВГТРК " + (i + 1) : (frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1)));
                     Button item = button(label, false);
                     item.setTextSize(13);
                     item.setMinWidth(dp(120));
@@ -771,69 +769,16 @@ methods = r'''
         });
     }
 
-    private void showNativeOriginalFrame(int frameIndex, String provider, long selectionGeneration) {
-        if (web == null || nativePlayerLaunching || selectionGeneration != mediaCaptureGeneration) return;
-        final String page = web.getUrl();
-        mxPlayIntentUntil = 0L;
-        mxOfferTriggered = false;
-        nativeOriginalFrameVisible = true;
-        if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.GONE);
-        web.setVisibility(View.VISIBLE);
-        web.requestFocus();
-        syncOriginalPlayback(0L, false);
-        final String js = "(function(idx){try{" +
-            "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
-            "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
-            "window.__rufilmLastActiveFrame=f;try{f.scrollIntoView({block:'center',inline:'center'});f.focus();}catch(e){}" +
-            "return 'visible';}catch(e){return 'error';}})("+frameIndex+")";
-        web.evaluateJavascript(js, result -> {
-            if (!nativeOriginalFrameVisible || web == null || !java.util.Objects.equals(page, web.getUrl())) return;
-            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ORIGINAL_FRAME provider=" + provider + " index=" + frameIndex + " result=" + result);
-            Toast.makeText(this, "Оригинальный плеер " + provider + ". Нажмите воспроизведение.", Toast.LENGTH_LONG).show();
-        });
-    }
-
     private void startNativeFrameSource(int frameIndex, String provider) {
         if (web == null || frameIndex < 0) return;
-        if ("ВГТРК".equals(provider)) {
-            clearCapturedMediaForNativeSelection();
-            setNativeSelectedProvider(provider);
-            showNativeOriginalFrame(frameIndex, provider, mediaCaptureGeneration);
-            return;
-        }
-        boolean ok = "OK.ru".equalsIgnoreCase(provider);
-        String page = web.getUrl() == null ? "" : web.getUrl();
-        boolean samePage = page.equals(nativeOkLastPage);
-        long now = android.os.SystemClock.elapsedRealtime();
-        if (ok && samePage && nativeOkLastFrame == frameIndex && now - nativeOkLastTapAt < 1000L) return;
-        final boolean switchingOk = ok && samePage && nativeOkLastFrame >= 0 && nativeOkLastFrame != frameIndex;
-        synchronized (mediaCaptureLock) {
-            if (switchingOk) {
-                nativeRejectedOkTrackId = capturedOkId;
-            } else if (!ok || !samePage) {
-                nativeRejectedOkTrackId = null;
-            }
-        }
-        if (ok) {
-            nativeOkLastPage = page;
-            nativeOkLastFrame = frameIndex;
-            nativeOkLastTapAt = now;
-        } else {
-            nativeOkLastFrame = -1;
-        }
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider(provider);
-        if (ok) syncOriginalPlayback(0L, false);
         armMxPlayIntent();
-        final long selectionGeneration = mediaCaptureGeneration;
         final String js = "(function(idx){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var a=root.querySelectorAll('iframe');var f=a[idx];if(!f)return 'missing';" +
           "var src=f.getAttribute('src')||f.getAttribute('data-src')||'';if(!src)return 'empty-src';" +
           "var u=new URL(src,location.href);u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');" +
-          (switchingOk ? "window.__rufilmNativeActive=false;window.__rufilmOriginalSuspended=false;" +
-          "function selectOnly(){try{for(var i=0;i<a.length;i++){var h='';try{h=new URL(a[i].getAttribute('src')||a[i].getAttribute('data-src')||'',location.href).hostname;}catch(e){}if(h==='ok.ru'||h.endsWith('.ok.ru')||h==='odnoklassniki.ru'||h.endsWith('.odnoklassniki.ru'))a[i].contentWindow.postMessage(a[i]===f?{__rufilmResumeOriginal:true}:{__rufilmStopOriginal:true},'*');}}catch(e){}}" +
-          "f.addEventListener('load',selectOnly,{once:true});selectOnly();" : "") +
           "f.src=u.toString();" +
           "return 'reloaded:'+idx+':autoplay';}catch(e){return 'error:'+String(e);}})("+frameIndex+")";
         web.evaluateJavascript(js, result -> {
@@ -843,10 +788,6 @@ methods = r'''
                 Toast.makeText(this, "Не удалось запустить выбранный плеер", Toast.LENGTH_LONG).show();
             } else {
                 Toast.makeText(this, "Подключаем " + provider + "…", Toast.LENGTH_SHORT).show();
-                if (ok) web.postDelayed(() -> {
-                    if (!nativePlayerLaunching && !mxOfferTriggered && selectionGeneration == mediaCaptureGeneration)
-                        showNativeOriginalFrame(frameIndex, provider, selectionGeneration);
-                }, 15000L);
             }
         });
     }
@@ -1100,13 +1041,5 @@ if 'private boolean isNativeFilmDetailUrl(String url)' not in s:
     if anchor not in s: raise SystemExit("Native detail method insertion anchor missing")
     s = s.replace(anchor, methods + anchor, 1)
 
-# Return from the original player to the native episode chooser without reloading the page.
-import re as _native_back_re
-s, _native_back_count = _native_back_re.subn(
-    r'(@Override\s+public\s+void\s+onBackPressed\s*\(\s*\)\s*\{)',
-    lambda m: m.group(1) + 'if(nativeOriginalFrameVisible && customView == null && !videoFullscreenMode && nativeFilmDetailLayer != null){nativeOriginalFrameVisible=false;syncOriginalPlayback(0L,true);web.setVisibility(View.INVISIBLE);nativeFilmDetailLayer.setVisibility(View.VISIBLE);nativeFilmDetailLayer.requestFocus();return;}',
-    s, count=1)
-if _native_back_count != 1:
-    raise SystemExit("Native original player back handler anchor missing")
 p.write_text(s, encoding="utf-8")
 print("Native film detail screen patch applied.")
