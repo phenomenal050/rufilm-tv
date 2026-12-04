@@ -45,7 +45,8 @@ once('''                if (isNativeFilmsCatalogUrl(url)) {
                     if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
                     if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.VISIBLE);
                     view.setVisibility(View.INVISIBLE);
-                    showNativeFilmDetailLoading();
+                    if (!shouldKeepNativeVkDetail(url)) showNativeFilmDetailLoading();
+                    else android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DETAIL_PRESERVED_START");
                 } else {
                     if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
                     if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.GONE);
@@ -62,7 +63,11 @@ once('''                    if (isNativeFilmsCatalogUrl(url)) {
 '''                    if (isNativeFilmsCatalogUrl(url)) {
                         loadNativeFilmsFromPage(view);
                     } else if (isNativeFilmDetailUrl(url)) {
-                        loadNativeFilmDetailFromPage(view);
+                        if (!shouldKeepNativeVkDetail(url)) loadNativeFilmDetailFromPage(view);
+                        else {
+                            logNativeDetailPlayerInventory(view);
+                            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DETAIL_PRESERVED_FINISH");
+                        }
                         onNativeVkReloadPageFinished(view, url);
                     } else {
                         if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
@@ -1253,6 +1258,15 @@ methods = r'''
     private int nativeVkReloadIndex = -1;
     private boolean nativeVkReloadStarted = false;
     private boolean nativeVkReloadDispatched = false;
+    // UI-only preservation, scoped to the navigation that was triggered by VK.
+    // The next ordinary navigation resets this flag, including manual refresh.
+    private String nativeVkPreservedDetailPage = "";
+    private boolean shouldKeepNativeVkDetail(String url) {
+        return !nativeVkPreservedDetailPage.isEmpty() &&
+            java.util.Objects.equals(nativeVkPreservedDetailPage,url) &&
+            nativeFilmDetailLayer != null && nativeFilmDetailLayer.getChildCount() > 0 &&
+            nativeFilmDetailLayer.getChildAt(0) instanceof ScrollView;
+    }
 
     private void startNativeVkFrame(int frameIndex, String expectedSource) {
         if (web == null || frameIndex < 0 || nativePlayerLaunching) return;
@@ -1280,12 +1294,16 @@ methods = r'''
     }
 
     private void onNativeVkReloadPageStarted(String url) {
+        nativeVkPreservedDetailPage = "";
         if (nativeVkReloadToken.isEmpty()) return;
         if (!java.util.Objects.equals(nativeVkReloadPage,url)) {
             clearCapturedMediaForNativeSelection();
             return;
         }
         nativeVkReloadStarted = true;
+        if (nativeFilmDetailLayer != null && nativeFilmDetailLayer.getChildCount() > 0 &&
+                nativeFilmDetailLayer.getChildAt(0) instanceof ScrollView)
+            nativeVkPreservedDetailPage = url;
         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PAGE_RELOAD_STARTED");
     }
 
@@ -1330,7 +1348,15 @@ methods = r'''
 
     private void startNativeVkFrameLoaded(int frameIndex, String expectedSource) {
         if (web == null || frameIndex < 0 || nativePlayerLaunching) return;
+        final Button loadingButton = nativeVkPendingButton;
+        final String loadingLabel = nativeVkPendingLabel;
         clearCapturedMediaForNativeSelection();
+        if (loadingButton != null && loadingButton.getParent() != null) {
+            nativeVkPendingButton = loadingButton;
+            nativeVkPendingLabel = loadingLabel;
+            loadingButton.setEnabled(false);
+            loadingButton.setText(loadingLabel + " · ПОДКЛЮЧЕНИЕ…");
+        }
         setNativeSelectedProvider("VK");
         final String selection = java.util.UUID.randomUUID().toString();
         nativeVkSelectionToken = selection;
