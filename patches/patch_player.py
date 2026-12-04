@@ -21,6 +21,7 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private String nativeOkDashSelectionPage = "";
     private long nativeOkDashSelectionGeneration = -1L;
     private boolean nativeOkDashDelivered = false;
+    private boolean nativeOkDashExpired = false;
     private String nativeVgtrkSelectionPage = "";
     private final Object mediaCaptureLock = new Object();
     private String capturedMediaUrl = null;
@@ -393,15 +394,25 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     // Native OK selection accepts a successful, unprotected DASH manifest from the selected official iframe.
     private void onNativeOkDashManifest(String url, String token, String origin) {
         runOnUiThread(() -> {
-            if (web == null || nativePlayerLaunching || nativeOkDashDelivered ||
-                    !"OK.ru".equalsIgnoreCase(nativeSelectedProvider) ||
-                    token == null || token.isEmpty() || !token.equals(nativeOkDashSelectionToken) ||
-                    nativeOkDashSelectionGeneration != mediaCaptureGeneration ||
-                    !java.util.Objects.equals(nativeOkDashSelectionPage, web.getUrl())) return;
+            String reject = null;
+            if (web == null) reject = "web";
+            else if (nativePlayerLaunching || nativeOkDashDelivered) reject = "already-launching";
+            else if (nativeOkDashExpired) reject = "expired";
+            else if (!"OK.ru".equalsIgnoreCase(nativeSelectedProvider)) reject = "provider";
+            else if (token == null || token.isEmpty() || !token.equals(nativeOkDashSelectionToken)) reject = "selection";
+            else if (nativeOkDashSelectionGeneration != mediaCaptureGeneration) reject = "generation";
+            else if (!java.util.Objects.equals(nativeOkDashSelectionPage, web.getUrl())) reject = "page";
+            if (reject != null) {
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_REJECT " + reject);
+                return;
+            }
             Uri manifest = Uri.parse(url);
             String host = manifest.getHost();
             if (!"https".equalsIgnoreCase(manifest.getScheme()) || host == null ||
-                    !host.toLowerCase(Locale.ROOT).endsWith(".okcdn.ru")) return;
+                    !host.toLowerCase(Locale.ROOT).endsWith(".okcdn.ru")) {
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_REJECT manifest-host");
+                return;
+            }
             nativeOkDashDelivered = true;
             synchronized (mediaCaptureLock) {
                 capturedOkId = null; capturedOkVideoUrl = null; capturedOkAudioUrl = null;

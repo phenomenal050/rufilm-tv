@@ -49,8 +49,21 @@ java = r"""
                         if (data == null || data.length() > 1200000) return;
                         org.json.JSONObject payload = new org.json.JSONObject(data);
                         String kind = payload.optString("kind", "");
-                        if ("ok-selected-dash".equals(kind)) {
+                        if ("ok-dash-diagnostic".equals(kind)) {
                             if (isMainFrame || !isOkRuPageUrl(sourceOrigin.toString())) return;
+                            String stage = payload.optString("stage", "");
+                            if (java.util.Arrays.asList("installed", "selection-received", "cdn-response",
+                                    "mime-rejected", "body-rejected", "protected-content", "manifest-valid",
+                                    "bridge-submit", "body-read-error").contains(stage)) {
+                                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_STAGE " + stage);
+                            }
+                            return;
+                        }
+                        if ("ok-selected-dash".equals(kind)) {
+                            if (isMainFrame || !isOkRuPageUrl(sourceOrigin.toString())) {
+                                android.util.Log.w("RuFilmTV-DIAG", "NATIVE_OK_DASH_REJECT origin");
+                                return;
+                            }
                             onNativeOkDashManifest(payload.optString("url", ""), payload.optString("selection", ""), sourceOrigin.toString());
                             return;
                         }
@@ -167,12 +180,14 @@ java = r"""
                 "}catch(e){}})();";
             String okDashJs =
                 "(function(){try{if(!/(^|\\.)(ok\\.ru|odnoklassniki\\.ru)$/.test(location.hostname)||window.__rfOkDashInstalled)return;" +
-                "window.__rfOkDashInstalled=true;var manifest='',selection='';" +
-                "function emit(){if(!manifest||!selection)return;try{var b=window.RuFilmCapture;if(b&&b.postMessage)b.postMessage(JSON.stringify({kind:'ok-selected-dash',url:manifest,selection:selection}));}catch(e){}}" +
-                "function eligible(url,mime){try{var u=new URL(url,location.href);return u.protocol==='https:'&&/(^|\\.)okcdn\\.ru$/.test(u.hostname)&&String(mime||'').toLowerCase().split(';')[0].trim()==='application/dash+xml';}catch(e){return false;}}" +
-                "function remember(url,body){try{if(typeof body!=='string'||body.length>2000000||!/<MPD(?:\\s|>)/i.test(body)||/ContentProtection|cenc:pssh/i.test(body))return;manifest=new URL(url,location.href).href;emit();}catch(e){}}" +
-                "window.addEventListener('message',function(e){try{if(e.source!==parent||!/(^|\\.)rufilmtv\\.tv$/.test(new URL(e.origin).hostname))return;var d=e.data||{};if(typeof d.__rfOkDashSelection!=='string'||d.__rfOkDashSelection.length!==36)return;selection=d.__rfOkDashSelection;emit();}catch(x){}});" +
-                "var f=window.fetch;if(f)window.fetch=function(){return f.apply(this,arguments).then(function(r){try{if(r.ok&&eligible(r.url,r.headers.get('Content-Type')))r.clone().text().then(function(t){remember(r.url,t);}).catch(function(){});}catch(e){}return r;});};" +
+                "window.__rfOkDashInstalled=true;var manifest='',selection='',stages={};" +
+                "function diag(s){if(stages[s])return;stages[s]=true;try{var b=window.RuFilmCapture;if(b&&b.postMessage)b.postMessage(JSON.stringify({kind:'ok-dash-diagnostic',stage:s}));}catch(e){}}" +
+                "diag('installed');" +
+                "function emit(){if(!manifest||!selection)return;try{var b=window.RuFilmCapture;if(b&&b.postMessage){diag('bridge-submit');b.postMessage(JSON.stringify({kind:'ok-selected-dash',url:manifest,selection:selection}));}}catch(e){}}" +
+                "function eligible(url,mime){try{var u=new URL(url,location.href);var trusted=u.protocol==='https:'&&/(^|\\.)okcdn\\.ru$/.test(u.hostname);if(!trusted)return false;diag('cdn-response');var ok=String(mime||'').toLowerCase().split(';')[0].trim()==='application/dash+xml';if(!ok)diag('mime-rejected');return ok;}catch(e){return false;}}" +
+                "function remember(url,body){try{if(typeof body!=='string'||body.length>2000000||!/<MPD(?:\\s|>)/i.test(body) ){diag('body-rejected');return;}if(/ContentProtection|cenc:pssh/i.test(body)){diag('protected-content');return;}diag('manifest-valid');manifest=new URL(url,location.href).href;emit();}catch(e){}}" +
+                "window.addEventListener('message',function(e){try{if(e.source!==parent||!/(^|\\.)rufilmtv\\.tv$/.test(new URL(e.origin).hostname))return;var d=e.data||{};if(typeof d.__rfOkDashSelection!=='string'||d.__rfOkDashSelection.length!==36)return;selection=d.__rfOkDashSelection;diag('selection-received');emit();}catch(x){}});" +
+                "var f=window.fetch;if(f)window.fetch=function(){return f.apply(this,arguments).then(function(r){try{if(r.ok&&eligible(r.url,r.headers.get('Content-Type')))r.clone().text().then(function(t){remember(r.url,t);}).catch(function(){diag('body-read-error');});}catch(e){}return r;});};" +
                 "var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(){this.addEventListener('load',function(){try{if(this.status>=200&&this.status<300&&eligible(this.responseURL,this.getResponseHeader('Content-Type'))&&(!this.responseType||this.responseType==='text'))remember(this.responseURL,this.responseText);}catch(e){}});return o.apply(this,arguments);};" +
                 "}catch(e){}})();";
             WebViewCompat.addDocumentStartJavaScript(target, js + allohaEpisodeJs + vgtrkJs + okDashJs, Collections.singleton("*"));

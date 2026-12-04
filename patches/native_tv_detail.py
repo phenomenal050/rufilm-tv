@@ -815,6 +815,7 @@ methods = r'''
         nativeOkDashSelectionPage = web.getUrl();
         nativeOkDashSelectionGeneration = mediaCaptureGeneration;
         nativeOkDashDelivered = false;
+        nativeOkDashExpired = false;
         final String selection = java.util.UUID.randomUUID().toString();
         nativeOkDashSelectionToken = selection;
         final String js = "(function(idx,sel){try{" +
@@ -836,6 +837,8 @@ methods = r'''
         });
         web.postDelayed(() -> {
             if (!selection.equals(nativeOkDashSelectionToken) || nativeOkDashDelivered) return;
+            nativeOkDashExpired = true;
+            mxPlayIntentUntil = 0L;
             android.util.Log.w("RuFilmTV-DIAG", "NATIVE_OK_DASH_TIMEOUT");
             Toast.makeText(this, "OK.ru: DASH не получен. Повторите попытку.", Toast.LENGTH_LONG).show();
         }, 25000L);
