@@ -49,6 +49,11 @@ java = r"""
                         if (data == null || data.length() > 1200000) return;
                         org.json.JSONObject payload = new org.json.JSONObject(data);
                         String kind = payload.optString("kind", "");
+                        if ("ok-selected-dash".equals(kind)) {
+                            if (isMainFrame || !isOkRuPageUrl(sourceOrigin.toString())) return;
+                            onNativeOkDashManifest(payload.optString("url", ""), payload.optString("selection", ""), sourceOrigin.toString());
+                            return;
+                        }
                         if ("vgtrk-selected-hls".equals(kind)) {
                             if (isMainFrame || !"player.smotrim.ru".equalsIgnoreCase(sourceOrigin.getHost())) return;
                             onNativeVgtrkManifest(payload.optString("url", ""), payload.optString("selection", ""));
@@ -160,7 +165,17 @@ java = r"""
                 "var oldFetch=window.fetch;if(oldFetch)window.fetch=function(){return oldFetch.apply(this,arguments).then(function(r){try{var u=new URL(r.url,location.href);if(r.ok&&u.hostname==='vod.smotrim.ru'&&u.pathname.toLowerCase().endsWith('.m3u8'))r.clone().text().then(function(t){remember(r.url,t);}).catch(function(){});}catch(e){}return r;});};" +
                 "var oldOpen=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(){this.addEventListener('load',function(){try{if(this.status>=200&&this.status<300&&(!this.responseType||this.responseType==='text'))remember(this.responseURL,this.responseText);}catch(e){}});return oldOpen.apply(this,arguments);};" +
                 "}catch(e){}})();";
-            WebViewCompat.addDocumentStartJavaScript(target, js + allohaEpisodeJs + vgtrkJs, Collections.singleton("*"));
+            String okDashJs =
+                "(function(){try{if(!/(^|\\.)(ok\\.ru|odnoklassniki\\.ru)$/.test(location.hostname)||window.__rfOkDashInstalled)return;" +
+                "window.__rfOkDashInstalled=true;var manifest='',selection='';" +
+                "function emit(){if(!manifest||!selection)return;try{var b=window.RuFilmCapture;if(b&&b.postMessage)b.postMessage(JSON.stringify({kind:'ok-selected-dash',url:manifest,selection:selection}));}catch(e){}}" +
+                "function eligible(url,mime){try{var u=new URL(url,location.href);return u.protocol==='https:'&&/(^|\\.)okcdn\\.ru$/.test(u.hostname)&&String(mime||'').toLowerCase().split(';')[0].trim()==='application/dash+xml';}catch(e){return false;}}" +
+                "function remember(url,body){try{if(typeof body!=='string'||body.length>2000000||!/<MPD(?:\\s|>)/i.test(body)||/ContentProtection|cenc:pssh/i.test(body))return;manifest=new URL(url,location.href).href;emit();}catch(e){}}" +
+                "window.addEventListener('message',function(e){try{if(e.source!==parent||!/(^|\\.)rufilmtv\\.tv$/.test(new URL(e.origin).hostname))return;var d=e.data||{};if(typeof d.__rfOkDashSelection!=='string'||d.__rfOkDashSelection.length!==36)return;selection=d.__rfOkDashSelection;emit();}catch(x){}});" +
+                "var f=window.fetch;if(f)window.fetch=function(){return f.apply(this,arguments).then(function(r){try{if(r.ok&&eligible(r.url,r.headers.get('Content-Type')))r.clone().text().then(function(t){remember(r.url,t);}).catch(function(){});}catch(e){}return r;});};" +
+                "var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(){this.addEventListener('load',function(){try{if(this.status>=200&&this.status<300&&eligible(this.responseURL,this.getResponseHeader('Content-Type'))&&(!this.responseType||this.responseType==='text'))remember(this.responseURL,this.responseText);}catch(e){}});return o.apply(this,arguments);};" +
+                "}catch(e){}})();";
+            WebViewCompat.addDocumentStartJavaScript(target, js + allohaEpisodeJs + vgtrkJs + okDashJs, Collections.singleton("*"));
             android.util.Log.i("RuFilmMX", "Cross-frame WebSocket/media capture installed");
         } catch (Exception e) {
             android.util.Log.e("RuFilmMX", "Cross-frame capture installation failed", e);

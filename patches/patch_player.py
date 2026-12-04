@@ -17,6 +17,10 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile boolean mxOfferTriggered = false;
     private volatile String nativeSelectedProvider = "";
     private volatile String nativeVgtrkSelectionToken = "";
+    private volatile String nativeOkDashSelectionToken = "";
+    private String nativeOkDashSelectionPage = "";
+    private long nativeOkDashSelectionGeneration = -1L;
+    private boolean nativeOkDashDelivered = false;
     private String nativeVgtrkSelectionPage = "";
     private final Object mediaCaptureLock = new Object();
     private String capturedMediaUrl = null;
@@ -216,6 +220,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         resetCapturedMediaForPageIfNeeded();
         String url = request.getUrl().toString();
         if ("ВГТРК".equals(nativeSelectedProvider) ||
+                !nativeOkDashSelectionToken.isEmpty() ||
                 "vod.smotrim.ru".equalsIgnoreCase(request.getUrl().getHost())) return;
         String lower = url.toLowerCase(Locale.ROOT);
         String mediaPath = request.getUrl().getPath();
@@ -351,6 +356,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     private void setNativeSelectedProvider(String provider) {
         nativeSelectedProvider = provider == null ? "" : provider.trim();
         if (!"ВГТРК".equals(nativeSelectedProvider)) nativeVgtrkSelectionToken = "";
+        if (!"OK.ru".equalsIgnoreCase(nativeSelectedProvider)) nativeOkDashSelectionToken = "";
         android.util.Log.i("RuFilmTV-DIAG", "Native source capture provider=" + nativeSelectedProvider);
     }
 
@@ -380,6 +386,38 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 capturedMediaPriority = 3;
             }
             android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VGTRK_MASTER_READY");
+            armMxPlayIntent();
+        });
+    }
+
+    // Native OK selection accepts a successful, unprotected DASH manifest from the selected official iframe.
+    private void onNativeOkDashManifest(String url, String token, String origin) {
+        runOnUiThread(() -> {
+            if (web == null || nativePlayerLaunching || nativeOkDashDelivered ||
+                    !"OK.ru".equalsIgnoreCase(nativeSelectedProvider) ||
+                    token == null || token.isEmpty() || !token.equals(nativeOkDashSelectionToken) ||
+                    nativeOkDashSelectionGeneration != mediaCaptureGeneration ||
+                    !java.util.Objects.equals(nativeOkDashSelectionPage, web.getUrl())) return;
+            Uri manifest = Uri.parse(url);
+            String host = manifest.getHost();
+            if (!"https".equalsIgnoreCase(manifest.getScheme()) || host == null ||
+                    !host.toLowerCase(Locale.ROOT).endsWith(".okcdn.ru")) return;
+            nativeOkDashDelivered = true;
+            synchronized (mediaCaptureLock) {
+                capturedOkId = null; capturedOkVideoUrl = null; capturedOkAudioUrl = null;
+                capturedMediaUrl = url;
+                capturedMediaMimeType = "application/dash+xml";
+                capturedMediaReferer = origin + "/";
+                capturedMediaUserAgent = cachedWebViewUserAgent;
+                capturedMediaHeaders.clear();
+                capturedMediaHeaders.put("Referer", capturedMediaReferer);
+                capturedMediaHeaders.put("Origin", origin);
+                if (cachedWebViewUserAgent != null) capturedMediaHeaders.put("User-Agent", cachedWebViewUserAgent);
+                capturedMediaPageUrl = web.getUrl();
+                capturedMediaAt = System.currentTimeMillis();
+                capturedMediaPriority = 5;
+            }
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_READY host=" + host);
             armMxPlayIntent();
         });
     }
@@ -428,6 +466,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         resetCapturedMediaForPageIfNeeded();
         if (rawUrl == null || !(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) return;
         if ("ВГТРК".equals(nativeSelectedProvider) ||
+                !nativeOkDashSelectionToken.isEmpty() ||
                 "vod.smotrim.ru".equalsIgnoreCase(Uri.parse(rawUrl).getHost())) return;
         String lower = rawUrl.toLowerCase(Locale.ROOT);
         String mediaPath = Uri.parse(rawUrl).getPath();

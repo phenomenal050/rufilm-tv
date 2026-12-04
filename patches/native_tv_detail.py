@@ -713,7 +713,15 @@ methods = r'''
                     item.setOnClickListener(v -> {
                         if ("OK.ru".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching) return;
+                            item.setEnabled(false);
+                            item.setText(label + " · ПОДКЛЮЧЕНИЕ…");
                             startNativeFrameSource(index, provider);
+                            item.postDelayed(() -> {
+                                if (item.getParent() != null) {
+                                    item.setEnabled(true);
+                                    item.setText(label);
+                                }
+                            }, 25000L);
                             return;
                         }
                         item.setEnabled(false);
@@ -800,8 +808,45 @@ methods = r'''
         }, 25000L);
     }
 
+    private void startNativeOkDashFrame(int frameIndex) {
+        if (web == null || nativePlayerLaunching) return;
+        clearCapturedMediaForNativeSelection();
+        setNativeSelectedProvider("OK.ru");
+        nativeOkDashSelectionPage = web.getUrl();
+        nativeOkDashSelectionGeneration = mediaCaptureGeneration;
+        nativeOkDashDelivered = false;
+        final String selection = java.util.UUID.randomUUID().toString();
+        nativeOkDashSelectionToken = selection;
+        final String js = "(function(idx,sel){try{" +
+            "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+            "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
+            "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
+            "if(!/(^|\\.)(ok\\.ru|odnoklassniki\\.ru)$/.test(u.hostname))return 'wrong-provider';" +
+            "function notify(){try{f.contentWindow.postMessage({__rfOkDashSelection:sel},u.origin);}catch(e){}}" +
+            "f.addEventListener('load',function(){notify();[250,1000,3000].forEach(function(ms){setTimeout(notify,ms);});},{once:true});" +
+            "u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');f.src=u.href;[500,1500,4000,8000].forEach(function(ms){setTimeout(notify,ms);});return 'selected';" +
+            "}catch(e){return 'error';}})("+frameIndex+","+org.json.JSONObject.quote(selection)+")";
+        web.evaluateJavascript(js, result -> {
+            if (!selection.equals(nativeOkDashSelectionToken)) return;
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_SELECTED index=" + frameIndex + " result=" + result);
+            if (result == null || !result.contains("selected")) {
+                nativeOkDashSelectionToken = "";
+                Toast.makeText(this, "Не удалось выбрать OK.ru", Toast.LENGTH_LONG).show();
+            }
+        });
+        web.postDelayed(() -> {
+            if (!selection.equals(nativeOkDashSelectionToken) || nativeOkDashDelivered) return;
+            android.util.Log.w("RuFilmTV-DIAG", "NATIVE_OK_DASH_TIMEOUT");
+            Toast.makeText(this, "OK.ru: DASH не получен. Повторите попытку.", Toast.LENGTH_LONG).show();
+        }, 25000L);
+    }
+
     private void startNativeFrameSource(int frameIndex, String provider) {
         if (web == null || frameIndex < 0) return;
+        if ("OK.ru".equalsIgnoreCase(provider)) {
+            startNativeOkDashFrame(frameIndex);
+            return;
+        }
         if ("ВГТРК".equals(provider)) {
             startNativeVgtrkFrame(frameIndex);
             return;
