@@ -389,6 +389,11 @@ methods = r'''
     }
 
     private void clearCapturedMediaForNativeSelection() {
+        nativeVkExitRefreshToken = "";
+        nativeVkExitRefreshPage = "";
+        nativeVkExitRefreshStarted = false;
+        nativeVkExitQueuedIndex = -1;
+        nativeVkExitQueuedExpected = "";
         nativeVkReloadToken = "";
         nativeVkReloadPage = "";
         nativeVkReloadExpected = "";
@@ -737,7 +742,7 @@ methods = r'''
                         if ("VK".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching || web == null) return;
                             startNativeVkFrame(index, frameSource);
-                            if (nativeVkReloadToken.isEmpty()) return;
+                            if (nativeVkReloadToken.isEmpty() && nativeVkExitQueuedIndex < 0) return;
                             nativeVkPendingButton = item;
                             nativeVkPendingLabel = label;
                             item.setEnabled(false);
@@ -1270,7 +1275,75 @@ methods = r'''
             nativeFilmDetailLayer.getChildAt(0) instanceof ScrollView;
     }
 
+    // An idle refresh on return from Media3 is independent of the next
+    // episode's normal refresh. Never arm playback during the idle refresh.
+    private String nativeVkExitRefreshToken = "";
+    private String nativeVkExitRefreshPage = "";
+    private boolean nativeVkExitRefreshStarted = false;
+    private int nativeVkExitQueuedIndex = -1;
+    private String nativeVkExitQueuedExpected = "";
+
+    private void refreshNativeVkAfterPlayerExit() {
+        if (web == null || nativePlayerLaunching ||
+                !"VK".equalsIgnoreCase(nativeSelectedProvider) || !nativeVkHandoffStarted) return;
+        final String page = web.getUrl();
+        if (page == null || !isNativeFilmDetailUrl(page) ||
+                !java.util.Objects.equals(nativeVkSelectionPage,page)) return;
+        clearCapturedMediaForNativeSelection();
+        // Keep the VK capture gate closed until a real episode is selected.
+        setNativeSelectedProvider("VK");
+        final String token = java.util.UUID.randomUUID().toString();
+        nativeVkExitRefreshToken = token;
+        nativeVkExitRefreshPage = page;
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_EXIT_REFRESH_REQUEST");
+        web.evaluateJavascript("window.__rfVkExitOldDocument="+org.json.JSONObject.quote(token)+";true;", ignored -> {
+            if (!token.equals(nativeVkExitRefreshToken) || !java.util.Objects.equals(page,web.getUrl())) return;
+            web.reload();
+        });
+        web.postDelayed(() -> {
+            if (!token.equals(nativeVkExitRefreshToken)) return;
+            android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_EXIT_REFRESH_TIMEOUT");
+            finishNativeVkExitRefresh(token,false);
+        }, 25000L);
+    }
+
+    private void finishNativeVkExitRefresh(String token, boolean completed) {
+        if (!token.equals(nativeVkExitRefreshToken) || web == null) return;
+        if (!java.util.Objects.equals(nativeVkExitRefreshPage,web.getUrl())) {
+            clearCapturedMediaForNativeSelection();
+            return;
+        }
+        final int index = nativeVkExitQueuedIndex;
+        final String expected = nativeVkExitQueuedExpected;
+        final Button item = nativeVkPendingButton;
+        final String label = nativeVkPendingLabel;
+        nativeVkExitRefreshToken = "";
+        nativeVkExitRefreshPage = "";
+        nativeVkExitRefreshStarted = false;
+        nativeVkExitQueuedIndex = -1;
+        nativeVkExitQueuedExpected = "";
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_EXIT_REFRESH_FINISHED completed="+completed+" queued="+(index>=0));
+        if (index >= 0) {
+            startNativeVkFrameReload(index,expected,0);
+            if (item != null && item.getParent() != null && !nativeVkReloadToken.isEmpty()) {
+                nativeVkPendingButton = item;
+                nativeVkPendingLabel = label;
+                item.setEnabled(false);
+                item.setText(label+" · ОБНОВЛЕНИЕ…");
+            } else finishNativeVkButton();
+        }
+    }
+
     private void startNativeVkFrame(int frameIndex, String expectedSource) {
+        if (web == null || nativePlayerLaunching || frameIndex < 0) return;
+        if (!nativeVkExitRefreshToken.isEmpty() &&
+                java.util.Objects.equals(nativeVkExitRefreshPage,web.getUrl())) {
+            finishNativeVkButton();
+            nativeVkExitQueuedIndex = frameIndex;
+            nativeVkExitQueuedExpected = expectedSource == null ? "" : expectedSource;
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_QUEUED_AFTER_EXIT index="+frameIndex);
+            return;
+        }
         startNativeVkFrameReload(frameIndex, expectedSource, 0);
     }
 
@@ -1323,6 +1396,18 @@ methods = r'''
 
     private void onNativeVkReloadPageStarted(String url) {
         nativeVkPreservedDetailPage = "";
+        if (!nativeVkExitRefreshToken.isEmpty()) {
+            if (!java.util.Objects.equals(nativeVkExitRefreshPage,url)) {
+                clearCapturedMediaForNativeSelection();
+                return;
+            }
+            nativeVkExitRefreshStarted = true;
+            if (nativeFilmDetailLayer != null && nativeFilmDetailLayer.getChildCount() > 0 &&
+                    nativeFilmDetailLayer.getChildAt(0) instanceof ScrollView)
+                nativeVkPreservedDetailPage = url;
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_EXIT_REFRESH_STARTED");
+            return;
+        }
         if (nativeVkReloadToken.isEmpty()) return;
         if (!java.util.Objects.equals(nativeVkReloadPage,url)) {
             clearCapturedMediaForNativeSelection();
@@ -1343,6 +1428,18 @@ methods = r'''
     }
 
     private void onNativeVkReloadPageFinished(WebView view, String url) {
+        if (view == web && !nativeVkExitRefreshToken.isEmpty() && nativeVkExitRefreshStarted &&
+                java.util.Objects.equals(nativeVkExitRefreshPage,url)) {
+            final String token = nativeVkExitRefreshToken;
+            // Only finish once the newly loaded document is ready. Leave all VK
+            // frames idle; the next user selection will do its normal reload.
+            String js = "(function(token){try{if(window.__rfVkExitOldDocument===token||document.readyState!=='complete')return false;var r=document.querySelector('main')||document.querySelector('article')||document.body;if(!r)return false;Array.from(r.querySelectorAll('iframe')).forEach(function(f){try{var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php')f.setAttribute('srcdoc','');}catch(e){}});return true;}catch(e){return false;}})("+org.json.JSONObject.quote(token)+")";
+            view.evaluateJavascript(js, result -> {
+                if (!token.equals(nativeVkExitRefreshToken)) return;
+                if ("true".equals(result)) finishNativeVkExitRefresh(token,true);
+            });
+            return;
+        }
         if (view != web || nativeVkReloadToken.isEmpty() || !nativeVkReloadStarted ||
                 nativeVkReloadDispatched || !java.util.Objects.equals(nativeVkReloadPage,url)) return;
         nativeVkReloadDispatched = true;

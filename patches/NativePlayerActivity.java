@@ -765,7 +765,10 @@ public class NativePlayerActivity extends Activity {
             .setNegativeButton("Закрыть", null)
             .create();
         remoteDialogVisible = true;
-        qualityDialog.setOnDismissListener(d -> remoteDialogVisible = false);
+        qualityDialog.setOnDismissListener(d -> {
+            remoteDialogVisible = false;
+            if (controlsVisible) scheduleAssistantHide();
+        });
         qualityDialog.show();
     }
 
@@ -817,10 +820,18 @@ public class NativePlayerActivity extends Activity {
     }
     private void showAssistantMenu() {
         String[] items = {"Качество видео", "Скрыть панель"};
-        new AlertDialog.Builder(this).setItems(items, (d, which) -> {
-            if (which == 0) showQualityDialog();
-            else hideAssistantControls();
-        }).show();
+        AlertDialog menuDialog = new AlertDialog.Builder(this).setItems(items, (d, which) -> {
+            if (which == 0) {
+                d.dismiss();
+                showQualityDialog();
+            } else hideAssistantControls();
+        }).create();
+        remoteDialogVisible = true;
+        menuDialog.setOnDismissListener(dialog -> {
+            remoteDialogVisible = false;
+            if (controlsVisible) scheduleAssistantHide();
+        });
+        menuDialog.show();
         showAssistantControls();
     }
     private void showAssistantControls() {
@@ -841,8 +852,15 @@ public class NativePlayerActivity extends Activity {
         assistantHandler.postDelayed(hideAssistantRunnable, 5000L);
     }
     private final Runnable hideAssistantRunnable = () -> {
-        // Keep the panel available while the TV user is navigating its controls.
-        if (player != null && !isControlFocus(getCurrentFocus())) hideAssistantControls();
+        if (player == null || playerReleased || !controlsVisible) return;
+        // A stationary DPAD focus is not user activity. Keep dialogs and
+        // active drag gestures usable, but otherwise hide after five seconds.
+        if (remoteDialogVisible || (timelineSeek != null && timelineSeek.isPressed()) ||
+                (volumeSeekBar != null && volumeSeekBar.isPressed())) {
+            scheduleAssistantHide();
+            return;
+        }
+        hideAssistantControls();
     };
 
     private void remoteSeekBy(long deltaMs) {
@@ -900,6 +918,7 @@ public class NativePlayerActivity extends Activity {
         if (event == null || player == null || remoteDialogVisible)
             return super.dispatchKeyEvent(event);
         int key = event.getKeyCode();
+        if (event.getAction() == KeyEvent.ACTION_DOWN && controlsVisible) scheduleAssistantHide();
         // Remote timeline keys seek directly; touch dragging keeps its existing listener.
         if (controlsVisible && timelineSeek != null && timelineSeek.hasFocus() &&
                 (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT)) {
