@@ -18,6 +18,7 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile String nativeSelectedProvider = "";
     private volatile String nativeVkSelectionToken = "";
     private volatile String nativeVkSelectedEmbed = "";
+    private volatile String nativeVkMetadataUrl = "";
     private volatile String nativeVgtrkSelectionToken = "";
     private volatile String nativeOkDashSelectionToken = "";
     private String nativeOkDashSelectionPage = "";
@@ -366,6 +367,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         if (!"VK".equalsIgnoreCase(nativeSelectedProvider)) {
             nativeVkSelectionToken = "";
             nativeVkSelectedEmbed = "";
+            nativeVkMetadataUrl = "";
         }
         android.util.Log.i("RuFilmTV-DIAG", "Native source capture provider=" + nativeSelectedProvider);
     }
@@ -456,6 +458,19 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         } catch (Exception ignored) { return false; }
     }
 
+    private boolean isNativeVkPublicMediaUrl(String value) {
+        if (value == null || value.isEmpty()) return false;
+        try {
+            Uri u = Uri.parse(value);
+            String h = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
+            return "https".equalsIgnoreCase(u.getScheme()) && u.getUserInfo() == null &&
+                (h.endsWith(".vkuser.net") || h.endsWith(".vk-cdn.net") ||
+                 h.endsWith(".okcdn.ru") || h.endsWith(".userapi.com")) &&
+                u.getQueryParameter("bytes") == null && u.getQueryParameter("range") == null &&
+                !isOkChunkUrl(value);
+        } catch (Exception ignored) { return false; }
+    }
+
     // A VK CDN fragment alone is not an independently playable episode.
     // Only accept a complete standard source attributable to the selected embed.
     private boolean isNativeVkSourceCandidate(String url, String referer) {
@@ -469,7 +484,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 java.util.Objects.equals(a.getQueryParameter("id"), b.getQueryParameter("id")) &&
                 java.util.Objects.equals(a.getHost(), b.getHost()) &&
                 "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null &&
-                (path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".mp4") ||
+                (url.equals(nativeVkMetadataUrl) && isNativeVkPublicMediaUrl(url) ||
+                 path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".mp4") ||
                  path.endsWith(".m4v") || path.endsWith(".webm")) &&
                 u.getQueryParameter("bytes") == null && !isOkChunkUrl(url);
         } catch (Exception ignored) { return false; }
