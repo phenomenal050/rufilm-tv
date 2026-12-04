@@ -382,6 +382,7 @@ methods = r'''
     }
 
     private void clearCapturedMediaForNativeSelection() {
+        finishNativeVkButton();
         if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) stopNativeOkOriginal();
         synchronized (mediaCaptureLock) {
             capturedMediaUrl = null;
@@ -712,6 +713,22 @@ methods = r'''
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
                     item.setOnClickListener(v -> {
+                        if ("VK".equalsIgnoreCase(provider)) {
+                            if (nativePlayerLaunching || web == null) return;
+                            startNativeVkFrame(index);
+                            if (nativeVkSelectionToken.isEmpty()) return;
+                            final String pendingSelection = nativeVkSelectionToken;
+                            nativeVkPendingButton = item;
+                            nativeVkPendingLabel = label;
+                            item.setEnabled(false);
+                            item.setText(label + " · ПОДКЛЮЧЕНИЕ…");
+                            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                                if (nativeVkPendingButton == item &&
+                                    pendingSelection.equals(nativeVkSelectionToken)) finishNativeVkButton();
+                                else if (nativeVkPendingButton == item && nativeVkSelectionToken.isEmpty()) finishNativeVkButton();
+                            }, 45000L);
+                            return;
+                        }
                         if ("OK.ru".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching) return;
                             item.setEnabled(false);
@@ -1116,6 +1133,21 @@ methods = r'''
         return null;
     }
 
+    private Button nativeVkPendingButton;
+    private String nativeVkPendingLabel = "";
+
+    // All callers are on the UI thread and belong to the current selection.
+    private void finishNativeVkButton() {
+        Button item = nativeVkPendingButton;
+        String label = nativeVkPendingLabel;
+        nativeVkPendingButton = null;
+        nativeVkPendingLabel = "";
+        if (item != null && item.getParent() != null) {
+            item.setEnabled(true);
+            item.setText(label);
+        }
+    }
+
     private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {
         final long generation = mediaCaptureGeneration;
         final String userAgent = cachedWebViewUserAgent;
@@ -1126,6 +1158,7 @@ methods = r'''
                     !selection.equals(nativeVkSelectionToken) || generation != mediaCaptureGeneration ||
                     !"VK".equalsIgnoreCase(nativeSelectedProvider) || !java.util.Objects.equals(page, web.getUrl())) return;
                 nativeVkSelectedEmbed = embed;
+                finishNativeVkButton();
                 if (media != null && isNativeVkPublicMediaUrl(media.url)) {
                     synchronized (mediaCaptureLock) {
                         nativeVkMetadataUrl = media.url;
@@ -1187,6 +1220,7 @@ methods = r'''
                 if (parsed instanceof String) embed = (String) parsed;
             } catch (Exception ignored) {}
             if (!isNativeVkEmbed(embed)) {
+                clearCapturedMediaForNativeSelection();
                 Toast.makeText(this, "Не удалось определить выбранную серию VK", Toast.LENGTH_LONG).show();
                 return;
             }
@@ -1197,6 +1231,8 @@ methods = r'''
             web.evaluateJavascript(activate, result -> {
                 if (!selection.equals(nativeVkSelectionToken) || !java.util.Objects.equals(page, web.getUrl())) return;
                 if (!"true".equals(result)) {
+                    unloadNativeVkOriginal(selection);
+                    clearCapturedMediaForNativeSelection();
                     android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_FAILED index="+frameIndex);
                     Toast.makeText(this,"Не удалось загрузить выбранный плеер VK",Toast.LENGTH_LONG).show();
                     return;
