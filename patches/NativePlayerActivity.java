@@ -53,6 +53,7 @@ public class NativePlayerActivity extends Activity {
 
     private ExoPlayer player;
     private boolean fallbackToOriginalScheduled;
+    private boolean okAudioHandoff;
     private PlayerView playerView;
     private DefaultTrackSelector trackSelector;
     private Button qualityButton;
@@ -123,6 +124,11 @@ public class NativePlayerActivity extends Activity {
         String userAgent = getIntent().getStringExtra(EXTRA_USER_AGENT);
         currentReferer = referer;
         currentUserAgent = userAgent;
+        String audioHost = referer == null ? "" : Uri.parse(referer).getHost();
+        audioHost = audioHost == null ? "" : audioHost.toLowerCase(Locale.ROOT);
+        okAudioHandoff = audioHost.equals("ok.ru") || audioHost.endsWith(".ok.ru") ||
+            audioHost.equals("odnoklassniki.ru") || audioHost.endsWith(".odnoklassniki.ru");
+        if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
             Toast.makeText(this, "Не удалось получить прямую ссылку на видео", Toast.LENGTH_LONG).show();
             finish(); return;
@@ -174,6 +180,26 @@ public class NativePlayerActivity extends Activity {
             .setMediaSourceFactory(mediaSourceFactory)
             .setTrackSelector(trackSelector)
             .build();
+        if (okAudioHandoff) {
+            player.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(), true);
+            player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
+                @Override public void onAudioDecoderInitialized(EventTime eventTime, String decoderName,
+                        long initializedTimestampMs, long initializationDurationMs) {
+                    android.util.Log.i("RuFilmTV-DIAG", "Media3 audio decoder=" + decoderName);
+                }
+                @Override public void onAudioPositionAdvancing(EventTime eventTime, long playoutStartSystemTimeMs) {
+                    logOkAudioOutput("position-advancing");
+                }
+                @Override public void onAudioSinkError(EventTime eventTime, Exception audioSinkError) {
+                    android.util.Log.e("RuFilmTV-DIAG", "Media3 audio sink error=" +
+                        audioSinkError.getClass().getSimpleName());
+                }
+            });
+            logOkAudioOutput("configured");
+        }
 
         FrameLayout root = new FrameLayout(this);
         playerView = new PlayerView(this);
@@ -391,7 +417,11 @@ public class NativePlayerActivity extends Activity {
                         android.util.Log.i("RuFilmTV", "Native player seek applied: " + target + " ms");
                     }
                     player.play();
+                    if (okAudioHandoff) logOkAudioOutput("ready");
                 }
+            }
+            @Override public void onPlaybackSuppressionReasonChanged(int reason) {
+                if (okAudioHandoff) logOkAudioOutput("suppression-changed");
             }
             @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
                 String detail = "Ошибка потока, код: " + error.errorCode;
@@ -477,6 +507,17 @@ public class NativePlayerActivity extends Activity {
         String context = (referer + " " + origin + " " + (sourceUrl == null ? "" : sourceUrl))
             .toLowerCase(Locale.ROOT);
         return context.contains("alloha") || context.contains("stravers");
+    }
+
+    private void logOkAudioOutput(String stage) {
+        android.media.AudioManager am = (android.media.AudioManager)getSystemService(AUDIO_SERVICE);
+        if (am == null || player == null) return;
+        int stream = android.media.AudioManager.STREAM_MUSIC;
+        android.util.Log.i("RuFilmTV-DIAG", "Media3 audio output stage=" + stage +
+            " musicVolume=" + am.getStreamVolume(stream) + "/" + am.getStreamMaxVolume(stream) +
+            " systemMuted=" + am.isStreamMute(stream) +
+            " playerVolume=" + player.getVolume() +
+            " suppression=" + player.getPlaybackSuppressionReason());
     }
 
     private static String diagnosticUrl(String value) {

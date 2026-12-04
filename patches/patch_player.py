@@ -670,7 +670,10 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                                 " score=" + snapshot.optInt("score", -1));
                         } catch (Exception ignored) { }
                         web.evaluateJavascript("(function(){window.__rufilmNativeActive=true;window.__rufilmOriginalSuspended=true;(function send(w,n){if(n>6)return;try{w.postMessage({__rufilmStopOriginal:true},'*');for(var i=0;i<w.frames.length;i++)send(w.frames[i],n+1);}catch(e){}})(window,0);var docs=[document];try{for(var i=0;i<window.frames.length;i++)try{docs.push(window.frames[i].document);}catch(e){}}catch(e){}docs.forEach(function(d){var w=d.defaultView||window;var v=w.__rufilmActiveVideo;if(!v)return;if(!w.__rufilmSavedPlayerLayout){var nodes=[],n=v;while(n){nodes.push({el:n,style:n.getAttribute('style'),cls:n.getAttribute('class')});if(n===d.documentElement)break;n=n.parentElement;}w.__rufilmSavedPlayerLayout={video:v,nodes:nodes,muted:v.muted,volume:v.volume,paused:v.paused,time:v.currentTime};}v.muted=true;v.volume=0;v.style.opacity='0';v.style.pointerEvents='none';try{v.pause();}catch(e){}});return true;})()", null);
-                        if (!okLaunchSelection.isEmpty()) stopNativeOkOriginal();
+                        if (!okLaunchSelection.isEmpty()) {
+                            stopNativeOkOriginal();
+                            unloadNativeOkOriginal();
+                        }
                         web.postDelayed(() -> {
                             if (!okLaunchSelection.isEmpty() &&
                                     (!okLaunchSelection.equals(nativeOkDashSelectionToken) || nativeOkDashExpired ||
