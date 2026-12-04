@@ -20,6 +20,7 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile String nativeVkSelectedEmbed = "";
     private volatile String nativeVkMetadataUrl = "";
     private volatile String nativeVkSelectionPage = "";
+    private int nativeVkFrameIndex = -1;
     private volatile boolean nativeVkHandoffStarted = false;
     private volatile String nativeVgtrkSelectionToken = "";
     private volatile String nativeOkDashSelectionToken = "";
@@ -375,6 +376,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             nativeVkSelectedEmbed = "";
             nativeVkMetadataUrl = "";
             nativeVkSelectionPage = "";
+            nativeVkFrameIndex = -1;
             nativeVkHandoffStarted = false;
         }
         android.util.Log.i("RuFilmTV-DIAG", "Native source capture provider=" + nativeSelectedProvider);
@@ -747,6 +749,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                             stopNativeOkOriginal();
                             unloadNativeOkOriginal();
                         }
+                        if (!vkLaunchSelection.isEmpty()) unloadNativeVkOriginal(vkLaunchSelection);
                         web.postDelayed(() -> {
                             if (!okLaunchSelection.isEmpty() &&
                                     (!okLaunchSelection.equals(nativeOkDashSelectionToken) || nativeOkDashExpired ||
@@ -1007,7 +1010,8 @@ bridge_fields = '''
             if ("VK".equalsIgnoreCase(a.nativeSelectedProvider) &&
                     a.nativeVkHandoffStarted &&
                     java.util.Objects.equals(a.nativeVkSelectionPage, a.web.getUrl())) {
-                // The VK embeds were unloaded at selection. Do not resume them on return.
+                // Keep the original embed unloaded after the native handoff.
+                if (!nativeActive) a.unloadNativeVkOriginal(a.nativeVkSelectionToken);
                 return;
             }
             double seconds = syncPositionMs > 0L ? syncPositionMs / 1000.0 : -1.0;

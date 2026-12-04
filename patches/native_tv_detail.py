@@ -888,6 +888,25 @@ methods = r'''
                 o.optBoolean("is_drm", false) || o.optInt("is_drm", 0) != 0 ||
                 o.has("drm") || o.has("license_url") || o.has("access_key") ||
                 (o.has("can_play") && (!o.optBoolean("can_play", true) || "0".equals(o.optString("can_play"))))) return null;
+            // Public schema.org metadata can explicitly advertise a direct source.
+            // Require exact embed identity, a standard HTTPS URL without session parameters,
+            // and an explicit video/manifest type. Never infer a URL from a video identifier.
+            if ("VideoObject".equals(o.optString("@type")) && isNativeVkEmbed(o.optString("embedUrl"))) {
+                Uri linked = Uri.parse(o.optString("embedUrl"));
+                if (owner.equals(linked.getQueryParameter("oid")) && id.equals(linked.getQueryParameter("id"))) {
+                    String direct = o.optString("contentUrl", "");
+                    if (isNativeVkPublicMediaUrl(direct)) {
+                        Uri u = Uri.parse(direct);
+                        String mime = o.optString("encodingFormat", "");
+                        String path = u.getPath() == null ? "" : u.getPath().toLowerCase(java.util.Locale.ROOT);
+                        if (u.getEncodedQuery() == null && u.getFragment() == null &&
+                            (dash ? ("application/dash+xml".equalsIgnoreCase(mime) || path.endsWith(".mpd"))
+                                  : ("video/mp4".equalsIgnoreCase(mime) || path.endsWith(".mp4")))) {
+                            return new NativeVkSource(direct, dash ? "application/dash+xml" : "video/mp4");
+                        }
+                    }
+                }
+            }
             if (owner.equals(o.optString("owner_id")) && id.equals(o.optString("id"))) {
                 org.json.JSONObject files = o.optJSONObject("files");
                 if (files != null && o.optLong("duration", 0L) > 0L) {
@@ -1003,7 +1022,11 @@ methods = r'''
             c.setReadTimeout(12000);
             c.setRequestProperty("Accept", "text/html,application/json");
             if (userAgent != null && !userAgent.isEmpty()) c.setRequestProperty("User-Agent", userAgent);
-            if (c.getResponseCode() != 200) return null;
+            int status = c.getResponseCode();
+            String responseType = c.getContentType();
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_HTTP status=" + status +
+                " mime=" + (responseType == null ? "unknown" : responseType.split(";", 2)[0]));
+            if (status != 200) return null;
             String body;
             try (java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
                 byte[] b = new byte[8192]; int n;
@@ -1023,13 +1046,18 @@ methods = r'''
             java.util.regex.Matcher scripts = java.util.regex.Pattern.compile(
                 "<script\\b[^>]*\\btype\\s*=\\s*['\"]application/(?:ld\\+)?json['\"][^>]*>(.*?)</script\\s*>",
                 java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL).matcher(body);
+            int scriptCount = 0, parsedCount = 0;
             while (scripts.find() && budget[0] > 0) {
+                scriptCount++;
                 try {
                     if (--budget[0] < 0) break;
-                    NativeVkSource found = chooseNativeVkSource(new org.json.JSONTokener(scripts.group(1)).nextValue(), owner, id, userAgent);
+                    Object json = new org.json.JSONTokener(scripts.group(1)).nextValue();
+                    parsedCount++;
+                    NativeVkSource found = chooseNativeVkSource(json, owner, id, userAgent);
                     if (found != null) return found;
                 } catch (org.json.JSONException ignored) {}
             }
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_STRUCTURED scripts=" + scriptCount + " parsed=" + parsedCount + " source=none");
         } catch (Exception e) {
             android.util.Log.w("RuFilmTV-DIAG", "NATIVE_VK_METADATA_READ_FAILED " + e.getClass().getSimpleName());
         } finally { if (c != null) c.disconnect(); }
@@ -1066,11 +1094,21 @@ methods = r'''
                     armMxPlayIntent();
                 } else {
                     mxPlayIntentUntil = 0L;
+                    unloadNativeVkOriginal(selection);
                     android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_UNAVAILABLE index=" + frameIndex);
                     Toast.makeText(this, "VK: доступный DASH/MP4 не предоставлен для нативного воспроизведения.", Toast.LENGTH_LONG).show();
                 }
             });
         }, "RuFilmTV-VKMetadata").start();
+    }
+
+    private void unloadNativeVkOriginal(String selection) {
+        if (web == null || !selection.equals(nativeVkSelectionToken) ||
+                !java.util.Objects.equals(nativeVkSelectionPage, web.getUrl()) ||
+                nativeVkFrameIndex < 0 || !isNativeVkEmbed(nativeVkSelectedEmbed)) return;
+        String js = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var f=r.querySelectorAll('iframe')[i];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;f.setAttribute('srcdoc','');return true;}catch(e){return false;}})("+
+            nativeVkFrameIndex+","+org.json.JSONObject.quote(nativeVkSelectedEmbed)+")";
+        web.evaluateJavascript(js, value -> android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_ORIGINAL_UNLOADED result="+value));
     }
 
     private void startNativeVkFrame(int frameIndex) {
@@ -1081,6 +1119,7 @@ methods = r'''
         nativeVkSelectionToken = selection;
         final String page = web.getUrl();
         nativeVkSelectionPage = page;
+        nativeVkFrameIndex = frameIndex;
         final String js = "(function(idx){try{" +
             "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
             "var a=Array.from(root.querySelectorAll('iframe')),f=a[idx];if(!f)return '';" +
@@ -1099,8 +1138,20 @@ methods = r'''
                 Toast.makeText(this, "Не удалось определить выбранную серию VK", Toast.LENGTH_LONG).show();
                 return;
             }
-            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_START index=" + frameIndex);
-            resolveNativeVkSelection(embed, selection, page, frameIndex);
+            nativeVkSelectedEmbed = embed;
+            final String chosenEmbed = embed;
+            String restore = "(function(idx,src){try{var root=document.querySelector('main')||document.querySelector('article')||document.body;var f=root.querySelectorAll('iframe')[idx];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;f.removeAttribute('srcdoc');f.src=u.href;return true;}catch(e){return false;}})("+
+                frameIndex+","+org.json.JSONObject.quote(chosenEmbed)+")";
+            web.evaluateJavascript(restore, result -> {
+                if (!selection.equals(nativeVkSelectionToken) || !java.util.Objects.equals(page, web.getUrl())) return;
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " restored=" + result);
+                if (!"true".equals(result)) {
+                    Toast.makeText(this, "Не удалось открыть выбранный VK-плеер", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_START index=" + frameIndex);
+                resolveNativeVkSelection(chosenEmbed, selection, page, frameIndex);
+            });
         });
     }
 
