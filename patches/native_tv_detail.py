@@ -14,7 +14,7 @@ def once(old, new, label):
     s = s.replace(old, new, 1)
 
 once('    private FrameLayout nativeCatalogLayer;\n',
-     '    private String nativeOkLastPage = "";\n    private int nativeOkLastFrame = -1;\n    private long nativeOkLastTapAt = 0L;\n    private String nativeAllohaApiRequestKey = "";\n    private String nativeAllohaFrameUrl = "";\n    private String nativeAllohaToken = "";\n    private String nativeAllohaRefToken = "";\n    private String nativeAllohaLoadId = "";\n    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
+     '    private boolean nativeOriginalFrameVisible = false;\n    private String nativeOkLastPage = "";\n    private int nativeOkLastFrame = -1;\n    private long nativeOkLastTapAt = 0L;\n    private String nativeAllohaApiRequestKey = "";\n    private String nativeAllohaFrameUrl = "";\n    private String nativeAllohaToken = "";\n    private String nativeAllohaRefToken = "";\n    private String nativeAllohaLoadId = "";\n    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
      'detail layer field')
 
 once('''        contentFrame.addView(nativeCatalogLayer, new FrameLayout.LayoutParams(-1, -1));
@@ -35,7 +35,8 @@ once('''                if (isNativeFilmsCatalogUrl(url)) {
                     if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.GONE);
                     view.setVisibility(View.VISIBLE);
                 }''',
-'''                if (isNativeFilmsCatalogUrl(url)) {
+'''                nativeOriginalFrameVisible = false;
+                if (isNativeFilmsCatalogUrl(url)) {
                     if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.GONE);
                     if (nativeCatalogLayer != null) nativeCatalogLayer.setVisibility(View.VISIBLE);
                     view.setVisibility(View.INVISIBLE);
@@ -530,7 +531,7 @@ methods = r'''
           "if(!window.__rfNativeSeasonInventory&&!window.__rfNativeSeasonInventoryPromise&&seasonList.length){window.__rfNativeSeasonInventoryPromise=Promise.all(seasonList.map(function(x){return fetch(x.url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(function(html){var d=new DOMParser().parseFromString(html,'text/html'),b=((d.querySelector('main')||d.querySelector('article')||d.body).innerText||'').replace(/\\s+/g,' '),m=b.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||b.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i)||b.match(/(\\d+)\\s*(?:серий|серии)\\s+в\\s+сезоне/i);return {season:x.season,url:x.url,episodeCount:m?Number(m[1]):x.episodeCount};}).catch(function(){return x;});})).then(function(v){window.__rfNativeSeasonInventory=v;window.__rfNativeSeasonInventoryPromise=null;}).catch(function(){window.__rfNativeSeasonInventory=seasonList;window.__rfNativeSeasonInventoryPromise=null;});}" +
           "var seasons=window.__rfNativeApiSeasons||window.__rfNativeSeasonInventory||seasonList;" +
           "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
-          "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
+          "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/(^|\\.)(vgtrk\\.com|smotrim\\.ru)$/.test(h)?'ВГТРК':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер'))));" +
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
@@ -703,7 +704,8 @@ methods = r'''
                         }
                         continue;
                     }
-                    String label = "OK.ru".equalsIgnoreCase(provider) ? "Ok.ru " + (i + 1) : (frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1));
+                    String label = "OK.ru".equalsIgnoreCase(provider) ? "Ok.ru " + (i + 1) :
+                            ("ВГТРК".equals(provider) ? "ВГТРК " + (i + 1) : (frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1)));
                     Button item = button(label, false);
                     item.setTextSize(13);
                     item.setMinWidth(dp(120));
@@ -769,8 +771,36 @@ methods = r'''
         });
     }
 
+    private void showNativeOriginalFrame(int frameIndex, String provider, long selectionGeneration) {
+        if (web == null || nativePlayerLaunching || selectionGeneration != mediaCaptureGeneration) return;
+        final String page = web.getUrl();
+        mxPlayIntentUntil = 0L;
+        mxOfferTriggered = false;
+        nativeOriginalFrameVisible = true;
+        if (nativeFilmDetailLayer != null) nativeFilmDetailLayer.setVisibility(View.GONE);
+        web.setVisibility(View.VISIBLE);
+        web.requestFocus();
+        syncOriginalPlayback(0L, false);
+        final String js = "(function(idx){try{" +
+            "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+            "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
+            "window.__rufilmLastActiveFrame=f;try{f.scrollIntoView({block:'center',inline:'center'});f.focus();}catch(e){}" +
+            "return 'visible';}catch(e){return 'error';}})("+frameIndex+")";
+        web.evaluateJavascript(js, result -> {
+            if (!nativeOriginalFrameVisible || web == null || !java.util.Objects.equals(page, web.getUrl())) return;
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ORIGINAL_FRAME provider=" + provider + " index=" + frameIndex + " result=" + result);
+            Toast.makeText(this, "Оригинальный плеер " + provider + ". Нажмите воспроизведение.", Toast.LENGTH_LONG).show();
+        });
+    }
+
     private void startNativeFrameSource(int frameIndex, String provider) {
         if (web == null || frameIndex < 0) return;
+        if ("ВГТРК".equals(provider)) {
+            clearCapturedMediaForNativeSelection();
+            setNativeSelectedProvider(provider);
+            showNativeOriginalFrame(frameIndex, provider, mediaCaptureGeneration);
+            return;
+        }
         boolean ok = "OK.ru".equalsIgnoreCase(provider);
         String page = web.getUrl() == null ? "" : web.getUrl();
         boolean samePage = page.equals(nativeOkLastPage);
@@ -793,7 +823,9 @@ methods = r'''
         }
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider(provider);
+        if (ok) syncOriginalPlayback(0L, false);
         armMxPlayIntent();
+        final long selectionGeneration = mediaCaptureGeneration;
         final String js = "(function(idx){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var a=root.querySelectorAll('iframe');var f=a[idx];if(!f)return 'missing';" +
@@ -811,6 +843,10 @@ methods = r'''
                 Toast.makeText(this, "Не удалось запустить выбранный плеер", Toast.LENGTH_LONG).show();
             } else {
                 Toast.makeText(this, "Подключаем " + provider + "…", Toast.LENGTH_SHORT).show();
+                if (ok) web.postDelayed(() -> {
+                    if (!nativePlayerLaunching && !mxOfferTriggered && selectionGeneration == mediaCaptureGeneration)
+                        showNativeOriginalFrame(frameIndex, provider, selectionGeneration);
+                }, 15000L);
             }
         });
     }
@@ -1064,5 +1100,13 @@ if 'private boolean isNativeFilmDetailUrl(String url)' not in s:
     if anchor not in s: raise SystemExit("Native detail method insertion anchor missing")
     s = s.replace(anchor, methods + anchor, 1)
 
+# Return from the original player to the native episode chooser without reloading the page.
+import re as _native_back_re
+s, _native_back_count = _native_back_re.subn(
+    r'(@Override\s+public\s+void\s+onBackPressed\s*\(\s*\)\s*\{)',
+    lambda m: m.group(1) + 'if(nativeOriginalFrameVisible && customView == null && !videoFullscreenMode && nativeFilmDetailLayer != null){nativeOriginalFrameVisible=false;syncOriginalPlayback(0L,true);web.setVisibility(View.INVISIBLE);nativeFilmDetailLayer.setVisibility(View.VISIBLE);nativeFilmDetailLayer.requestFocus();return;}',
+    s, count=1)
+if _native_back_count != 1:
+    raise SystemExit("Native original player back handler anchor missing")
 p.write_text(s, encoding="utf-8")
 print("Native film detail screen patch applied.")

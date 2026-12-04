@@ -47,6 +47,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         String host = parsed.getHost();
         if (host == null) return false;
         String h = host.toLowerCase(Locale.ROOT);
+        // Preserve the official VGTRK player resources; do not replace server MIME types.
+        if (h.equals("vgtrk.com") || h.endsWith(".vgtrk.com") || h.equals("smotrim.ru") || h.endsWith(".smotrim.ru")) return true;
         // VK/OK player bootstrap, API and media must never be mistaken for ad requests.
         boolean vkHost = h.equals("vk.com") || h.endsWith(".vk.com") ||
             h.equals("vk.ru") || h.endsWith(".vk.ru") ||
