@@ -193,6 +193,10 @@ public class NativePlayerActivity extends Activity {
         if (okAudioHandoff || vkAudioHandoff) {
             android.util.Log.i("RuFilmTV-DIAG", "Media3 audio policy=" + (vkAudioHandoff ? "VK_BUILD261_DEFAULT" : "OK_MEDIA_FOCUS"));
             player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
+                @Override public void onVideoDecoderInitialized(EventTime eventTime, String decoderName,
+                        long initializedTimestampMs, long initializationDurationMs) {
+                    android.util.Log.i("RuFilmTV-DIAG","Media3 video decoder="+decoderName);
+                }
                 @Override public void onAudioDecoderInitialized(EventTime eventTime, String decoderName,
                         long initializedTimestampMs, long initializationDurationMs) {
                     android.util.Log.i("RuFilmTV-DIAG", "Media3 audio decoder=" + decoderName);
@@ -209,7 +213,13 @@ public class NativePlayerActivity extends Activity {
         }
 
         FrameLayout root = new FrameLayout(this);
-        playerView = new PlayerView(this);
+        // VK only: use a TextureView surface to avoid a black SurfaceView layer on
+        // affected Android TV devices. Other providers keep their existing surface.
+        playerView = vkAudioHandoff
+            ? (PlayerView)getLayoutInflater().inflate(R.layout.rf_native_vk_player, root, false)
+            : new PlayerView(this);
+        if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_VIDEO_SURFACE="+
+            (playerView.getVideoSurfaceView() == null ? "none" : playerView.getVideoSurfaceView().getClass().getSimpleName()));
         playerView.setUseController(true);
         playerView.setControllerAutoShow(true);
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
@@ -417,6 +427,12 @@ public class NativePlayerActivity extends Activity {
         requestedStartPositionMs = Math.max(0L, getIntent().getLongExtra(EXTRA_START_POSITION_MS, 0L));
         android.util.Log.i("RuFilmTV", "Native handoff requested start position: " + requestedStartPositionMs + " ms");
         player.addListener(new Player.Listener() {
+            @Override public void onRenderedFirstFrame() {
+                if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_FIRST_VIDEO_FRAME_RENDERED");
+            }
+            @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize videoSize) {
+                if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_VIDEO_SIZE="+videoSize.width+"x"+videoSize.height);
+            }
             @Override public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_READY && !startPositionApplied) {
                     startPositionApplied = true;
