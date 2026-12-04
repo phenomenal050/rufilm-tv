@@ -22,6 +22,7 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private long nativeOkDashSelectionGeneration = -1L;
     private boolean nativeOkDashDelivered = false;
     private boolean nativeOkDashExpired = false;
+    private int nativeOkDashFrameIndex = -1;
     private String nativeVgtrkSelectionPage = "";
     private final Object mediaCaptureLock = new Object();
     private String capturedMediaUrl = null;
@@ -40,7 +41,7 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private volatile String cachedWebViewUserAgent = null;
     private long mediaCaptureGeneration = 0L;
     private long lastNativePlayerLaunchAt = 0L;
-    private boolean nativePlayerLaunching = false;''', "media fields")
+    private volatile boolean nativePlayerLaunching = false;''', "media fields")
 
 anchor = "    // ABP-style network filtering; the cinema origin and ordinary media requests are exempt."
 capture = '''    // Never let the ad filter intercept actual video manifests or media segments.
@@ -460,6 +461,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     private void maybeOfferMxPlayer(long positionMs) {
         if (System.currentTimeMillis() > mxPlayIntentUntil || mxOfferTriggered) return;
         synchronized (mediaCaptureLock) {
+            if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) &&
+                    (nativePlayerLaunching || mxOfferTriggered || System.currentTimeMillis() > mxPlayIntentUntil)) return;
             if (capturedMediaUrl == null || System.currentTimeMillis() - capturedMediaAt > 90000L) return;
             // OK.ru exposes a one-second stub.mp4 before its signed A/V tracks.
             // Never launch Media3 for an OK session until both fresh tracks exist.
@@ -468,6 +471,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                     " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
                 return;
             }
+            if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) mxOfferTriggered = true;
         }
         mxOfferTriggered = true;
         offerMxPlayer(positionMs);
@@ -599,6 +603,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
 
     private boolean launchCapturedMedia() {
         final String url, referer, userAgent, audioUrl;
+        final String okLaunchSelection;
         final HashMap<String, String> headers;
         synchronized (mediaCaptureLock) {
             long now = System.currentTimeMillis();
@@ -618,6 +623,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             referer = capturedMediaReferer;
             userAgent = capturedMediaUserAgent;
             headers = new HashMap<>(capturedMediaHeaders);
+            okLaunchSelection = "OK.ru".equalsIgnoreCase(nativeSelectedProvider) ? nativeOkDashSelectionToken : "";
             nativePlayerLaunching = true;
             lastNativePlayerLaunchAt = now;
         }
@@ -658,7 +664,14 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                                 " score=" + snapshot.optInt("score", -1));
                         } catch (Exception ignored) { }
                         web.evaluateJavascript("(function(){window.__rufilmNativeActive=true;window.__rufilmOriginalSuspended=true;(function send(w,n){if(n>6)return;try{w.postMessage({__rufilmStopOriginal:true},'*');for(var i=0;i<w.frames.length;i++)send(w.frames[i],n+1);}catch(e){}})(window,0);var docs=[document];try{for(var i=0;i<window.frames.length;i++)try{docs.push(window.frames[i].document);}catch(e){}}catch(e){}docs.forEach(function(d){var w=d.defaultView||window;var v=w.__rufilmActiveVideo;if(!v)return;if(!w.__rufilmSavedPlayerLayout){var nodes=[],n=v;while(n){nodes.push({el:n,style:n.getAttribute('style'),cls:n.getAttribute('class')});if(n===d.documentElement)break;n=n.parentElement;}w.__rufilmSavedPlayerLayout={video:v,nodes:nodes,muted:v.muted,volume:v.volume,paused:v.paused,time:v.currentTime};}v.muted=true;v.volume=0;v.style.opacity='0';v.style.pointerEvents='none';try{v.pause();}catch(e){}});return true;})()", null);
+                        if (!okLaunchSelection.isEmpty()) stopNativeOkOriginal();
                         web.postDelayed(() -> {
+                            if (!okLaunchSelection.isEmpty() &&
+                                    (!okLaunchSelection.equals(nativeOkDashSelectionToken) || nativeOkDashExpired ||
+                                     !nativePlayerLaunching || !java.util.Objects.equals(nativeOkDashSelectionPage, web.getUrl()))) {
+                                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_LAUNCH_CANCELLED");
+                                return;
+                            }
                             try { startActivity(launchIntent); }
                             catch (Exception e) {
                                 nativePlayerLaunching = false;
@@ -951,7 +964,7 @@ resume = re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)', s
 if resume:
     body_end = resume.end()
     if 'nativePlayerLaunching = false;' not in s[body_end:body_end + 220]:
-        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            synchronized (mediaCaptureLock) {\n                if (capturedOkId != null && capturedOkVideoUrl != null) {\n                    // OK.ru reuses the same buffered video request after Media3 exits.\n                    // Keep that video URL for this content id, but never reuse the old audio URL.\n                    capturedOkAudioUrl = null;\n                    capturedMediaAt = 0L;\n                    android.util.Log.i(\"RuFilmTV\", \"Retained OK video track id=\" + capturedOkId + \"; cleared old audio; waiting for fresh audio track\");\n                } else {\n                    capturedMediaUrl = null;\n                    capturedMediaReferer = null;\n                    capturedMediaUserAgent = null;\n                    capturedMediaHeaders.clear();\n                    capturedOkVideoUrl = null;\n                    capturedOkAudioUrl = null;\n                    capturedOkId = null;\n                    capturedMediaAt = 0L;\n                    capturedMediaPriority = 0;\n                    android.util.Log.i(\"RuFilmTV\", \"Cleared previous non-OK or incomplete media capture\");\n                }\n            }\n            mxPlayIntentUntil = 0L;\n            mxOfferTriggered = false;\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
+        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            if (\"OK.ru\".equalsIgnoreCase(nativeSelectedProvider)) {\n                nativeOkDashExpired = true;\n                stopNativeOkOriginal();\n            }\n            synchronized (mediaCaptureLock) {\n                if (!\"OK.ru\".equalsIgnoreCase(nativeSelectedProvider) && capturedOkId != null && capturedOkVideoUrl != null) {\n                    // OK.ru reuses the same buffered video request after Media3 exits.\n                    // Keep that video URL for this content id, but never reuse the old audio URL.\n                    capturedOkAudioUrl = null;\n                    capturedMediaAt = 0L;\n                    android.util.Log.i(\"RuFilmTV\", \"Retained OK video track id=\" + capturedOkId + \"; cleared old audio; waiting for fresh audio track\");\n                } else {\n                    capturedMediaUrl = null;\n                    capturedMediaReferer = null;\n                    capturedMediaUserAgent = null;\n                    capturedMediaHeaders.clear();\n                    capturedOkVideoUrl = null;\n                    capturedOkAudioUrl = null;\n                    capturedOkId = null;\n                    capturedMediaAt = 0L;\n                    capturedMediaPriority = 0;\n                    android.util.Log.i(\"RuFilmTV\", \"Cleared previous non-OK or incomplete media capture\");\n                }\n            }\n            mxPlayIntentUntil = 0L;\n            mxOfferTriggered = false;\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
 else:
     class_end = s.rfind('}')
     if class_end < 0:
@@ -1702,6 +1715,8 @@ once('''        if (okChunk) {
 once('''    private void armMxPlayIntent() {
         mxPlayIntentUntil = System.currentTimeMillis() + 60000L;''',
      '''    private void armMxPlayIntent() {
+        if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) &&
+                (nativePlayerLaunching || mxOfferTriggered || nativeOkDashExpired)) return;
         android.util.Log.i("RuFilmTV-DIAG", "Play intent armed; previous capture ageMs=" +
             (capturedMediaAt == 0L ? -1L : System.currentTimeMillis() - capturedMediaAt) +
             " captured=" + (capturedMediaUrl != null));

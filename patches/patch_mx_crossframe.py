@@ -54,7 +54,7 @@ java = r"""
                             String stage = payload.optString("stage", "");
                             if (java.util.Arrays.asList("installed", "selection-received", "cdn-response",
                                     "mime-rejected", "body-rejected", "protected-content", "manifest-valid",
-                                    "bridge-submit", "body-read-error").contains(stage)) {
+                                    "bridge-submit", "body-read-error", "original-muted", "original-stopped").contains(stage)) {
                                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_STAGE " + stage);
                             }
                             return;
@@ -183,10 +183,12 @@ java = r"""
                 "window.__rfOkDashInstalled=true;var manifest='',selection='',stages={};" +
                 "function diag(s){if(stages[s])return;stages[s]=true;try{var b=window.RuFilmCapture;if(b&&b.postMessage)b.postMessage(JSON.stringify({kind:'ok-dash-diagnostic',stage:s}));}catch(e){}}" +
                 "diag('installed');" +
+                "var okOriginalStopped=false;function quietOriginal(){if(!selection)return;try{var a=Array.from(document.querySelectorAll('video,audio'));a.forEach(function(v){try{if(!v.muted)v.muted=true;if(okOriginalStopped&&!v.paused)v.pause();}catch(x){}});if(a.length&&a.every(function(v){return v.muted;}))diag('original-muted');if(okOriginalStopped&&a.length&&a.every(function(v){return v.paused&&v.muted;}))diag('original-stopped');}catch(x){}}" +
+                "['play','playing','volumechange'].forEach(function(k){document.addEventListener(k,quietOriginal,true);});" +
                 "function emit(){if(!manifest||!selection)return;try{var b=window.RuFilmCapture;if(b&&b.postMessage){diag('bridge-submit');b.postMessage(JSON.stringify({kind:'ok-selected-dash',url:manifest,selection:selection}));}}catch(e){}}" +
                 "function eligible(url,mime){try{var u=new URL(url,location.href);var trusted=u.protocol==='https:'&&/(^|\\.)okcdn\\.ru$/.test(u.hostname);if(!trusted)return false;diag('cdn-response');var ok=String(mime||'').toLowerCase().split(';')[0].trim()==='application/dash+xml';if(!ok)diag('mime-rejected');return ok;}catch(e){return false;}}" +
                 "function remember(url,body){try{if(typeof body!=='string'||body.length>2000000||!/<MPD(?:\\s|>)/i.test(body) ){diag('body-rejected');return;}if(/ContentProtection|cenc:pssh/i.test(body)){diag('protected-content');return;}diag('manifest-valid');manifest=new URL(url,location.href).href;emit();}catch(e){}}" +
-                "window.addEventListener('message',function(e){try{if(e.source!==parent||!/(^|\\.)rufilmtv\\.tv$/.test(new URL(e.origin).hostname))return;var d=e.data||{};if(typeof d.__rfOkDashSelection!=='string'||d.__rfOkDashSelection.length!==36)return;selection=d.__rfOkDashSelection;diag('selection-received');emit();}catch(x){}});" +
+                "window.addEventListener('message',function(e){try{if(e.source!==parent||!/(^|\\.)rufilmtv\\.tv$/.test(new URL(e.origin).hostname))return;var d=e.data||{};if(selection&&d.__rfOkDashStop===selection){okOriginalStopped=true;quietOriginal();return;}if(typeof d.__rfOkDashSelection!=='string'||d.__rfOkDashSelection.length!==36)return;if(selection!==d.__rfOkDashSelection){selection=d.__rfOkDashSelection;okOriginalStopped=false;}quietOriginal();diag('selection-received');emit();}catch(x){}});" +
                 "var f=window.fetch;if(f)window.fetch=function(){return f.apply(this,arguments).then(function(r){try{if(r.ok&&eligible(r.url,r.headers.get('Content-Type')))r.clone().text().then(function(t){remember(r.url,t);}).catch(function(){diag('body-read-error');});}catch(e){}return r;});};" +
                 "var o=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(){this.addEventListener('load',function(){try{if(this.status>=200&&this.status<300&&eligible(this.responseURL,this.getResponseHeader('Content-Type'))&&(!this.responseType||this.responseType==='text'))remember(this.responseURL,this.responseText);}catch(e){}});return o.apply(this,arguments);};" +
                 "}catch(e){}})();";

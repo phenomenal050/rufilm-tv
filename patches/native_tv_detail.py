@@ -382,6 +382,7 @@ methods = r'''
     }
 
     private void clearCapturedMediaForNativeSelection() {
+        if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) stopNativeOkOriginal();
         synchronized (mediaCaptureLock) {
             capturedMediaUrl = null;
             capturedMediaReferer = null;
@@ -808,12 +809,26 @@ methods = r'''
         }, 25000L);
     }
 
+    private void stopNativeOkOriginal() {
+        if (web == null || nativeOkDashFrameIndex < 0 || nativeOkDashSelectionToken.isEmpty() ||
+                !java.util.Objects.equals(nativeOkDashSelectionPage, web.getUrl())) return;
+        final String js = "(function(i,t){try{" +
+            "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+            "var f=root.querySelectorAll('iframe')[i];if(!f)return false;" +
+            "var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);" +
+            "if(!/(^|\\\\.)(ok\\\\.ru|odnoklassniki\\\\.ru)$/.test(u.hostname))return false;" +
+            "f.contentWindow.postMessage({__rfOkDashStop:t},u.origin);return true;" +
+            "}catch(e){return false;}})("+nativeOkDashFrameIndex+","+org.json.JSONObject.quote(nativeOkDashSelectionToken)+")";
+        web.evaluateJavascript(js, null);
+    }
+
     private void startNativeOkDashFrame(int frameIndex) {
         if (web == null || nativePlayerLaunching) return;
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider("OK.ru");
         nativeOkDashSelectionPage = web.getUrl();
         nativeOkDashSelectionGeneration = mediaCaptureGeneration;
+        nativeOkDashFrameIndex = frameIndex;
         nativeOkDashDelivered = false;
         nativeOkDashExpired = false;
         final String selection = java.util.UUID.randomUUID().toString();
@@ -839,6 +854,7 @@ methods = r'''
             if (!selection.equals(nativeOkDashSelectionToken) || nativeOkDashDelivered) return;
             nativeOkDashExpired = true;
             mxPlayIntentUntil = 0L;
+            stopNativeOkOriginal();
             android.util.Log.w("RuFilmTV-DIAG", "NATIVE_OK_DASH_TIMEOUT");
             Toast.makeText(this, "OK.ru: DASH не получен. Повторите попытку.", Toast.LENGTH_LONG).show();
         }, 25000L);
