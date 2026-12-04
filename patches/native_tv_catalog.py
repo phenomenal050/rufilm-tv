@@ -84,7 +84,8 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
             String path = u.getPath();
             if (path == null) return false;
             if (path.matches("(?i)^/(?:films|serials|cartoon|tv-show|trailers)(?:/page/\\d+)?/?$")) return true;
-            if (path.equals("/") || path.isEmpty()) return true;
+            if (path.equals("/") || path.isEmpty() ||
+                    path.matches("(?i)^/page/\\d+/?$")) return true;
             // The site's Films tab can route to the combined video listing.
             // The native scraper below still keeps only /films/*.html cards.
             if (path.matches("(?i)^/all-video(?:/page/\\d+)?/?$")) return true;
@@ -107,6 +108,7 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
     private void loadNativeFilmsFromPage(WebView view) {
         if (view == null || nativeCatalogLayer == null) return;
         final int generation = ++nativeCatalogGeneration;
+        final String requestedCatalogUrl = view.getUrl();
         final String js = "(function(){try{" +
           "var out=[],seen={},usedImages={};function clean(s){return String(s||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\\s+/g,' ').trim();}" +
           "function abs(s){try{return new URL(s,location.href).href;}catch(e){return '';}}" +
@@ -126,7 +128,9 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
           "if(!pg.some(function(x){return x.url===u;}))pg.push({label:tx||(/next|след|»|›/i.test(a.outerHTML+' '+tx)?'›':'‹'),url:u,active:!!(a.className+' '+(a.parentElement&&a.parentElement.className)).match(/active|current|selected/i)});});" +
           "return JSON.stringify({items:out.slice(0,120),pages:pg});}catch(e){return '{\\\"items\\\":[],\\\"pages\\\":[]}';}})( )";
         view.evaluateJavascript(js, raw -> {
-            if (generation != nativeCatalogGeneration || nativeCatalogGrid == null) return;
+            if (generation != nativeCatalogGeneration || nativeCatalogGrid == null ||
+                    !java.util.Objects.equals(requestedCatalogUrl, view.getUrl()) ||
+                    !isNativeFilmsCatalogUrl(view.getUrl())) return;
             try {
                 Object decoded = new org.json.JSONTokener(raw == null ? "\"[]\"" : raw).nextValue();
                 org.json.JSONObject payload = new org.json.JSONObject(decoded instanceof String ? (String) decoded : "{}");
@@ -150,8 +154,12 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
                 view.setVisibility(View.INVISIBLE);
                 String catalogPath = "";
                 try { catalogPath = Uri.parse(cachedWebViewUrl == null ? "" : cachedWebViewUrl).getPath(); } catch (Exception ignored) {}
-                String catalogName = "/serials".equals(catalogPath) ? "СЕРИАЛЫ" : "/cartoon".equals(catalogPath) ? "МУЛЬТФИЛЬМЫ" : "/tv-show".equals(catalogPath) ? "ТВ" : "/trailers".equals(catalogPath) ? "ТРЕЙЛЕРЫ" : (catalogPath == null || catalogPath.isEmpty() || "/".equals(catalogPath)) ? "ГЛАВНАЯ" : "ФИЛЬМЫ";
+                String categoryPath = catalogPath == null ? "" : catalogPath.replaceFirst("(?i)/page/\\d+/?$", "").replaceFirst("/$", "");
+                String catalogName = "/serials".equalsIgnoreCase(categoryPath) ? "СЕРИАЛЫ" : "/cartoon".equalsIgnoreCase(categoryPath) ? "МУЛЬТФИЛЬМЫ" : "/tv-show".equalsIgnoreCase(categoryPath) ? "ТВ" : "/trailers".equalsIgnoreCase(categoryPath) ? "ТРЕЙЛЕРЫ" : categoryPath.isEmpty() ? "ГЛАВНАЯ" : "ФИЛЬМЫ";
                 loading.setText("● " + catalogName + " " + items.length());
+                android.util.Log.i("RuFilmTV-DIAG","NATIVE_CATALOG_RENDERED path="+catalogPath+" cards="+items.length()+" pages="+(pages==null?0:pages.length()));
+                if (nativeCatalogGrid.getParent() instanceof ScrollView)
+                    ((ScrollView)nativeCatalogGrid.getParent()).scrollTo(0,0);
                 if (nativeCatalogGrid.getChildCount() > 0) nativeCatalogGrid.getChildAt(0).requestFocus();
             } catch (Exception e) {
                 android.util.Log.e("RuFilmTV", "Native catalog parse failed", e);
@@ -175,7 +183,13 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
             try { page = pages.getJSONObject(i); } catch (Exception ignored) { continue; }
             String label = page.optString("label", "").trim();
             String url = page.optString("url", "").trim();
-            if (url.isEmpty() || !url.startsWith(BASE) || label.isEmpty()) continue;
+            if (url.isEmpty() || label.isEmpty() || !isNativeFilmsCatalogUrl(url)) continue;
+            try {
+                Uri targetUri = Uri.parse(url), baseUri = Uri.parse(BASE);
+                if (!java.util.Objects.equals(targetUri.getScheme(),baseUri.getScheme()) ||
+                        !java.util.Objects.equals(targetUri.getHost(),baseUri.getHost()) ||
+                        targetUri.getPort() != baseUri.getPort()) continue;
+            } catch (Exception ignored) { continue; }
             Button button = button(label, page.optBoolean("active", false));
             button.setTextSize(14);
             button.setMinWidth(dp(46));
