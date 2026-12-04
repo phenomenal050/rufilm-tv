@@ -49,10 +49,6 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
     }
 
     private void startOkRuExtractorOrFallback() {
-        startOkRuExtractorOrFallback(-1, null);
-    }
-
-    private void startOkRuExtractorOrFallback(int selectedFrameIndex, Runnable nativeFallback) {
         if (web == null) { armMxPlayIntent(); return; }
         resetCapturedMediaForPageIfNeeded();
         final String pageReferer = web.getUrl() == null ? BASE + "/" : web.getUrl();
@@ -60,16 +56,8 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
         final long requestSequence = ++okExtractorRequestSequence;
         final String userAgent;
         try { userAgent = web.getSettings().getUserAgentString(); }
-        catch (Exception ignored) {
-            if (nativeFallback != null) nativeFallback.run(); else armMxPlayIntent();
-            return;
-        }
+        catch (Exception ignored) { armMxPlayIntent(); return; }
         final String js = "(function(){try{" +
-            (selectedFrameIndex >= 0 ?
-                "function srcOf(f){var a=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src'),f.getAttribute('data-original')];for(var j=0;j<a.length;j++){try{if(!a[j])continue;var u=new URL(a[j],location.href);if(u.protocol==='http:'||u.protocol==='https:'){if(u.hostname===location.hostname&&u.pathname===location.pathname)continue;return u.href;}}catch(e){}}return '';}" +
-                "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
-                "var f=root.querySelectorAll('iframe')[" + selectedFrameIndex + "];" +
-                "return f?srcOf(f):'';" : "") +
             "var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var u=f.src||f.getAttribute('src')||'';return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(u);});" +
             "if(!fs.length)return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(location.href)?location.href:'';" +
             "if(fs.length===1)return fs[0].src||fs[0].getAttribute('src')||'';" +
@@ -80,25 +68,11 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
             "return '__AMBIGUOUS__';" +
             "}catch(e){return '';}})()";
         web.evaluateJavascript(js, value -> {
-            if (requestSequence != okExtractorRequestSequence || pageGeneration != mediaCaptureGeneration || nativePlayerLaunching) return;
             String candidate = "";
             try {
                 Object decoded = new org.json.JSONTokener(value == null ? "\"\"" : value).nextValue();
                 if (decoded instanceof String) candidate = (String) decoded;
             } catch (Exception ignored) { }
-            if (nativeFallback != null) {
-                Uri selectedUri = Uri.parse(candidate == null ? "" : candidate);
-                String host = selectedUri.getHost();
-                String path = selectedUri.getPath();
-                if (host == null || path == null ||
-                        !(host.equalsIgnoreCase("ok.ru") || host.toLowerCase(Locale.ROOT).endsWith(".ok.ru") ||
-                          host.equalsIgnoreCase("odnoklassniki.ru") || host.toLowerCase(Locale.ROOT).endsWith(".odnoklassniki.ru")) ||
-                        !(path.startsWith("/video/") || path.startsWith("/videoembed/"))) {
-                    android.util.Log.w("RuFilmTV-OKExtractor", "Native selected iframe unavailable; using original playback fallback");
-                    nativeFallback.run();
-                    return;
-                }
-            }
             if ("__AMBIGUOUS__".equals(candidate)) {
                 android.util.Log.w("RuFilmTV-OKExtractor", "Several OK.ru players are visible; refusing to guess the episode");
                 Toast.makeText(MainActivity.this, "Не удалось определить выбранную серию OK.ru. Сфокусируйте нужный оригинальный плеер и повторите.", Toast.LENGTH_LONG).show();
@@ -142,7 +116,7 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
                     }
                     if (result == null) {
                         android.util.Log.w("RuFilmTV-OKExtractor", "No supported format; using existing network capture");
-                        if (nativeFallback != null) nativeFallback.run(); else armMxPlayIntent();
+                        armMxPlayIntent();
                         return;
                     }
                     requestHeaders.remove("Cookie"); // Media3 resolves cookies for the actual CDN host.

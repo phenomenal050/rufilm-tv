@@ -14,7 +14,7 @@ def once(old, new, label):
     s = s.replace(old, new, 1)
 
 once('    private FrameLayout nativeCatalogLayer;\n',
-     '    private String nativeAllohaApiRequestKey = "";\n    private String nativeAllohaFrameUrl = "";\n    private String nativeAllohaToken = "";\n    private String nativeAllohaRefToken = "";\n    private String nativeAllohaLoadId = "";\n    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
+     '    private String nativeOkLastPage = "";\n    private int nativeOkLastFrame = -1;\n    private long nativeOkLastTapAt = 0L;\n    private String nativeAllohaApiRequestKey = "";\n    private String nativeAllohaFrameUrl = "";\n    private String nativeAllohaToken = "";\n    private String nativeAllohaRefToken = "";\n    private String nativeAllohaLoadId = "";\n    private FrameLayout nativeCatalogLayer;\n    private FrameLayout nativeFilmDetailLayer;\n    private Button nativeEpisodeActionButton;\n    private View nativeEpisodeOptionsView;\n    private String selectedNativeEpisodeLabel = "";\n',
      'detail layer field')
 
 once('''        contentFrame.addView(nativeCatalogLayer, new FrameLayout.LayoutParams(-1, -1));
@@ -529,9 +529,8 @@ methods = r'''
           "var seasonList=Object.keys(seasonLinks).map(function(k){return seasonLinks[k];}).sort(function(a,b){return a.season-b.season;});" +
           "if(!window.__rfNativeSeasonInventory&&!window.__rfNativeSeasonInventoryPromise&&seasonList.length){window.__rfNativeSeasonInventoryPromise=Promise.all(seasonList.map(function(x){return fetch(x.url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(function(html){var d=new DOMParser().parseFromString(html,'text/html'),b=((d.querySelector('main')||d.querySelector('article')||d.body).innerText||'').replace(/\\s+/g,' '),m=b.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||b.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i)||b.match(/(\\d+)\\s*(?:серий|серии)\\s+в\\s+сезоне/i);return {season:x.season,url:x.url,episodeCount:m?Number(m[1]):x.episodeCount};}).catch(function(){return x;});})).then(function(v){window.__rfNativeSeasonInventory=v;window.__rfNativeSeasonInventoryPromise=null;}).catch(function(){window.__rfNativeSeasonInventory=seasonList;window.__rfNativeSeasonInventoryPromise=null;});}" +
           "var seasons=window.__rfNativeApiSeasons||window.__rfNativeSeasonInventory||seasonList;" +
-          "function srcOf(f){var a=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src'),f.getAttribute('data-original')];for(var j=0;j<a.length;j++){try{if(!a[j])continue;var u=new URL(a[j],location.href);if(u.protocol==='http:'||u.protocol==='https:'){if(u.hostname===location.hostname&&u.pathname===location.pathname)continue;return u.href;}}catch(e){}}return '';}" +
-          "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=srcOf(f);if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
-          "var p=/(^|\\.)(ok\\.ru|odnoklassniki\\.ru)$|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
+          "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
+          "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
@@ -578,7 +577,6 @@ methods = r'''
                 horizontal.setHorizontalScrollBarEnabled(false);
                 LinearLayout buttons = new LinearLayout(this);
                 buttons.setOrientation(LinearLayout.HORIZONTAL);
-                java.util.HashMap<String, Integer> providerCounts = new java.util.HashMap<>();
                 for (int i = 0; i < frames.length(); i++) {
                     org.json.JSONObject frame = frames.optJSONObject(i);
                     if (frame == null) continue;
@@ -705,27 +703,26 @@ methods = r'''
                         }
                         continue;
                     }
-                    int providerNumber = providerCounts.containsKey(provider) ? providerCounts.get(provider) + 1 : 1;
-                    providerCounts.put(provider, providerNumber);
-                    String label = ("OK.ru".equalsIgnoreCase(provider) ? "Ok.ru" : provider) + " " + providerNumber;
+                    String label = "OK.ru".equalsIgnoreCase(provider) ? "Ok.ru " + (i + 1) : (frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1));
                     Button item = button(label, false);
                     item.setTextSize(13);
                     item.setMinWidth(dp(120));
                     LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
-                    final int[] attemptSerial = {0};
                     item.setOnClickListener(v -> {
-                        boolean okProvider = "OK.ru".equalsIgnoreCase(provider);
-                        if (okProvider && nativePlayerLaunching) return;
-                        final int currentAttempt = ++attemptSerial[0];
-                        if (!okProvider) item.setEnabled(false);
-                        item.setText(label + " · ПОДКЛЮЧЕНИЕ…");
+                        if ("OK.ru".equalsIgnoreCase(provider)) {
+                            if (nativePlayerLaunching) return;
+                            startNativeFrameSource(index, provider);
+                            return;
+                        }
+                        item.setEnabled(false);
+                        item.setText("ПОДКЛЮЧЕНИЕ…");
                         startNativeFrameSource(index, provider);
                         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                            if (item.getParent() != null && currentAttempt == attemptSerial[0]) {
+                            if (item.getParent() != null && !item.isEnabled()) {
                                 item.setEnabled(true);
-                                item.setText(label + " · ПОВТОРИТЬ");
+                                item.setText("ПОВТОРИТЬ");
                             }
                         }, 30000L);
                     });
@@ -772,38 +769,39 @@ methods = r'''
         });
     }
 
-    // Use the explicit native selection rather than the last WebView touch.
-    private void startNativeOkSelectedFrame(int frameIndex) {
-        if (web == null || nativePlayerLaunching) return;
-        clearCapturedMediaForNativeSelection();
-        setNativeSelectedProvider("OK.ru");
-        startOkRuExtractorOrFallback(frameIndex, () -> {
-            if (web == null || nativePlayerLaunching) return;
-            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_FALLBACK index=" + frameIndex);
-            reloadNativeFrameSource(frameIndex, "OK.ru");
-        });
-    }
-
     private void startNativeFrameSource(int frameIndex, String provider) {
         if (web == null || frameIndex < 0) return;
-        if ("OK.ru".equalsIgnoreCase(provider)) {
-            startNativeOkSelectedFrame(frameIndex);
-            return;
+        boolean ok = "OK.ru".equalsIgnoreCase(provider);
+        String page = web.getUrl() == null ? "" : web.getUrl();
+        boolean samePage = page.equals(nativeOkLastPage);
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (ok && samePage && nativeOkLastFrame == frameIndex && now - nativeOkLastTapAt < 1000L) return;
+        final boolean switchingOk = ok && samePage && nativeOkLastFrame >= 0 && nativeOkLastFrame != frameIndex;
+        synchronized (mediaCaptureLock) {
+            if (switchingOk) {
+                nativeRejectedOkTrackId = capturedOkId;
+            } else if (!ok || !samePage) {
+                nativeRejectedOkTrackId = null;
+            }
         }
-        reloadNativeFrameSource(frameIndex, provider);
-    }
-
-    private void reloadNativeFrameSource(int frameIndex, String provider) {
-        if (web == null || frameIndex < 0) return;
+        if (ok) {
+            nativeOkLastPage = page;
+            nativeOkLastFrame = frameIndex;
+            nativeOkLastTapAt = now;
+        } else {
+            nativeOkLastFrame = -1;
+        }
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider(provider);
         armMxPlayIntent();
         final String js = "(function(idx){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var a=root.querySelectorAll('iframe');var f=a[idx];if(!f)return 'missing';" +
-          "function srcOf(f){var a=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src'),f.getAttribute('data-original')];for(var j=0;j<a.length;j++){try{if(!a[j])continue;var u=new URL(a[j],location.href);if(u.protocol==='http:'||u.protocol==='https:'){if(u.hostname===location.hostname&&u.pathname===location.pathname)continue;return u.href;}}catch(e){}}return '';}" +
-          "var src=srcOf(f);if(!src)return 'empty-src';" +
+          "var src=f.getAttribute('src')||f.getAttribute('data-src')||'';if(!src)return 'empty-src';" +
           "var u=new URL(src,location.href);u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');" +
+          (switchingOk ? "window.__rufilmNativeActive=false;window.__rufilmOriginalSuspended=false;" +
+          "function selectOnly(){try{for(var i=0;i<a.length;i++){var h='';try{h=new URL(a[i].getAttribute('src')||a[i].getAttribute('data-src')||'',location.href).hostname;}catch(e){}if(h==='ok.ru'||h.endsWith('.ok.ru')||h==='odnoklassniki.ru'||h.endsWith('.odnoklassniki.ru'))a[i].contentWindow.postMessage(a[i]===f?{__rufilmResumeOriginal:true}:{__rufilmStopOriginal:true},'*');}}catch(e){}}" +
+          "f.addEventListener('load',selectOnly,{once:true});selectOnly();" : "") +
           "f.src=u.toString();" +
           "return 'reloaded:'+idx+':autoplay';}catch(e){return 'error:'+String(e);}})("+frameIndex+")";
         web.evaluateJavascript(js, result -> {
