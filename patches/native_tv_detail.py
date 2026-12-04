@@ -1146,6 +1146,7 @@ methods = r'''
                     armMxPlayIntent();
                 } else {
                     mxPlayIntentUntil = 0L;
+                    unloadNativeVkOriginal(selection);
                     android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_UNAVAILABLE index=" + frameIndex);
                     Toast.makeText(this, "VK: доступный DASH/MP4 не предоставлен для нативного воспроизведения.", Toast.LENGTH_LONG).show();
                 }
@@ -1190,11 +1191,28 @@ methods = r'''
                 return;
             }
             nativeVkSelectedEmbed = embed;
-            // A metadata lookup must not launch the original browser player.
-            // All VK frames remain inactive during native resolution.
-            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true");
-            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_START index=" + frameIndex);
-            resolveNativeVkSelection(embed, selection, page, frameIndex);
+            final String selectedEmbed = embed;
+            String activate = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var f=r.querySelectorAll('iframe')[i];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;f.src=u.href;f.removeAttribute('srcdoc');return true;}catch(e){return false;}})("+
+                frameIndex+","+org.json.JSONObject.quote(selectedEmbed)+")";
+            web.evaluateJavascript(activate, result -> {
+                if (!selection.equals(nativeVkSelectionToken) || !java.util.Objects.equals(page, web.getUrl())) return;
+                if (!"true".equals(result)) {
+                    android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_FAILED index="+frameIndex);
+                    Toast.makeText(this,"Не удалось загрузить выбранный плеер VK",Toast.LENGTH_LONG).show();
+                    return;
+                }
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true loaded=true");
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_METADATA_START index=" + frameIndex);
+                resolveNativeVkSelection(selectedEmbed, selection, page, frameIndex);
+            });
+            // Bound the lifetime of a selected iframe; never leave hidden playback running.
+            web.postDelayed(() -> {
+                if (!selection.equals(nativeVkSelectionToken) ||
+                    !java.util.Objects.equals(page, web.getUrl()) || nativeVkHandoffStarted) return;
+                unloadNativeVkOriginal(selection);
+                clearCapturedMediaForNativeSelection();
+                android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_EXPIRED index="+frameIndex);
+            }, 45000L);
         });
     }
 

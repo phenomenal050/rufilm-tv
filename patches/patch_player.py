@@ -232,6 +232,9 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 !"GET".equalsIgnoreCase(request.getMethod())) return;
         resetCapturedMediaForPageIfNeeded();
         String url = request.getUrl().toString();
+        // VK uses explicitly published native metadata only. Browser requests
+        // must never replace the independent source or copy its credentials.
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider)) return;
         if ("ВГТРК".equals(nativeSelectedProvider) ||
                 !nativeOkDashSelectionToken.isEmpty() ||
                 "vod.smotrim.ru".equalsIgnoreCase(request.getUrl().getHost())) return;
@@ -547,6 +550,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     private void captureMxMedia(String rawUrl, String referer, String userAgent) {
         resetCapturedMediaForPageIfNeeded();
         if (rawUrl == null || !(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) return;
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider)) return;
         if ("ВГТРК".equals(nativeSelectedProvider) ||
                 !nativeOkDashSelectionToken.isEmpty() ||
                 "vod.smotrim.ru".equalsIgnoreCase(Uri.parse(rawUrl).getHost())) return;
