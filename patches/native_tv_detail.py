@@ -713,19 +713,18 @@ methods = r'''
                     LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
+                    final int[] attemptSerial = {0};
                     item.setOnClickListener(v -> {
-                        if ("OK.ru".equalsIgnoreCase(provider)) {
-                            if (nativePlayerLaunching) return;
-                            startNativeFrameSource(index, provider);
-                            return;
-                        }
-                        item.setEnabled(false);
-                        item.setText(label);
+                        boolean okProvider = "OK.ru".equalsIgnoreCase(provider);
+                        if (okProvider && nativePlayerLaunching) return;
+                        final int currentAttempt = ++attemptSerial[0];
+                        if (!okProvider) item.setEnabled(false);
+                        item.setText(label + " · ПОДКЛЮЧЕНИЕ…");
                         startNativeFrameSource(index, provider);
                         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                            if (item.getParent() != null && !item.isEnabled()) {
+                            if (item.getParent() != null && currentAttempt == attemptSerial[0]) {
                                 item.setEnabled(true);
-                                item.setText(label);
+                                item.setText(label + " · ПОВТОРИТЬ");
                             }
                         }, 30000L);
                     });
