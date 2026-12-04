@@ -529,8 +529,9 @@ methods = r'''
           "var seasonList=Object.keys(seasonLinks).map(function(k){return seasonLinks[k];}).sort(function(a,b){return a.season-b.season;});" +
           "if(!window.__rfNativeSeasonInventory&&!window.__rfNativeSeasonInventoryPromise&&seasonList.length){window.__rfNativeSeasonInventoryPromise=Promise.all(seasonList.map(function(x){return fetch(x.url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(function(html){var d=new DOMParser().parseFromString(html,'text/html'),b=((d.querySelector('main')||d.querySelector('article')||d.body).innerText||'').replace(/\\s+/g,' '),m=b.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||b.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i)||b.match(/(\\d+)\\s*(?:серий|серии)\\s+в\\s+сезоне/i);return {season:x.season,url:x.url,episodeCount:m?Number(m[1]):x.episodeCount};}).catch(function(){return x;});})).then(function(v){window.__rfNativeSeasonInventory=v;window.__rfNativeSeasonInventoryPromise=null;}).catch(function(){window.__rfNativeSeasonInventory=seasonList;window.__rfNativeSeasonInventoryPromise=null;});}" +
           "var seasons=window.__rfNativeApiSeasons||window.__rfNativeSeasonInventory||seasonList;" +
-          "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
-          "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
+          "function srcOf(f){var a=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src'),f.getAttribute('data-original')];for(var j=0;j<a.length;j++){try{if(!a[j])continue;var u=new URL(a[j],location.href);if(u.protocol==='http:'||u.protocol==='https:'){if(u.hostname===location.hostname&&u.pathname===location.pathname)continue;return u.href;}}catch(e){}}return '';}" +
+          "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=srcOf(f);if(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden')return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
+          "var p=/(^|\\.)(ok\\.ru|odnoklassniki\\.ru)$|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер')));" +
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
@@ -771,29 +772,15 @@ methods = r'''
         });
     }
 
-    // Reuse the stable 4.0.0 fullscreen handoff for an explicitly selected OK.ru iframe.
+    // Use the explicit native selection rather than the last WebView touch.
     private void startNativeOkSelectedFrame(int frameIndex) {
         if (web == null || nativePlayerLaunching) return;
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider("OK.ru");
-        final long selectionGeneration = mediaCaptureGeneration;
-        final String js = "(function(idx){try{" +
-          "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
-          "var f=root.querySelectorAll('iframe')[idx];if(!f)return 'missing';" +
-          "var src=f.getAttribute('src')||f.getAttribute('data-src')||'';if(!src)return 'empty';" +
-          "var u=new URL(src,location.href),h=u.hostname.toLowerCase();" +
-          "if(!(h==='ok.ru'||h.endsWith('.ok.ru')||h==='odnoklassniki.ru'||h.endsWith('.odnoklassniki.ru')))return 'wrong-provider';" +
-          "if(!/^[/](video|videoembed)[/][0-9-]+/.test(u.pathname))return 'unsupported';" +
-          "window.__rufilmTouchedOkIframe=f;window.__rufilmTouchedOkIframeAt=Date.now();" +
-          "return 'selected';}catch(e){return 'error';}})("+frameIndex+")";
-        web.evaluateJavascript(js, result -> {
-            if (selectionGeneration != mediaCaptureGeneration || nativePlayerLaunching) return;
-            if (!"\"selected\"".equals(result)) {
-                Toast.makeText(this, "Не удалось определить выбранную серию OK.ru", Toast.LENGTH_LONG).show();
-                return;
-            }
-            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_STABLE_HANDOFF index=" + frameIndex);
-            startMedia3FromFullscreenButton();
+        startOkRuExtractorOrFallback(frameIndex, () -> {
+            if (web == null || nativePlayerLaunching) return;
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_FALLBACK index=" + frameIndex);
+            reloadNativeFrameSource(frameIndex, "OK.ru");
         });
     }
 
@@ -803,13 +790,19 @@ methods = r'''
             startNativeOkSelectedFrame(frameIndex);
             return;
         }
+        reloadNativeFrameSource(frameIndex, provider);
+    }
+
+    private void reloadNativeFrameSource(int frameIndex, String provider) {
+        if (web == null || frameIndex < 0) return;
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider(provider);
         armMxPlayIntent();
         final String js = "(function(idx){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
           "var a=root.querySelectorAll('iframe');var f=a[idx];if(!f)return 'missing';" +
-          "var src=f.getAttribute('src')||f.getAttribute('data-src')||'';if(!src)return 'empty-src';" +
+          "function srcOf(f){var a=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src'),f.getAttribute('data-original')];for(var j=0;j<a.length;j++){try{if(!a[j])continue;var u=new URL(a[j],location.href);if(u.protocol==='http:'||u.protocol==='https:'){if(u.hostname===location.hostname&&u.pathname===location.pathname)continue;return u.href;}}catch(e){}}return '';}" +
+          "var src=srcOf(f);if(!src)return 'empty-src';" +
           "var u=new URL(src,location.href);u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');" +
           "f.src=u.toString();" +
           "return 'reloaded:'+idx+':autoplay';}catch(e){return 'error:'+String(e);}})("+frameIndex+")";
