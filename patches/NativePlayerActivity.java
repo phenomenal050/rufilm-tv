@@ -51,6 +51,8 @@ public class NativePlayerActivity extends Activity {
     public static final String EXTRA_EPISODE_SELECTORS = "episode_selectors";
     public static final String EXTRA_START_POSITION_MS = "start_position_ms";
     public static final String EXTRA_VK_SELECTION_TOKEN = "vk_selection_token";
+    public static final String EXTRA_VK_VIDEO_VARIANTS = "vk_video_variants";
+    public static final String EXTRA_VK_AUDIO_VARIANTS = "vk_audio_variants";
 
     private ExoPlayer player;
     private boolean fallbackToOriginalScheduled;
@@ -58,6 +60,12 @@ public class NativePlayerActivity extends Activity {
     private boolean vkAudioHandoff;
     private String vkValidationToken = "";
     private boolean vkTrackValidationFailed;
+    private final ArrayList<String> vkVideoVariants = new ArrayList<>();
+    private final ArrayList<String> vkAudioVariants = new ArrayList<>();
+    private final HashSet<String> vkTriedPairs = new HashSet<>();
+    private String vkCurrentVideo, vkCurrentAudio;
+    private DefaultDataSource.Factory vkDataSourceFactory;
+    private int vkAlternativeAttempts = 0;
     private boolean vkAudioAdvancing;
     private boolean vkAudioRecoveryAttempted;
     private boolean vkAudioRecoveryScheduled;
@@ -188,6 +196,11 @@ public class NativePlayerActivity extends Activity {
             .setTunnelingEnabled(false)
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false));
+        if (!vkValidationToken.isEmpty()) {
+            trackSelector.setParameters(trackSelector.buildUponParameters()
+                .setPreferredVideoMimeTypes(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_AV1)
+                .setPreferredAudioMimeTypes(MimeTypes.AUDIO_AAC).build());
+        }
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(this, renderersFactory)
@@ -413,6 +426,16 @@ public class NativePlayerActivity extends Activity {
 
         String audioRawUrl = getIntent().getStringExtra(EXTRA_AUDIO_URL);
         if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
+            if (!vkValidationToken.isEmpty()) {
+                ArrayList<String> videos = getIntent().getStringArrayListExtra(EXTRA_VK_VIDEO_VARIANTS);
+                ArrayList<String> audios = getIntent().getStringArrayListExtra(EXTRA_VK_AUDIO_VARIANTS);
+                if (videos != null) vkVideoVariants.addAll(videos);
+                if (audios != null) vkAudioVariants.addAll(audios);
+                vkCurrentVideo = rawUrl;
+                vkCurrentAudio = audioRawUrl;
+                vkTriedPairs.add(rawUrl+"\n"+audioRawUrl);
+                vkDataSourceFactory = new DefaultDataSource.Factory(this,httpFactory);
+            }
             String videoPlaybackUrl = createPlaybackUrl(rawUrl, headers, true);
             String audioPlaybackUrl = createPlaybackUrl(audioRawUrl, headers, true);
             MediaItem videoItem = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl)).setMimeType("video/mp4").build();
@@ -483,6 +506,11 @@ public class NativePlayerActivity extends Activity {
                 while (root.getCause() != null) root = root.getCause();
                 android.util.Log.e("RuFilmTV-DIAG", "Media3 playback failed code=" + error.errorCode +
                     " errorClass=" + root.getClass().getName());
+                if (!vkValidationToken.isEmpty() &&
+                        (error.errorCode == 4003 || error.errorCode == 4001)) {
+                    queueVkSourceRecovery("decoder-"+error.errorCode, false);
+                    return;
+                }
                 Toast.makeText(NativePlayerActivity.this, detail, Toast.LENGTH_LONG).show();
                 // A failed native handoff must never strand the viewer on a black screen.
                 // Return to MainActivity, which restores and resumes the original HTML5 player.
@@ -547,19 +575,66 @@ public class NativePlayerActivity extends Activity {
         }
         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PREPARED_TRACK_VALIDATION audio="+audio+" video="+video);
         if (audio && video) return true;
+        queueVkSourceRecovery("invalid-tracks", !audio);
+        return false;
+    }
+
+    private void queueVkSourceRecovery(String reason, boolean preferAudio) {
+        if (player == null || playerReleased || vkTrackValidationFailed) return;
         vkTrackValidationFailed = true;
         player.pause();
-        // Avoid releasing ExoPlayer reentrantly inside its listener.
         assistantHandler.post(() -> {
-            if (playerReleased || isFinishing()) return;
+            if (playerReleased || isFinishing() || player == null) return;
+            if (tryVkAlternativePair(reason, preferAudio)) return;
             boolean retry = MainActivity.requestNativeVkTrackRetry(vkValidationToken);
-            android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_INVALID_TRACK_PAIR retry="+retry);
-            Toast.makeText(this,retry ? "VK: повторное подключение, неверные дорожки" :
-                "VK: не удалось получить корректные видео и звук",Toast.LENGTH_LONG).show();
+            android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_SOURCE_RECOVERY reason="+reason+" reload="+retry);
+            Toast.makeText(this,retry ? "VK: повторное подключение" :
+                "VK: не найден совместимый поток видео и звука",Toast.LENGTH_LONG).show();
             releasePlayer();
             finish();
         });
-        return false;
+    }
+
+    private boolean tryVkAlternativePair(String reason, boolean preferAudio) {
+        if (vkDataSourceFactory == null || vkCurrentVideo == null || vkCurrentAudio == null ||
+                vkAlternativeAttempts >= 2) return false;
+        String nextVideo = null, nextAudio = null;
+        for (int pass=0; pass<2 && nextVideo==null; pass++) {
+            boolean audioFirst = pass==0 ? preferAudio : !preferAudio;
+            ArrayList<String> candidates = audioFirst ? vkAudioVariants : vkVideoVariants;
+            for (String alternative : candidates) {
+                if (alternative == null || !alternative.startsWith("https://")) continue;
+                String v = audioFirst ? vkCurrentVideo : alternative;
+                String a = audioFirst ? alternative : vkCurrentAudio;
+                if (v.equals(a) || vkTriedPairs.contains(v+"\n"+a)) continue;
+                nextVideo = v; nextAudio = a; break;
+            }
+        }
+        if (nextVideo == null) return false;
+        vkAlternativeAttempts++;
+        vkTriedPairs.add(nextVideo+"\n"+nextAudio);
+        vkCurrentVideo = nextVideo; vkCurrentAudio = nextAudio;
+        currentMediaUrl = nextVideo;
+        long resumeAt = startPositionApplied ? player.getCurrentPosition() : requestedStartPositionMs;
+        player.stop();
+        player.setPlayWhenReady(false);
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_VIDEO).clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,false).setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false).build());
+        String v = createPlaybackUrl(nextVideo,currentHeaders,true);
+        String a = createPlaybackUrl(nextAudio,currentHeaders,true);
+        ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(vkDataSourceFactory);
+        MediaItem video = new MediaItem.Builder().setUri(Uri.parse(v)).setMimeType("video/mp4").build();
+        MediaItem audio = new MediaItem.Builder().setUri(Uri.parse(a)).setMimeType("audio/mp4").build();
+        startPositionApplied = false;
+        requestedStartPositionMs = Math.max(0L,resumeAt);
+        vkAudioAdvancing = false;
+        vkAudioRecoveryAttempted = false;
+        player.setMediaSource(new MergingMediaSource(pf.createMediaSource(video),pf.createMediaSource(audio)));
+        vkTrackValidationFailed = false;
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_VARIANT_RETRY attempt="+vkAlternativeAttempts+" reason="+reason);
+        player.prepare();
+        return true;
     }
 
     // Restart only the audio renderer if the new VK player is progressing
