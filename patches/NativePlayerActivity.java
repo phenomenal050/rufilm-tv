@@ -50,11 +50,14 @@ public class NativePlayerActivity extends Activity {
     public static final String EXTRA_HEADERS = "media_headers";
     public static final String EXTRA_EPISODE_SELECTORS = "episode_selectors";
     public static final String EXTRA_START_POSITION_MS = "start_position_ms";
+    public static final String EXTRA_VK_SELECTION_TOKEN = "vk_selection_token";
 
     private ExoPlayer player;
     private boolean fallbackToOriginalScheduled;
     private boolean okAudioHandoff;
     private boolean vkAudioHandoff;
+    private String vkValidationToken = "";
+    private boolean vkTrackValidationFailed;
     private boolean vkAudioAdvancing;
     private boolean vkAudioRecoveryAttempted;
     private boolean vkAudioRecoveryScheduled;
@@ -136,6 +139,8 @@ public class NativePlayerActivity extends Activity {
         vkAudioHandoff = audioHost.equals("vkvideo.ru") || audioHost.endsWith(".vkvideo.ru") ||
             audioHost.equals("vk.com") || audioHost.endsWith(".vk.com") ||
             audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
+        String validationToken = getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
+        vkValidationToken = validationToken == null ? "" : validationToken;
         if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
             Toast.makeText(this, "Не удалось получить прямую ссылку на видео", Toast.LENGTH_LONG).show();
@@ -441,6 +446,7 @@ public class NativePlayerActivity extends Activity {
             }
             @Override public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_READY && !startPositionApplied) {
+                    if (!vkValidationToken.isEmpty() && !validateVkPreparedTracks()) return;
                     startPositionApplied = true;
                     long duration = player.getDuration();
                     long target = requestedStartPositionMs;
@@ -520,10 +526,40 @@ public class NativePlayerActivity extends Activity {
                     " volume=" + (player == null ? -1f : player.getVolume()));
             }
         });
+        if (!vkValidationToken.isEmpty()) player.setPlayWhenReady(false);
         player.prepare();
         syncHandler.postDelayed(syncRunnable, 1200L);
         assistantHandler.post(updateTimeline);
         scheduleAssistantHide();
+    }
+
+    // Media3 has prepared all children of the merged source at STATE_READY.
+    // Validate actual extracted track types, never the URL or declared MIME.
+    private boolean validateVkPreparedTracks() {
+        if (player == null || playerReleased || vkTrackValidationFailed) return false;
+        boolean audio = false, video = false;
+        for (androidx.media3.common.Tracks.Group group : player.getCurrentTracks().getGroups()) {
+            for (int i = 0; i < group.length; i++) {
+                if (!group.isTrackSupported(i) || !group.isTrackSelected(i)) continue;
+                if (group.getType() == C.TRACK_TYPE_AUDIO) audio = true;
+                if (group.getType() == C.TRACK_TYPE_VIDEO) video = true;
+            }
+        }
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PREPARED_TRACK_VALIDATION audio="+audio+" video="+video);
+        if (audio && video) return true;
+        vkTrackValidationFailed = true;
+        player.pause();
+        // Avoid releasing ExoPlayer reentrantly inside its listener.
+        assistantHandler.post(() -> {
+            if (playerReleased || isFinishing()) return;
+            boolean retry = MainActivity.requestNativeVkTrackRetry(vkValidationToken);
+            android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_INVALID_TRACK_PAIR retry="+retry);
+            Toast.makeText(this,retry ? "VK: повторное подключение, неверные дорожки" :
+                "VK: не удалось получить корректные видео и звук",Toast.LENGTH_LONG).show();
+            releasePlayer();
+            finish();
+        });
+        return false;
     }
 
     // Restart only the audio renderer if the new VK player is progressing

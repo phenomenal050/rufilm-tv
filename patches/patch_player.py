@@ -753,6 +753,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             try {
                 Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
                 intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
+                if (!vkLaunchSelection.isEmpty())
+                    intent.putExtra(NativePlayerActivity.EXTRA_VK_SELECTION_TOKEN, vkLaunchSelection);
                 if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);
                 intent.putExtra(NativePlayerActivity.EXTRA_REFERER, referer);
                 intent.putExtra(NativePlayerActivity.EXTRA_USER_AGENT, userAgent);

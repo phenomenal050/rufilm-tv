@@ -394,6 +394,9 @@ methods = r'''
         nativeVkExitRefreshStarted = false;
         nativeVkExitQueuedIndex = -1;
         nativeVkExitQueuedExpected = "";
+        nativeVkExitQueuedRetry = 0;
+        nativeVkActiveRetry = 0;
+        nativeVkRetryAfterPlayerExit = false;
         nativeVkReloadToken = "";
         nativeVkReloadPage = "";
         nativeVkReloadExpected = "";
@@ -1282,6 +1285,23 @@ methods = r'''
     private boolean nativeVkExitRefreshStarted = false;
     private int nativeVkExitQueuedIndex = -1;
     private String nativeVkExitQueuedExpected = "";
+    private int nativeVkExitQueuedRetry = 0;
+    private int nativeVkActiveRetry = 0;
+    private boolean nativeVkRetryAfterPlayerExit = false;
+
+    // Called on the main looper by the player that owns this exact selection.
+    // A single shared retry budget also covers the previous connection retries.
+    public static boolean requestNativeVkTrackRetry(String selection) {
+        MainActivity a = rufilmActiveInstance;
+        if (a == null || a.web == null || selection == null || selection.isEmpty() ||
+                !selection.equals(a.nativeVkSelectionToken) ||
+                !a.nativePlayerLaunching || !a.nativeVkHandoffStarted ||
+                a.nativeVkActiveRetry != 0 || a.nativeVkRetryAfterPlayerExit ||
+                a.nativeVkFrameIndex < 0 ||
+                !java.util.Objects.equals(a.nativeVkSelectionPage,a.web.getUrl())) return false;
+        a.nativeVkRetryAfterPlayerExit = true;
+        return true;
+    }
 
     private void refreshNativeVkAfterPlayerExit() {
         if (web == null || nativePlayerLaunching ||
@@ -1289,7 +1309,16 @@ methods = r'''
         final String page = web.getUrl();
         if (page == null || !isNativeFilmDetailUrl(page) ||
                 !java.util.Objects.equals(nativeVkSelectionPage,page)) return;
+        final boolean retryTracks = nativeVkRetryAfterPlayerExit;
+        final int retryIndex = nativeVkFrameIndex;
+        final String retryExpected = nativeVkSelectedEmbed;
         clearCapturedMediaForNativeSelection();
+        if (retryTracks && retryIndex >= 0 && retryExpected != null && !retryExpected.isEmpty()) {
+            nativeVkExitQueuedIndex = retryIndex;
+            nativeVkExitQueuedExpected = retryExpected;
+            nativeVkExitQueuedRetry = 1;
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_TRACK_RETRY_QUEUED index="+retryIndex);
+        }
         // Keep the VK capture gate closed until a real episode is selected.
         setNativeSelectedProvider("VK");
         final String token = java.util.UUID.randomUUID().toString();
@@ -1315,6 +1344,7 @@ methods = r'''
         }
         final int index = nativeVkExitQueuedIndex;
         final String expected = nativeVkExitQueuedExpected;
+        final int retry = nativeVkExitQueuedRetry;
         final Button item = nativeVkPendingButton;
         final String label = nativeVkPendingLabel;
         nativeVkExitRefreshToken = "";
@@ -1322,9 +1352,10 @@ methods = r'''
         nativeVkExitRefreshStarted = false;
         nativeVkExitQueuedIndex = -1;
         nativeVkExitQueuedExpected = "";
+        nativeVkExitQueuedRetry = 0;
         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_EXIT_REFRESH_FINISHED completed="+completed+" queued="+(index>=0));
         if (index >= 0) {
-            startNativeVkFrameReload(index,expected,0);
+            startNativeVkFrameReload(index,expected,retry);
             if (item != null && item.getParent() != null && !nativeVkReloadToken.isEmpty()) {
                 nativeVkPendingButton = item;
                 nativeVkPendingLabel = label;
@@ -1341,6 +1372,7 @@ methods = r'''
             finishNativeVkButton();
             nativeVkExitQueuedIndex = frameIndex;
             nativeVkExitQueuedExpected = expectedSource == null ? "" : expectedSource;
+            nativeVkExitQueuedRetry = 0;
             android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_QUEUED_AFTER_EXIT index="+frameIndex);
             return;
         }
@@ -1491,6 +1523,7 @@ methods = r'''
         setNativeSelectedProvider("VK");
         final String selection = java.util.UUID.randomUUID().toString();
         nativeVkSelectionToken = selection;
+        nativeVkActiveRetry = retry;
         final String page = web.getUrl();
         nativeVkSelectionPage = page;
         nativeVkFrameIndex = frameIndex;
