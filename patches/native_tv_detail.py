@@ -1275,7 +1275,7 @@ methods = r'''
             nativeVkSelectedEmbed = embed;
             nativeVkFrameIsolated = true;
             final String selectedEmbed = embed;
-            String activate = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var f=r.querySelectorAll('iframe')[i];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;window.__rufilmNativeActive=false;window.__rufilmOriginalSuspended=false;window.__rufilmVkTime=0;u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');f.src=u.toString();f.removeAttribute('srcdoc');return true;}catch(e){return false;}})("+
+            String activate = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var f=r.querySelectorAll('iframe')[i];if(!f)return false;var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.href!==src)return false;if(window.__rufilmFrameObserver){window.__rufilmFrameObserver.disconnect();window.__rufilmFrameObserver=null;}window.__rufilmNativeActive=false;window.__rufilmOriginalSuspended=false;window.__rufilmNativePosition=-1;window.__rufilmVkTime=0;u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');var fresh=f.cloneNode(false);fresh.removeAttribute('srcdoc');fresh.setAttribute('src',u.toString());f.parentNode.replaceChild(fresh,f);return true;}catch(e){return false;}})("+
                 frameIndex+","+org.json.JSONObject.quote(selectedEmbed)+")";
             armMxPlayIntent();
             web.evaluateJavascript(activate, result -> {
@@ -1288,7 +1288,7 @@ methods = r'''
                     return;
                 }
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true loaded=true");
-                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_AUTOPLAY_ARMED index=" + frameIndex);
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_AUTOPLAY_ARMED index=" + frameIndex + " freshFrame=true");
             });
             // Bound the lifetime of a selected iframe; never leave hidden playback running.
             web.postDelayed(() -> {

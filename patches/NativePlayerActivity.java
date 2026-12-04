@@ -54,6 +54,7 @@ public class NativePlayerActivity extends Activity {
     private ExoPlayer player;
     private boolean fallbackToOriginalScheduled;
     private boolean okAudioHandoff;
+    private boolean vkAudioHandoff;
     private PlayerView playerView;
     private DefaultTrackSelector trackSelector;
     private Button qualityButton;
@@ -127,8 +128,8 @@ public class NativePlayerActivity extends Activity {
         String audioHost = referer == null ? "" : Uri.parse(referer).getHost();
         audioHost = audioHost == null ? "" : audioHost.toLowerCase(Locale.ROOT);
         okAudioHandoff = audioHost.equals("ok.ru") || audioHost.endsWith(".ok.ru") ||
-            audioHost.equals("odnoklassniki.ru") || audioHost.endsWith(".odnoklassniki.ru") ||
-            audioHost.equals("vkvideo.ru") || audioHost.endsWith(".vkvideo.ru") ||
+            audioHost.equals("odnoklassniki.ru") || audioHost.endsWith(".odnoklassniki.ru");
+        vkAudioHandoff = audioHost.equals("vkvideo.ru") || audioHost.endsWith(".vkvideo.ru") ||
             audioHost.equals("vk.com") || audioHost.endsWith(".vk.com") ||
             audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
         if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
@@ -188,6 +189,9 @@ public class NativePlayerActivity extends Activity {
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(), true);
+        }
+        if (okAudioHandoff || vkAudioHandoff) {
+            android.util.Log.i("RuFilmTV-DIAG", "Media3 audio policy=" + (vkAudioHandoff ? "VK_BUILD261_DEFAULT" : "OK_MEDIA_FOCUS"));
             player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
                 @Override public void onAudioDecoderInitialized(EventTime eventTime, String decoderName,
                         long initializedTimestampMs, long initializationDurationMs) {
@@ -423,11 +427,11 @@ public class NativePlayerActivity extends Activity {
                         android.util.Log.i("RuFilmTV", "Native player seek applied: " + target + " ms");
                     }
                     player.play();
-                    if (okAudioHandoff) logOkAudioOutput("ready");
+                    if (okAudioHandoff || vkAudioHandoff) logOkAudioOutput("ready");
                 }
             }
             @Override public void onPlaybackSuppressionReasonChanged(int reason) {
-                if (okAudioHandoff) logOkAudioOutput("suppression-changed");
+                if (okAudioHandoff || vkAudioHandoff) logOkAudioOutput("suppression-changed");
             }
             @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
                 String detail = "Ошибка потока, код: " + error.errorCode;
