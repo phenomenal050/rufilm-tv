@@ -854,7 +854,7 @@ methods = r'''
             "if(!/(^|\\.)(ok\\.ru|odnoklassniki\\.ru)$/.test(u.hostname))return 'wrong-provider';" +
             "function notify(){try{f.contentWindow.postMessage({__rfOkDashSelection:sel},u.origin);}catch(e){}}" +
             "f.addEventListener('load',function(){notify();[250,1000,3000].forEach(function(ms){setTimeout(notify,ms);});},{once:true});" +
-            "u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');f.removeAttribute('srcdoc');f.src=u.href;[500,1500,4000,8000].forEach(function(ms){setTimeout(notify,ms);});return 'selected';" +
+            "u.searchParams.set('autoplay','0');u.searchParams.set('auto_play','0');f.removeAttribute('srcdoc');f.src=u.href;[500,1500,4000,8000].forEach(function(ms){setTimeout(notify,ms);});return 'selected';" +
             "}catch(e){return 'error';}})("+frameIndex+","+org.json.JSONObject.quote(selection)+")";
         web.evaluateJavascript(js, result -> {
             if (!selection.equals(nativeOkDashSelectionToken)) return;
@@ -862,16 +862,14 @@ methods = r'''
             if (result == null || !result.contains("selected")) {
                 nativeOkDashSelectionToken = "";
                 Toast.makeText(this, "Не удалось выбрать OK.ru", Toast.LENGTH_LONG).show();
+                return;
             }
+            startOkRuExtractorOrFallback(frameIndex, selection);
         });
         web.postDelayed(() -> {
-            if (!selection.equals(nativeOkDashSelectionToken) || nativeOkDashDelivered || nativeOkHandoffStarted) return;
-            nativeOkDashExpired = true;
-            mxPlayIntentUntil = 0L;
-            unloadNativeOkOriginal();
-            android.util.Log.w("RuFilmTV-DIAG", "NATIVE_OK_DASH_TIMEOUT");
-            Toast.makeText(this, "OK.ru: DASH не получен. Повторите попытку.", Toast.LENGTH_LONG).show();
-        }, 25000L);
+            if (!selection.equals(nativeOkDashSelectionToken) || nativeOkDashDelivered || nativeOkHandoffStarted || nativeOkDashExpired) return;
+            failNativeOkMetadataSelection(selection);
+        }, 75000L);
     }
 
     private void startNativeFrameSource(int frameIndex, String provider) {

@@ -43,21 +43,47 @@ once(
 pattern = re.compile(r"    private void startMedia3FromFullscreenButton\(\) \{.*?\n    \}\n\n    // App-level fullscreen", re.DOTALL)
 replacement = r'''    private void startMedia3FromFullscreenButton() {
         if (nativePlayerLaunching) return;
+        if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) && !nativeOkDashSelectionToken.isEmpty()) {
+            if (!nativeOkDashExpired && !nativeOkDashDelivered && !nativeOkHandoffStarted) {
+                startOkRuExtractorOrFallback(nativeOkDashFrameIndex, nativeOkDashSelectionToken);
+            }
+            return;
+        }
         mxOfferTriggered = false;
         synchronized (mediaCaptureLock) { capturedMediaMimeType = null; }
-        startOkRuExtractorOrFallback();
+        startOkRuExtractorOrFallback(-1, "");
     }
 
-    private void startOkRuExtractorOrFallback() {
-        if (web == null) { armMxPlayIntent(); return; }
+    private boolean isCurrentNativeOkMetadataSelection(String selection) {
+        return web != null && "OK.ru".equalsIgnoreCase(nativeSelectedProvider) &&
+            selection != null && !selection.isEmpty() && selection.equals(nativeOkDashSelectionToken) &&
+            !nativeOkDashExpired && !nativeOkDashDelivered && !nativeOkHandoffStarted && !nativePlayerLaunching &&
+            nativeOkDashSelectionGeneration == mediaCaptureGeneration &&
+            java.util.Objects.equals(nativeOkDashSelectionPage, web.getUrl());
+    }
+
+    private void failNativeOkMetadataSelection(String selection) {
+        if (!isCurrentNativeOkMetadataSelection(selection)) return;
+        nativeOkDashExpired = true;
+        mxPlayIntentUntil = 0L;
+        unloadNativeOkOriginal();
+        android.util.Log.w("RuFilmTV-DIAG", "NATIVE_OK_METADATA_UNAVAILABLE");
+        Toast.makeText(this, "OK.ru: доступный формат видео не получен. Выберите источник повторно.", Toast.LENGTH_LONG).show();
+    }
+
+    private void startOkRuExtractorOrFallback(int selectedFrameIndex, String selection) {
+        final boolean selected = selectedFrameIndex >= 0 && selection != null && !selection.isEmpty();
+        if (selected && !isCurrentNativeOkMetadataSelection(selection)) return;
+        if (web == null) { if (!selected) armMxPlayIntent(); return; }
         resetCapturedMediaForPageIfNeeded();
         final String pageReferer = web.getUrl() == null ? BASE + "/" : web.getUrl();
         final long pageGeneration = mediaCaptureGeneration;
         final long requestSequence = ++okExtractorRequestSequence;
         final String userAgent;
         try { userAgent = web.getSettings().getUserAgentString(); }
-        catch (Exception ignored) { armMxPlayIntent(); return; }
+        catch (Exception ignored) { if (selected) failNativeOkMetadataSelection(selection); else armMxPlayIntent(); return; }
         final String js = "(function(){try{" +
+            "var idx=" + selectedFrameIndex + ";if(idx>=0){var root=document.querySelector('main')||document.querySelector('article')||document.body;var f=root.querySelectorAll('iframe')[idx];if(!f)return '';var u=new URL(f.getAttribute('src')||f.getAttribute('data-src')||'',location.href);if(u.protocol!=='https:'||!/(^|\\.)(ok\\.ru|odnoklassniki\\.ru)$/.test(u.hostname)||!/^\\/video(?:embed)?\\/[0-9-]+\\/?$/i.test(u.pathname))return '';return u.href;}" +
             "var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var u=f.src||f.getAttribute('src')||'';return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(u);});" +
             "if(!fs.length)return /(?:ok\\.ru|odnoklassniki\\.ru)\\/(?:video|videoembed)\\/[0-9-]+/i.test(location.href)?location.href:'';" +
             "if(fs.length===1)return fs[0].src||fs[0].getAttribute('src')||'';" +
@@ -68,6 +94,7 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
             "return '__AMBIGUOUS__';" +
             "}catch(e){return '';}})()";
         web.evaluateJavascript(js, value -> {
+            if (selected && (!isCurrentNativeOkMetadataSelection(selection) || requestSequence != okExtractorRequestSequence)) return;
             String candidate = "";
             try {
                 Object decoded = new org.json.JSONTokener(value == null ? "\"\"" : value).nextValue();
@@ -79,6 +106,7 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
                 return;
             }
             if (candidate == null || candidate.isEmpty()) {
+                if (selected) { failNativeOkMetadataSelection(selection); return; }
                 synchronized (mediaCaptureLock) {
                     if (capturedMediaMimeType != null && isOkRuPageUrl(capturedMediaReferer)) {
                         capturedMediaUrl = null; capturedMediaReferer = null; capturedMediaUserAgent = null;
@@ -114,10 +142,26 @@ replacement = r'''    private void startMedia3FromFullscreenButton() {
                         android.util.Log.i("RuFilmTV-OKExtractor", "Discarded result from an obsolete page/episode selection");
                         return;
                     }
+                    if (selected && !isCurrentNativeOkMetadataSelection(selection)) return;
                     if (result == null) {
+                        if (selected) { failNativeOkMetadataSelection(selection); return; }
                         android.util.Log.w("RuFilmTV-OKExtractor", "No supported format; using existing network capture");
                         armMxPlayIntent();
                         return;
+                    }
+                    if (selected) {
+                        Uri offered = Uri.parse(result.url);
+                        String offeredHost = offered.getHost() == null ? "" : offered.getHost().toLowerCase(java.util.Locale.ROOT);
+                        if (!"https".equalsIgnoreCase(offered.getScheme()) ||
+                            !(offeredHost.equals("okcdn.ru") || offeredHost.endsWith(".okcdn.ru") ||
+                              offeredHost.equals("vkuser.net") || offeredHost.endsWith(".vkuser.net")) ||
+                            !java.util.Arrays.asList("video/mp4", "application/x-mpegURL",
+                                "application/dash+xml", "video/webm").contains(result.mimeType)) {
+                            failNativeOkMetadataSelection(selection);
+                            return;
+                        }
+                        nativeOkDashDelivered = true;
+                        android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_METADATA_READY format=" + result.mimeType);
                     }
                     requestHeaders.remove("Cookie"); // Media3 resolves cookies for the actual CDN host.
                     requestHeaders.put("Referer", okPage);
