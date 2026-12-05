@@ -407,6 +407,7 @@ methods = r'''
         finishNativeVkButton();
         if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
             unloadNativeVkOriginal(nativeVkSelectionToken);
+            restoreNativeVkSiblingPlayers(nativeVkSelectionToken);
             nativeVkFrameIsolated = false;
             nativeVkSelectionToken = "";
         }
@@ -1325,6 +1326,20 @@ methods = r'''
         }, "RuFilmTV-VKMetadata").start();
     }
 
+    // Restore only the competing player elements suspended by this selection.
+    // Leave provider security, playback policy and media URLs unchanged.
+    private void restoreNativeVkSiblingPlayers(String selection) {
+        if (web == null || selection == null || selection.isEmpty() ||
+                !java.util.Objects.equals(nativeVkSelectionPage, web.getUrl())) return;
+        String js = "(function(sel){try{var state=window.__rfVkSiblingPlayers;if(!state||state.token!==sel)return 0;"+
+            "window.__rfVkSiblingPlayers=null;var count=0;state.frames.forEach(function(item){"+
+            "var f=item.frame;if(!f.isConnected||f.getAttribute('srcdoc')!=='')return;"+
+            "if(item.srcdoc===null)f.removeAttribute('srcdoc');else f.setAttribute('srcdoc',item.srcdoc);count++;});"+
+            "return count;}catch(e){return -1;}})("+org.json.JSONObject.quote(selection)+")";
+        web.evaluateJavascript(js, value -> android.util.Log.i("RuFilmTV-DIAG",
+            "NATIVE_VK_SIBLINGS_RESTORED count="+value));
+    }
+
     private void unloadNativeVkOriginal(String selection) {
         if (web == null || !selection.equals(nativeVkSelectionToken) ||
                 !java.util.Objects.equals(nativeVkSelectionPage, web.getUrl()) ||
@@ -1639,14 +1654,20 @@ methods = r'''
         final String page = web.getUrl();
         nativeVkSelectionPage = page;
         nativeVkFrameIndex = frameIndex;
-        final String js = "(function(idx,expected){try{" +
+        final String js = "(function(idx,expected,sel){try{" +
             "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
             "var stage=window.__rfNativeVkStage;var a=Array.from(root.querySelectorAll('iframe')).filter(function(f){return !stage||!stage.contains(f);}),f=a[idx];" +
             "function vk(f){if(!f)return null;var vals=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src')];for(var j=0;j<vals.length;j++){try{if(!vals[j])continue;var u=new URL(vals[j],location.href);if(u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'&&u.searchParams.get('oid')&&u.searchParams.get('id'))return u;}catch(e){}}return null;}" +
             "if(expected){var e=new URL(expected,location.href);function match(el){var v=vk(el);return !!v&&v.hostname===e.hostname&&v.searchParams.get('oid')===e.searchParams.get('oid')&&v.searchParams.get('id')===e.searchParams.get('id');}if(!match(f)){var hits=a.filter(match);if(hits.length!==1)return '';f=hits[0];}}" +
             "var u=vk(f);if(!u||!u.searchParams.get('oid')||!u.searchParams.get('id'))return '';" +
-            "a.forEach(function(el){if(vk(el))el.setAttribute('srcdoc','');});return u.href;" +
-            "}catch(e){return '';}})(" + frameIndex + "," + org.json.JSONObject.quote(expectedSource) + ")";
+            "var siblings=[];a.forEach(function(el){if(vk(el)){el.setAttribute('srcdoc','');return;}"+
+            "var vals=[el.getAttribute('src'),el.getAttribute('data-src'),el.getAttribute('data-lazy-src')];"+
+            "var competing=vals.some(function(v){try{if(!v)return false;var p=new URL(v,location.href);"+
+            "return (p.protocol==='https:'||p.protocol==='http:')&&(p.searchParams.has('token_movie')||/alloha|stravers|quartz/i.test(p.hostname));}catch(e){return false;}});"+
+            "if(competing){siblings.push({frame:el,srcdoc:el.getAttribute('srcdoc')});el.setAttribute('srcdoc','');}});"+
+            "window.__rfVkSiblingPlayers={token:sel,frames:siblings};"+
+            "console.info('NATIVE_VK_SIBLINGS_SUSPENDED count='+siblings.length+' index='+idx);return u.href;" +
+            "}catch(e){return '';}})(" + frameIndex + "," + org.json.JSONObject.quote(expectedSource) + "," + org.json.JSONObject.quote(selection) + ")";
         web.evaluateJavascript(js, value -> {
             if (!selection.equals(nativeVkSelectionToken) || !java.util.Objects.equals(page, web.getUrl())) return;
             String embed = "";
