@@ -798,29 +798,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 return false;
             }
             if (capturedOkVideoUrl != null && capturedOkAudioUrl != null) {
-                url = capturedOkVideoUrl;
-                String preferredAudio = capturedOkAudioUrl;
-                if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
-                    // Build284: the first observed candidate was video-only in
-                    // two affected episodes, while the second (type 4) passed
-                    // Media3's actual audio/video validation. Prefer it only
-                    // when already observed in this same selection and ID.
-                    // This is a preference, not proof of the media type.
-                    for (String candidate : nativeVkAudioVariants) {
-                        Uri candidateUri = Uri.parse(candidate);
-                        if ("4".equals(candidateUri.getQueryParameter("type")) &&
-                                java.util.Objects.equals(capturedOkId, candidateUri.getQueryParameter("id")) &&
-                                !candidate.equals(url)) {
-                            preferredAudio = candidate;
-                            break;
-                        }
-                    }
-                    android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_INITIAL_AUDIO_PREFERENCE type="+
-                        Uri.parse(preferredAudio).getQueryParameter("type")+
-                        " alternatives="+nativeVkAudioVariants.size()+
-                        " changed="+!preferredAudio.equals(capturedOkAudioUrl));
-                }
-                audioUrl = preferredAudio;
+                url = capturedOkVideoUrl; audioUrl = capturedOkAudioUrl;
             } else { url = capturedMediaUrl; audioUrl = null; }
             referer = capturedMediaReferer;
             userAgent = capturedMediaUserAgent;
