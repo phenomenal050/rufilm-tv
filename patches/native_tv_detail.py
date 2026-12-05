@@ -407,7 +407,6 @@ methods = r'''
         finishNativeVkButton();
         if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
             unloadNativeVkOriginal(nativeVkSelectionToken);
-            restoreNativeVkSiblingPlayers(nativeVkSelectionToken);
             nativeVkFrameIsolated = false;
             nativeVkSelectionToken = "";
         }
@@ -1275,48 +1274,17 @@ methods = r'''
         armMxPlayIntent();
     }
 
-    // Check that an explicitly published full MP4 is independently public.
-    private boolean validateNativeVkPublicMp4(String url) {
-        javax.net.ssl.HttpsURLConnection c = null;
-        try {
-            if (!isNativeVkStandaloneSource(url)) return false;
-            c = (javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setRequestMethod("HEAD");
-            c.setConnectTimeout(5000);
-            c.setReadTimeout(5000);
-            c.setRequestProperty("Accept", "video/mp4");
-            int status = c.getResponseCode();
-            String type = c.getContentType();
-            String cache = c.getHeaderField("Cache-Control");
-            String policy = cache == null ? "" : cache.toLowerCase(java.util.Locale.ROOT);
-            boolean accepted = status == 200 && type != null &&
-                    "video/mp4".equalsIgnoreCase(type.split(";", 2)[0].trim()) &&
-                    java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public") &&
-                    !policy.contains("private") && !policy.contains("no-store") &&
-                    c.getHeaderField("Set-Cookie") == null;
-            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_CHECK status="+status+" accepted="+accepted);
-            return accepted;
-        } catch (Exception e) {
-            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_CHECK_FAILED "+e.getClass().getSimpleName());
-            return false;
-        } finally { if (c != null) c.disconnect(); }
-    }
-
     private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {
         final long generation = mediaCaptureGeneration;
         final String userAgent = cachedWebViewUserAgent;
         new Thread(() -> {
-            NativeVkSource candidate = readNativeVkPublicMetadata(embed, userAgent);
-            final NativeVkSource media = candidate != null && isNativeVkStandaloneSource(candidate.url) &&
-                    ("application/dash+xml".equals(candidate.mime) ||
-                     ("video/mp4".equals(candidate.mime) && validateNativeVkPublicMp4(candidate.url))) ? candidate : null;
+            NativeVkSource media = readNativeVkPublicMetadata(embed, userAgent);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || web == null || nativePlayerLaunching ||
                     !selection.equals(nativeVkSelectionToken) || generation != mediaCaptureGeneration ||
                     !"VK".equalsIgnoreCase(nativeSelectedProvider) || !java.util.Objects.equals(page, web.getUrl())) return;
                 if (!nativeVkMetadataUrl.isEmpty() || nativeVkHandoffStarted) return;
-                if (media != null && isNativeVkStandaloneSource(media.url)) {
+                if (media != null && isNativeVkPublicMediaUrl(media.url)) {
                     publishNativeVkSource(media,embed,page,userAgent);
                 } else {
                     // Keep the current isolated selection alive until its bounded timeout.
@@ -1324,20 +1292,6 @@ methods = r'''
                 }
             });
         }, "RuFilmTV-VKMetadata").start();
-    }
-
-    // Restore only the competing player elements suspended by this selection.
-    // Leave provider security, playback policy and media URLs unchanged.
-    private void restoreNativeVkSiblingPlayers(String selection) {
-        if (web == null || selection == null || selection.isEmpty() ||
-                !java.util.Objects.equals(nativeVkSelectionPage, web.getUrl())) return;
-        String js = "(function(sel){try{var state=window.__rfVkSiblingPlayers;if(!state||state.token!==sel)return 0;"+
-            "window.__rfVkSiblingPlayers=null;var count=0;state.frames.forEach(function(item){"+
-            "var f=item.frame;if(!f.isConnected||f.getAttribute('srcdoc')!=='')return;"+
-            "if(item.srcdoc===null)f.removeAttribute('srcdoc');else f.setAttribute('srcdoc',item.srcdoc);count++;});"+
-            "return count;}catch(e){return -1;}})("+org.json.JSONObject.quote(selection)+")";
-        web.evaluateJavascript(js, value -> android.util.Log.i("RuFilmTV-DIAG",
-            "NATIVE_VK_SIBLINGS_RESTORED count="+value));
     }
 
     private void unloadNativeVkOriginal(String selection) {
@@ -1363,23 +1317,6 @@ methods = r'''
     // UI-only preservation, scoped to the navigation that was triggered by VK.
     // The next ordinary navigation resets this flag, including manual refresh.
     private String nativeVkPreservedDetailPage = "";
-    private String nativeIdleDetailRefreshPage = "";
-    private boolean refreshNativeDetailAfterPlayerExit() {
-        if (web == null || nativePlayerLaunching || isFinishing() || isDestroyed() ||
-                nativeFilmDetailLayer == null || nativeFilmDetailLayer.getVisibility() != View.VISIBLE ||
-                nativeFilmDetailLayer.getChildCount() == 0 ||
-                !(nativeFilmDetailLayer.getChildAt(0) instanceof ScrollView)) return false;
-        String page = web.getUrl();
-        if (page == null || !isNativeFilmDetailUrl(page)) return false;
-        if (!nativeIdleDetailRefreshPage.isEmpty()) return true;
-        nativeIdleDetailRefreshPage = page;
-        nativeVkPreservedDetailPage = page;
-        web.setVisibility(View.INVISIBLE);
-        nativeFilmDetailLayer.bringToFront();
-        android.util.Log.i("RuFilmTV-DIAG","NATIVE_IDLE_DETAIL_REFRESH");
-        web.reload();
-        return true;
-    }
     private boolean shouldKeepNativeVkDetail(String url) {
         return !nativeVkPreservedDetailPage.isEmpty() &&
             java.util.Objects.equals(nativeVkPreservedDetailPage,url) &&
@@ -1485,9 +1422,6 @@ methods = r'''
             android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_QUEUED_AFTER_EXIT index="+frameIndex);
             return;
         }
-        // Every explicit VK selection starts from a fresh detail document,
-        // including when AllohaTV or another VK episode was previously selected.
-        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_FRESH_DOCUMENT_REQUIRED index="+frameIndex);
         startNativeVkFrameReload(frameIndex, expectedSource, 0);
     }
 
@@ -1526,17 +1460,6 @@ methods = r'''
         nativeVkReloadExpected = expectedSource == null ? "" : expectedSource;
         nativeVkReloadIndex = frameIndex;
         nativeVkReloadAttempt = retry;
-        // A pending generic detail refresh must not consume the explicit VK
-        // reload's onPageStarted event. Cancel the old load before tagging it.
-        nativeIdleDetailRefreshPage = "";
-        web.stopLoading();
-        if (nativeFilmDetailLayer != null && nativeFilmDetailLayer.getVisibility() == View.VISIBLE &&
-                nativeFilmDetailLayer.getChildCount() > 0 &&
-                nativeFilmDetailLayer.getChildAt(0) instanceof ScrollView) {
-            nativeVkPreservedDetailPage = page;
-            nativeFilmDetailLayer.bringToFront();
-            web.setVisibility(View.INVISIBLE);
-        }
         android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_PAGE_RELOAD_REQUEST index=" + frameIndex + " retry=" + retry);
         // Mark the old document so a late onPageFinished from it cannot start playback.
         web.evaluateJavascript("window.__rfVkOldDocument="+org.json.JSONObject.quote(token)+";true;", ignored -> {
@@ -1552,14 +1475,6 @@ methods = r'''
 
     private void onNativeVkReloadPageStarted(String url) {
         nativeVkPreservedDetailPage = "";
-        if (!nativeIdleDetailRefreshPage.isEmpty()) {
-            String pending = nativeIdleDetailRefreshPage;
-            nativeIdleDetailRefreshPage = "";
-            if (java.util.Objects.equals(pending,url)) {
-                nativeVkPreservedDetailPage = url;
-                return;
-            }
-        }
         if (!nativeVkExitRefreshToken.isEmpty()) {
             if (!java.util.Objects.equals(nativeVkExitRefreshPage,url)) {
                 clearCapturedMediaForNativeSelection();
@@ -1620,7 +1535,7 @@ methods = r'''
         String js = "(function(idx,expected,token){try{" +
             "if(window.__rfVkOldDocument===token||document.readyState==='loading')return -1;" +
             "var r=document.querySelector('main')||document.querySelector('article')||document.body;if(!r)return -1;" +
-            "var stage=window.__rfNativeVkStage;var a=Array.from(r.querySelectorAll('iframe')).filter(function(f){return !stage||!stage.contains(f);});" +
+            "var a=Array.from(r.querySelectorAll('iframe'));" +
             "function vk(f){if(!f)return null;var vals=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src')];for(var j=0;j<vals.length;j++){try{if(!vals[j])continue;var u=new URL(vals[j],location.href);if(u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'&&u.searchParams.get('oid')&&u.searchParams.get('id'))return u;}catch(e){}}return null;}" +
             "if(!expected)return vk(a[idx])?idx:-1;var e=new URL(expected,location.href);" +
             "function match(f){var u=vk(f);return !!u&&u.hostname===e.hostname&&u.searchParams.get('oid')===e.searchParams.get('oid')&&u.searchParams.get('id')===e.searchParams.get('id');}" +
@@ -1659,20 +1574,14 @@ methods = r'''
         final String page = web.getUrl();
         nativeVkSelectionPage = page;
         nativeVkFrameIndex = frameIndex;
-        final String js = "(function(idx,expected,sel){try{" +
+        final String js = "(function(idx,expected){try{" +
             "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
-            "var stage=window.__rfNativeVkStage;var a=Array.from(root.querySelectorAll('iframe')).filter(function(f){return !stage||!stage.contains(f);}),f=a[idx];" +
+            "var a=Array.from(root.querySelectorAll('iframe')),f=a[idx];if(!f)return '';" +
             "function vk(f){if(!f)return null;var vals=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src')];for(var j=0;j<vals.length;j++){try{if(!vals[j])continue;var u=new URL(vals[j],location.href);if(u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'&&u.searchParams.get('oid')&&u.searchParams.get('id'))return u;}catch(e){}}return null;}" +
-            "if(expected){var e=new URL(expected,location.href);function match(el){var v=vk(el);return !!v&&v.hostname===e.hostname&&v.searchParams.get('oid')===e.searchParams.get('oid')&&v.searchParams.get('id')===e.searchParams.get('id');}if(!match(f)){var hits=a.filter(match);if(hits.length!==1)return '';f=hits[0];}}" +
             "var u=vk(f);if(!u||!u.searchParams.get('oid')||!u.searchParams.get('id'))return '';" +
-            "var siblings=[];a.forEach(function(el){if(vk(el)){el.setAttribute('srcdoc','');return;}"+
-            "var vals=[el.getAttribute('src'),el.getAttribute('data-src'),el.getAttribute('data-lazy-src')];"+
-            "var competing=vals.some(function(v){try{if(!v)return false;var p=new URL(v,location.href);"+
-            "return (p.protocol==='https:'||p.protocol==='http:')&&(p.searchParams.has('token_movie')||/alloha|stravers|quartz/i.test(p.hostname));}catch(e){return false;}});"+
-            "if(competing){siblings.push({frame:el,srcdoc:el.getAttribute('srcdoc')});el.setAttribute('srcdoc','');}});"+
-            "window.__rfVkSiblingPlayers={token:sel,frames:siblings};"+
-            "console.info('NATIVE_VK_SIBLINGS_SUSPENDED count='+siblings.length+' index='+idx);return u.href;" +
-            "}catch(e){return '';}})(" + frameIndex + "," + org.json.JSONObject.quote(expectedSource) + "," + org.json.JSONObject.quote(selection) + ")";
+            "if(expected){var e=new URL(expected,location.href);if(e.hostname!==u.hostname||e.searchParams.get('oid')!==u.searchParams.get('oid')||e.searchParams.get('id')!==u.searchParams.get('id'))return '';}" +
+            "a.forEach(function(el){if(vk(el))el.setAttribute('srcdoc','');});return u.href;" +
+            "}catch(e){return '';}})(" + frameIndex + "," + org.json.JSONObject.quote(expectedSource) + ")";
         web.evaluateJavascript(js, value -> {
             if (!selection.equals(nativeVkSelectionToken) || !java.util.Objects.equals(page, web.getUrl())) return;
             String embed = "";
@@ -1688,7 +1597,7 @@ methods = r'''
             nativeVkSelectedEmbed = embed;
             nativeVkFrameIsolated = true;
             final String selectedEmbed = embed;
-            String activate = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var prior=window.__rfNativeVkStage;var a=Array.from(r.querySelectorAll('iframe')).filter(function(f){return !prior||!prior.contains(f);});function vk(f){if(!f)return null;var vals=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src')];for(var j=0;j<vals.length;j++){try{if(!vals[j])continue;var u=new URL(vals[j],location.href);if(u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'&&u.searchParams.get('oid')&&u.searchParams.get('id'))return u;}catch(e){}}return null;}var e=new URL(src,location.href);function match(f){var u=vk(f);return !!u&&u.hostname===e.hostname&&u.searchParams.get('oid')===e.searchParams.get('oid')&&u.searchParams.get('id')===e.searchParams.get('id');}var f=a[i];if(!match(f)){var hits=a.filter(match);if(hits.length!==1)return false;f=hits[0];}var u=vk(f);if(window.__rufilmFrameObserver){window.__rufilmFrameObserver.disconnect();window.__rufilmFrameObserver=null;}window.__rufilmNativeActive=false;window.__rufilmOriginalSuspended=false;window.__rufilmNativePosition=-1;window.__rufilmVkTime=0;u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');var fresh=f.cloneNode(false);fresh.removeAttribute('srcdoc');fresh.removeAttribute('data-src');fresh.removeAttribute('data-lazy-src');fresh.setAttribute('loading','eager');if(!document.body)return false;var oldStage=window.__rfNativeVkStage;if(oldStage&&oldStage.parentNode)oldStage.parentNode.removeChild(oldStage);var stage=document.createElement('div');stage.style.cssText='position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;display:block!important;visibility:visible!important;overflow:hidden!important;z-index:2147483647!important;';fresh.style.cssText='position:absolute!important;top:0!important;left:0!important;width:100%!important;height:100%!important;display:block!important;visibility:visible!important;border:0!important;margin:0!important;max-width:none!important;max-height:none!important;';fresh.removeAttribute('hidden');fresh.setAttribute('src',u.toString());stage.appendChild(fresh);document.body.appendChild(stage);window.__rfNativeVkStage=stage;function report(){if(window.__rfNativeVkStage!==stage)return;var b=fresh.getBoundingClientRect();console.info('NATIVE_VK_STAGE_LAYOUT index='+i+' attached='+fresh.isConnected+' width='+b.width+' height='+b.height+' top='+b.top+' left='+b.left+' viewport='+innerWidth+'x'+innerHeight+' document='+document.visibilityState);}report();setTimeout(report,500);setTimeout(report,2000);return true;}catch(e){return false;}})("+
+            String activate = "(function(i,src){try{var r=document.querySelector('main')||document.querySelector('article')||document.body;var a=Array.from(r.querySelectorAll('iframe'));function vk(f){if(!f)return null;var vals=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src')];for(var j=0;j<vals.length;j++){try{if(!vals[j])continue;var u=new URL(vals[j],location.href);if(u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'&&u.searchParams.get('oid')&&u.searchParams.get('id'))return u;}catch(e){}}return null;}var e=new URL(src,location.href);function match(f){var u=vk(f);return !!u&&u.hostname===e.hostname&&u.searchParams.get('oid')===e.searchParams.get('oid')&&u.searchParams.get('id')===e.searchParams.get('id');}var f=a[i];if(!match(f)){var hits=a.filter(match);if(hits.length!==1)return false;f=hits[0];}var u=vk(f);if(window.__rufilmFrameObserver){window.__rufilmFrameObserver.disconnect();window.__rufilmFrameObserver=null;}window.__rufilmNativeActive=false;window.__rufilmOriginalSuspended=false;window.__rufilmNativePosition=-1;window.__rufilmVkTime=0;u.searchParams.set('autoplay','1');u.searchParams.set('auto_play','1');var fresh=f.cloneNode(false);fresh.removeAttribute('srcdoc');fresh.removeAttribute('data-src');fresh.removeAttribute('data-lazy-src');fresh.setAttribute('loading','eager');if(!document.body)return false;var oldStage=window.__rfNativeVkStage;if(oldStage&&oldStage.parentNode)oldStage.parentNode.removeChild(oldStage);var stage=document.createElement('div');stage.style.cssText='position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;display:block!important;visibility:visible!important;overflow:hidden!important;z-index:2147483647!important;';fresh.style.cssText='position:absolute!important;top:0!important;left:0!important;width:100%!important;height:100%!important;display:block!important;visibility:visible!important;border:0!important;margin:0!important;max-width:none!important;max-height:none!important;';fresh.removeAttribute('hidden');fresh.setAttribute('src',u.toString());stage.appendChild(fresh);document.body.appendChild(stage);window.__rfNativeVkStage=stage;function report(){if(window.__rfNativeVkStage!==stage)return;var b=fresh.getBoundingClientRect();console.info('NATIVE_VK_STAGE_LAYOUT index='+i+' attached='+fresh.isConnected+' width='+b.width+' height='+b.height+' top='+b.top+' left='+b.left+' viewport='+innerWidth+'x'+innerHeight+' document='+document.visibilityState);}report();setTimeout(report,500);setTimeout(report,2000);return true;}catch(e){return false;}})("+
                 frameIndex+","+org.json.JSONObject.quote(selectedEmbed)+")";
             // Keep the ordinary, opaque native detail UI above the selected
             // provider's frame; let the underlying WebView have a real layout.
@@ -1709,10 +1618,6 @@ methods = r'''
                 }
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true loaded=true");
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_AUTOPLAY_ARMED index=" + frameIndex + " freshFrame=true");
-                if (!nativeVkHandoffStarted && nativeVkMetadataUrl.isEmpty()) {
-                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_PUBLIC_METADATA_START index=" + frameIndex);
-                    resolveNativeVkSelection(selectedEmbed, selection, page, frameIndex);
-                }
             });
             // Diagnose a slow embed without tearing it down prematurely.
             // A slow source may need the complete 45-second capture window.
@@ -1979,9 +1884,7 @@ methods = r'''
         });
         if (posterUrl.startsWith("https://") || posterUrl.startsWith("http://")) {
             final String detailPosterUrl = posterUrl;
-            android.graphics.Bitmap cached = nativePosterCache.get(detailPosterUrl);
-            if (cached != null) poster.setImageBitmap(cached);
-            else catalogImagePool.execute(() -> {
+            catalogImagePool.execute(() -> {
                 android.graphics.Bitmap bitmap = null;
                 java.net.HttpURLConnection connection = null;
                 try {
@@ -2007,7 +1910,6 @@ methods = r'''
                     if (connection != null) connection.disconnect();
                 }
                 android.graphics.Bitmap result = bitmap;
-                if (result != null) nativePosterCache.put(detailPosterUrl, result);
                 if (result != null) runOnUiThread(() -> {
                     if (poster.getParent() != null) poster.setImageBitmap(result);
                 });

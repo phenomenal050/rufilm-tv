@@ -19,7 +19,7 @@ once('import android.widget.HorizontalScrollView;',
       'import android.widget.HorizontalScrollView;\nimport android.widget.ScrollView;\nimport android.widget.ImageView;\nimport android.widget.GridLayout;\nimport android.graphics.BitmapFactory;\nimport java.net.URL;\nimport java.io.InputStream;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;',
       'native catalog imports')
 once('    private WebView web;\n',
-      '    private WebView web;\n    private FrameLayout nativeCatalogLayer;\n    private GridLayout nativeCatalogGrid;\n    private final ExecutorService catalogImagePool = Executors.newFixedThreadPool(3);\n    private final android.util.LruCache<String, android.graphics.Bitmap> nativePosterCache = new android.util.LruCache<String, android.graphics.Bitmap>(8192) {\n        @Override protected int sizeOf(String key, android.graphics.Bitmap value) { return Math.max(1, value.getByteCount() / 1024); }\n    };\n    private int nativeCatalogGeneration = 0;\n    private String selectedNativeFilmPoster = "";\n    private String selectedNativeFilmTitle = "";\n',
+      '    private WebView web;\n    private FrameLayout nativeCatalogLayer;\n    private GridLayout nativeCatalogGrid;\n    private final ExecutorService catalogImagePool = Executors.newFixedThreadPool(3);\n    private int nativeCatalogGeneration = 0;\n    private String selectedNativeFilmPoster = "";\n    private String selectedNativeFilmTitle = "";\n',
       'native catalog fields')
 
 # Replace the WebView's direct root placement with a content frame. The WebView remains
@@ -265,8 +265,6 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
         lp.setMargins(dp(5), dp(5), dp(5), dp(10));
         nativeCatalogGrid.addView(card, lp);
         if (imageUrl != null && (imageUrl.startsWith("https://") || imageUrl.startsWith("http://"))) {
-            android.graphics.Bitmap cached = nativePosterCache.get(imageUrl);
-            if (cached != null) { poster.setImageBitmap(cached); return; }
             catalogImagePool.execute(() -> {
                 android.graphics.Bitmap bitmap = null;
                 java.net.HttpURLConnection connection = null;
@@ -293,7 +291,6 @@ methods = r'''    private boolean isNativeFilmsCatalogUrl(String url) {
                     if (connection != null) connection.disconnect();
                 }
                 final android.graphics.Bitmap result = bitmap;
-                if (result != null) nativePosterCache.put(imageUrl, result);
                 if (result != null) runOnUiThread(() -> {
                     if (generation == nativeCatalogGeneration && poster.getParent() != null) poster.setImageBitmap(result);
                 });
