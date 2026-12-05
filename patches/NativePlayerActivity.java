@@ -489,6 +489,8 @@ public class NativePlayerActivity extends Activity {
                 if (playbackState == Player.STATE_READY && !startPositionApplied) {
                     if (!vkValidationToken.isEmpty() && !validateVkPreparedTracks()) return;
                     startPositionApplied = true;
+                    if (!vkValidationToken.isEmpty())
+                        MainActivity.reportNativeVkButtonState(vkValidationToken, true);
                     long duration = player.getDuration();
                     if (!vkValidationToken.isEmpty())
                         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DURATION_MS="+duration+
@@ -532,6 +534,8 @@ public class NativePlayerActivity extends Activity {
                     queueVkSourceRecovery("decoder-"+error.errorCode, false);
                     return;
                 }
+                if (!vkValidationToken.isEmpty())
+                    MainActivity.reportNativeVkButtonState(vkValidationToken, false);
                 Toast.makeText(NativePlayerActivity.this, detail, Toast.LENGTH_LONG).show();
                 // A failed native handoff must never strand the viewer on a black screen.
                 // Return to MainActivity, which restores and resumes the original HTML5 player.
@@ -608,6 +612,7 @@ public class NativePlayerActivity extends Activity {
             if (playerReleased || isFinishing() || player == null) return;
             if (tryVkAlternativePair(reason, preferAudio)) return;
             boolean retry = MainActivity.requestNativeVkTrackRetry(vkValidationToken);
+            if (!retry) MainActivity.reportNativeVkButtonState(vkValidationToken, false);
             android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_SOURCE_RECOVERY reason="+reason+" reload="+retry);
             Toast.makeText(this,retry ? "VK: повторное подключение" :
                 "VK: не найден совместимый поток видео и звука",Toast.LENGTH_LONG).show();

@@ -745,11 +745,11 @@ methods = r'''
                         if ("VK".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching || web == null) return;
                             startNativeVkFrame(index, frameSource);
-                            if (nativeVkReloadToken.isEmpty() && nativeVkExitQueuedIndex < 0) return;
+                            if (nativeVkReloadToken.isEmpty() && nativeVkExitQueuedIndex < 0 &&
+                                    nativeVkSelectionToken.isEmpty()) return;
                             nativeVkPendingButton = item;
                             nativeVkPendingLabel = label;
-                            item.setEnabled(false);
-                            item.setText(label + " · ОБНОВЛЕНИЕ…");
+                            selectNativeVkStatusButton(item, label);
                             return;
                         }
                         if ("OK.ru".equalsIgnoreCase(provider)) {
@@ -1165,6 +1165,48 @@ methods = r'''
 
     private Button nativeVkPendingButton;
     private String nativeVkPendingLabel = "";
+    private Button nativeVkStatusButton;
+    private String nativeVkStatusLabel = "";
+    private int nativeVkButtonState = 0;
+    private android.content.res.ColorStateList nativeVkOriginalTint;
+    private android.content.res.ColorStateList nativeVkOriginalTextColors;
+
+    private void selectNativeVkStatusButton(Button item, String label) {
+        if (nativeVkStatusButton != null && nativeVkStatusButton != item) {
+            nativeVkStatusButton.setEnabled(true);
+            nativeVkStatusButton.setText(nativeVkStatusLabel);
+            nativeVkStatusButton.setBackgroundTintList(nativeVkOriginalTint);
+            nativeVkStatusButton.setTextColor(nativeVkOriginalTextColors);
+        }
+        if (nativeVkStatusButton != item) {
+            nativeVkOriginalTint = item.getBackgroundTintList();
+            nativeVkOriginalTextColors = item.getTextColors();
+        }
+        nativeVkStatusButton = item;
+        nativeVkStatusLabel = label;
+        setNativeVkButtonState(1);
+    }
+
+    private void setNativeVkButtonState(int state) {
+        Button item = nativeVkStatusButton;
+        if (item == null || item.getParent() == null) return;
+        nativeVkButtonState = state;
+        item.setEnabled(state != 1);
+        item.setText(nativeVkStatusLabel + (state == 1 ? " · ПОДКЛЮЧЕНИЕ…" :
+            state == 2 ? " · ПОДКЛЮЧЕНО" : " · НЕ ПОДКЛЮЧЕНО"));
+        item.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+            state == 1 ? 0xfff4c542 : state == 2 ? 0xff218838 : 0xffb32636));
+        item.setTextColor(state == 1 ? 0xff171717 : Color.WHITE);
+    }
+
+    public static void reportNativeVkButtonState(String selection, boolean success) {
+        MainActivity a = rufilmActiveInstance;
+        if (a == null || selection == null || selection.isEmpty()) return;
+        a.runOnUiThread(() -> {
+            if (selection.equals(a.nativeVkSelectionToken))
+                a.setNativeVkButtonState(success ? 2 : 3);
+        });
+    }
 
     // All callers are on the UI thread and belong to the current selection.
     private void finishNativeVkButton() {
@@ -1173,8 +1215,10 @@ methods = r'''
         nativeVkPendingButton = null;
         nativeVkPendingLabel = "";
         if (item != null && item.getParent() != null) {
-            item.setEnabled(true);
-            item.setText(label);
+            if (item != nativeVkStatusButton || nativeVkButtonState == 0) {
+                item.setEnabled(true);
+                item.setText(label);
+            }
         }
     }
 
@@ -1379,7 +1423,7 @@ methods = r'''
                 nativeVkPendingButton = item;
                 nativeVkPendingLabel = label;
                 item.setEnabled(false);
-                item.setText(label+" · ОБНОВЛЕНИЕ…");
+                setNativeVkButtonState(1);
             } else finishNativeVkButton();
         }
     }
@@ -1413,6 +1457,7 @@ methods = r'''
         android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_ATTEMPT_FAILED index="+frameIndex+
             " retry="+retry+" reason="+reason);
         if (retry >= 1) {
+            setNativeVkButtonState(3);
             clearCapturedMediaForNativeSelection();
             Toast.makeText(this,message,Toast.LENGTH_LONG).show();
             return;
@@ -1424,7 +1469,7 @@ methods = r'''
             nativeVkPendingButton = item;
             nativeVkPendingLabel = label;
             item.setEnabled(false);
-            item.setText(label+" · ПОВТОР…");
+            setNativeVkButtonState(1);
         }
         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_AUTO_RETRY index="+frameIndex);
     }
@@ -1554,7 +1599,7 @@ methods = r'''
             nativeVkPendingButton = loadingButton;
             nativeVkPendingLabel = loadingLabel;
             loadingButton.setEnabled(false);
-            loadingButton.setText(loadingLabel + " · ПОДКЛЮЧЕНИЕ…");
+            setNativeVkButtonState(1);
         }
         setNativeSelectedProvider("VK");
         final String selection = java.util.UUID.randomUUID().toString();

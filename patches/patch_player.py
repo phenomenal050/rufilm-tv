@@ -895,6 +895,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                             try { startActivity(launchIntent); }
                             catch (Exception e) {
                                 nativePlayerLaunching = false;
+                                if (!vkLaunchSelection.isEmpty()) reportNativeVkButtonState(vkLaunchSelection, false);
                                 if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) mxOfferTriggered = false;
                                 syncOriginalPlayback(0L, false);
                                 android.util.Log.e("RuFilmTV", "Cannot launch native player", e);
