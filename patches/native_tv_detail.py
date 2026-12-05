@@ -1018,7 +1018,10 @@ methods = r'''
             String policy = cache == null ? "" : cache.toLowerCase(java.util.Locale.ROOT);
             if (!java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public") ||
                     policy.contains("private") || policy.contains("no-store") ||
-                    c.getHeaderField("Set-Cookie") != null) return false;
+                    c.getHeaderField("Set-Cookie") != null) {
+                android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DASH_REJECT reason=non-public-response status="+code);
+                return false;
+            }
             if (code != 200 || type == null ||
                     !"application/dash+xml".equalsIgnoreCase(type.split(";", 2)[0].trim())) {
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_REJECT response=" + code);
@@ -1050,7 +1053,10 @@ methods = r'''
                         if (!"MPD".equals(name)) return false;
                         root=true;
                     }
-                    if ("ContentProtection".equalsIgnoreCase(name) || "pssh".equalsIgnoreCase(name)) return false;
+                    if ("ContentProtection".equalsIgnoreCase(name) || "pssh".equalsIgnoreCase(name)) {
+                        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DASH_REJECT reason=protected");
+                        return false;
+                    }
                     if ("AdaptationSet".equals(name)) {
                         adaptation = "";
                         String m=p.getAttributeValue(null,"mimeType"), t=p.getAttributeValue(null,"contentType");
@@ -1058,10 +1064,14 @@ methods = r'''
                         else if ("audio".equals(t) || (m!=null && m.startsWith("audio/"))) adaptation="audio";
                     } else if ("Representation".equals(name)) {
                         String m=p.getAttributeValue(null,"mimeType"), codecs=p.getAttributeValue(null,"codecs");
-                        video |= "video".equals(adaptation) || (m!=null && m.startsWith("video/")) ||
-                            (codecs!=null && (codecs.startsWith("avc") || codecs.startsWith("hvc") || codecs.startsWith("hev") || codecs.startsWith("vp9") || codecs.startsWith("av01")));
-                        audio |= "audio".equals(adaptation) || (m!=null && m.startsWith("audio/")) ||
-                            (codecs!=null && (codecs.startsWith("mp4a") || codecs.startsWith("opus")));
+                        video |= "video".equals(adaptation) || (m!=null && m.startsWith("video/"));
+                        audio |= "audio".equals(adaptation) || (m!=null && m.startsWith("audio/"));
+                        if (codecs!=null) for (String codec : codecs.toLowerCase(java.util.Locale.ROOT).split(",")) {
+                            codec=codec.trim();
+                            video |= codec.startsWith("avc") || codec.startsWith("hvc") || codec.startsWith("hev") ||
+                                codec.startsWith("vp9") || codec.startsWith("vp09") || codec.startsWith("av01");
+                            audio |= codec.startsWith("mp4a") || codec.startsWith("opus");
+                        }
                     }
                 } else if (e==org.xmlpull.v1.XmlPullParser.END_TAG && "AdaptationSet".equals(p.getName())) adaptation="";
             }
@@ -1243,7 +1253,7 @@ methods = r'''
         final String selection = nativeVkSelectionToken;
         final String embed = nativeVkSelectedEmbed;
         final String page = nativeVkSelectionPage;
-        if (selection.isEmpty() || nativeVkHandoffStarted || !isNativeVkEmbed(embed) ||
+        if (!nativeVkConnectionOpen() || selection.isEmpty() || nativeVkHandoffStarted || !isNativeVkEmbed(embed) ||
                 !isNativeVkEmbed(referer) || !isNativeVkPublicMediaUrl(url)) return;
         Uri u=Uri.parse(url), a=Uri.parse(embed), b=Uri.parse(referer);
         String path=u.getPath();
@@ -1256,12 +1266,13 @@ methods = r'''
             if (!selection.equals(nativeVkSelectionToken) || nativeVkPublicChecks.size()>=3 ||
                     !nativeVkPublicChecks.add(url)) return;
         }
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DASH_CHECK_START publicCandidate=true");
         new Thread(() -> {
             // Anonymous public validation; the original manifest is not modified.
             if (!validateNativeVkDash(url, null)) return;
             runOnUiThread(() -> {
                 if (web==null || isFinishing() || isDestroyed() || nativePlayerLaunching ||
-                        nativeVkHandoffStarted || !selection.equals(nativeVkSelectionToken) ||
+                        nativeVkHandoffStarted || !nativeVkConnectionOpen() || !selection.equals(nativeVkSelectionToken) ||
                         !"VK".equalsIgnoreCase(nativeSelectedProvider) ||
                         !java.util.Objects.equals(page,web.getUrl()) || !nativeVkMetadataUrl.isEmpty()) return;
                 publishNativeVkSource(new NativeVkSource(url,"application/dash+xml"),embed,page,null);
@@ -1296,7 +1307,7 @@ methods = r'''
             NativeVkSource media = readNativeVkPublicMetadata(embed, userAgent);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || web == null || nativePlayerLaunching ||
-                    !selection.equals(nativeVkSelectionToken) || generation != mediaCaptureGeneration ||
+                    !nativeVkConnectionOpen() || !selection.equals(nativeVkSelectionToken) || generation != mediaCaptureGeneration ||
                     !"VK".equalsIgnoreCase(nativeSelectedProvider) || !java.util.Objects.equals(page, web.getUrl())) return;
                 if (!nativeVkMetadataUrl.isEmpty() || nativeVkHandoffStarted) return;
                 if (media != null && isNativeVkPublicMediaUrl(media.url)) {
@@ -1373,7 +1384,11 @@ methods = r'''
                 " video="+(capturedOkVideoUrl!=null)+" audio="+(capturedOkAudioUrl!=null)+
                 " source="+(capturedMediaUrl!=null)+" split="+(capturedOkId!=null)+
                 " videoVariants="+nativeVkVideoVariants.size()+" audioVariants="+nativeVkAudioVariants.size()+
-                " frameReady="+nativeVkFrameIsolated);
+                " frameReady="+nativeVkFrameIsolated+
+                " publicSource="+(!nativeVkMetadataUrl.isEmpty())+
+                " sourceFormat="+("application/dash+xml".equals(capturedMediaMimeType)?"DASH":
+                    "application/x-mpegURL".equalsIgnoreCase(capturedMediaMimeType)?"HLS":
+                    capturedMediaMimeType==null?"none":"other"));
         }
     }
 

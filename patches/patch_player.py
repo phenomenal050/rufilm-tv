@@ -621,8 +621,13 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             // OK.ru exposes a one-second stub.mp4 before its signed A/V tracks.
             // Never launch Media3 for an OK session until both fresh tracks exist.
             if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
-                android.util.Log.i("RuFilmTV", "Waiting for complete OK.ru A/V pair id=" + capturedOkId +
-                    " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
+                if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
+                    // Progress is recorded by the bounded VK selection timer.
+                    // Do not label a VK wait as OK.ru or log media identifiers.
+                } else {
+                    android.util.Log.i("RuFilmTV", "Waiting for complete OK.ru A/V pair id=" + capturedOkId +
+                        " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
+                }
                 return;
             }
             if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
