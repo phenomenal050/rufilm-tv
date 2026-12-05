@@ -389,6 +389,8 @@ methods = r'''
     }
 
     private void clearCapturedMediaForNativeSelection() {
+        closeNativeVkIsolatedProbe();
+        nativeVkIsolatedSelection = "";
         nativeVkExitRefreshToken = "";
         nativeVkExitRefreshPage = "";
         nativeVkExitRefreshStarted = false;
@@ -744,12 +746,7 @@ methods = r'''
                     item.setOnClickListener(v -> {
                         if ("VK".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching || web == null) return;
-                            startNativeVkFrame(index, frameSource);
-                            if (nativeVkReloadToken.isEmpty() && nativeVkExitQueuedIndex < 0 &&
-                                    nativeVkSelectionToken.isEmpty()) return;
-                            nativeVkPendingButton = item;
-                            nativeVkPendingLabel = label;
-                            selectNativeVkStatusButton(item, label);
+                            startNativeVkIsolatedProbe(index, frameSource, item, label);
                             return;
                         }
                         if ("OK.ru".equalsIgnoreCase(provider)) {
@@ -1163,6 +1160,222 @@ methods = r'''
         return null;
     }
 
+
+    // Separate, noninteractive preparation view. No request interception, cookie
+    // copying, player-script extraction, access-key replay or external fallback.
+    private WebView nativeVkIsolatedProbe;
+    private String nativeVkIsolatedSelection = "";
+    private NativeVkSource nativeVkIsolatedPublicSource;
+    private boolean nativeVkIsolatedPlaybackSeen;
+    private boolean nativeVkIsolatedMetadataDone;
+    private final android.os.Handler nativeVkIsolatedHandler =
+        new android.os.Handler(android.os.Looper.getMainLooper());
+
+    private void closeNativeVkIsolatedProbe() {
+        WebView probe = nativeVkIsolatedProbe;
+        nativeVkIsolatedProbe = null;
+        nativeVkIsolatedPublicSource = null;
+        nativeVkIsolatedPlaybackSeen = false;
+        nativeVkIsolatedMetadataDone = false;
+        if (probe != null) {
+            probe.stopLoading();
+            probe.onPause();
+            if (probe.getParent() instanceof android.view.ViewGroup)
+                ((android.view.ViewGroup)probe.getParent()).removeView(probe);
+            probe.destroy();
+        }
+    }
+
+    private boolean nativeVkIsolatedCurrent(String token, WebView probe) {
+        return probe != null && probe == nativeVkIsolatedProbe &&
+            token.equals(nativeVkIsolatedSelection) && token.equals(nativeVkSelectionToken) &&
+            web != null && !isFinishing() && !isDestroyed() && !nativePlayerLaunching &&
+            nativeFilmDetailLayer != null && nativeFilmDetailLayer.getVisibility() == View.VISIBLE &&
+            java.util.Objects.equals(nativeVkSelectionPage, web.getUrl());
+    }
+
+    private boolean sameNativeVkProbeEmbed(String requested, String actual) {
+        if (!isNativeVkEmbed(actual)) return false;
+        Uri a=Uri.parse(requested), b=Uri.parse(actual);
+        return java.util.Objects.equals(a.getHost(), b.getHost()) &&
+            java.util.Objects.equals(a.getQueryParameter("oid"), b.getQueryParameter("oid")) &&
+            java.util.Objects.equals(a.getQueryParameter("id"), b.getQueryParameter("id"));
+    }
+
+    // A metadata URL must be independently public and not session-scoped.
+    private boolean validateNativeVkIsolatedSource(NativeVkSource media) {
+        if (media == null || !isNativeVkStandaloneSource(media.url)) return false;
+        Uri u=Uri.parse(media.url);
+        String p=u.getPath();
+        if (p==null || u.getEncodedQuery()!=null || u.getFragment()!=null ||
+                (u.getPort()!=-1 && u.getPort()!=443)) return false;
+        String lower=p.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("/sig/") || lower.contains("/expires/") ||
+                lower.contains("/srcip/") || lower.contains("/token/") ||
+                lower.contains("/access_key/")) return false;
+        if ("application/dash+xml".equals(media.mime)) return validateNativeVkDash(media.url,null);
+        if (!"video/mp4".equals(media.mime)) return false;
+        javax.net.ssl.HttpsURLConnection c=null;
+        try {
+            c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(media.url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setRequestMethod("HEAD");
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
+            int code=c.getResponseCode();
+            String type=c.getContentType(), cache=c.getHeaderField("Cache-Control");
+            String policy=cache==null?"":cache.toLowerCase(java.util.Locale.ROOT);
+            return code==200 && type!=null && type.toLowerCase(java.util.Locale.ROOT).startsWith("video/mp4") &&
+                java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public") &&
+                !policy.contains("private") && !policy.contains("no-store") && c.getHeaderField("Set-Cookie")==null;
+        } catch(Exception ignored) { return false; }
+        finally { if(c!=null)c.disconnect(); }
+    }
+
+    private void failNativeVkIsolated(String token, WebView probe, String reason) {
+        if (!nativeVkIsolatedCurrent(token,probe)) return;
+        android.util.Log.w("RuFilmTV-DIAG","VK_ISOLATED_FAILED reason="+reason+
+            " browserVideo="+nativeVkIsolatedPlaybackSeen+" publicSource="+(nativeVkIsolatedPublicSource!=null));
+        setNativeVkButtonState(3);
+        clearCapturedMediaForNativeSelection();
+        Toast.makeText(this,"VK: доступный источник не получен",Toast.LENGTH_SHORT).show();
+    }
+
+    private void maybeLaunchNativeVkIsolated(String token, WebView probe) {
+        if (!nativeVkIsolatedCurrent(token,probe) || !nativeVkIsolatedPlaybackSeen ||
+                nativeVkIsolatedPublicSource==null) return;
+        NativeVkSource source=nativeVkIsolatedPublicSource;
+        closeNativeVkIsolatedProbe();
+        nativeVkHandoffStarted=true;
+        nativePlayerLaunching=true;
+        lastNativePlayerLaunchAt=System.currentTimeMillis();
+        finishNativeVkButton();
+        Intent intent=new Intent(this,NativePlayerActivity.class);
+        intent.putExtra(NativePlayerActivity.EXTRA_URL,source.url);
+        intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE,source.mime);
+        intent.putExtra(NativePlayerActivity.EXTRA_VK_SELECTION_TOKEN,token);
+        intent.putExtra(NativePlayerActivity.EXTRA_START_POSITION_MS,0L);
+        try {
+            android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_HANDOFF format="+source.mime);
+            startActivity(intent);
+        } catch(Exception e) {
+            nativePlayerLaunching=false;
+            setNativeVkButtonState(3);
+            clearCapturedMediaForNativeSelection();
+            android.util.Log.w("RuFilmTV-DIAG","VK_ISOLATED_LAUNCH_FAILED "+e.getClass().getSimpleName());
+        }
+    }
+
+    private void pollNativeVkIsolated(String token, WebView probe, String embed, long started) {
+        if (!nativeVkIsolatedCurrent(token,probe)) {
+            if (probe==nativeVkIsolatedProbe) closeNativeVkIsolatedProbe();
+            return;
+        }
+        if (android.os.SystemClock.elapsedRealtime()-started>=25000L) {
+            failNativeVkIsolated(token,probe,"timeout");
+            return;
+        }
+        if (sameNativeVkProbeEmbed(embed,probe.getUrl())) {
+            // Observe browser playback only; do not obtain network or DRM data
+            // from the player. Mute the preparation view, not the native player.
+            probe.evaluateJavascript("(function(){var active=false;document.querySelectorAll('video').forEach(function(v){v.muted=true;if(!v.paused&&v.readyState>=2&&v.videoWidth>0&&v.currentTime>0.3)active=true;});return active;})()", value -> {
+                if (!nativeVkIsolatedCurrent(token,probe)) return;
+                if ("true".equals(value) && !nativeVkIsolatedPlaybackSeen) {
+                    nativeVkIsolatedPlaybackSeen=true;
+                    android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_BROWSER_VIDEO ms="+
+                        (android.os.SystemClock.elapsedRealtime()-started));
+                }
+                maybeLaunchNativeVkIsolated(token,probe);
+                if (nativeVkIsolatedCurrent(token,probe) && nativeVkIsolatedPlaybackSeen &&
+                        nativeVkIsolatedMetadataDone && nativeVkIsolatedPublicSource==null)
+                    failNativeVkIsolated(token,probe,"no-public-source");
+            });
+        }
+        nativeVkIsolatedHandler.postDelayed(() -> pollNativeVkIsolated(token,probe,embed,started),500L);
+    }
+
+    private void startNativeVkIsolatedProbe(int index,String embed,Button item,String label) {
+        if (web==null || nativePlayerLaunching || !isNativeVkEmbed(embed) ||
+                nativeFilmDetailLayer==null || nativeFilmDetailLayer.getVisibility()!=View.VISIBLE ||
+                !(nativeFilmDetailLayer.getParent() instanceof FrameLayout)) {
+            selectNativeVkStatusButton(item,label);
+            setNativeVkButtonState(3);
+            return;
+        }
+        String page=web.getUrl();
+        if (page==null || !isNativeFilmDetailUrl(page)) return;
+        clearCapturedMediaForNativeSelection();
+        setNativeSelectedProvider("VK");
+        final String token=java.util.UUID.randomUUID().toString();
+        nativeVkSelectionToken=token;
+        nativeVkIsolatedSelection=token;
+        nativeVkSelectionPage=page;
+        nativeVkSelectedEmbed=embed;
+        nativeVkFrameIndex=index;
+        // Keep the ordinary catalog capture path disarmed in this experiment.
+        nativeVkFrameIsolated=false;
+        nativeVkPendingButton=item;
+        nativeVkPendingLabel=label;
+        selectNativeVkStatusButton(item,label);
+        final WebView probe=new WebView(this);
+        nativeVkIsolatedProbe=probe;
+        final long started=android.os.SystemClock.elapsedRealtime();
+        android.webkit.WebSettings settings=probe.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
+        probe.setFocusable(false);
+        probe.setFocusableInTouchMode(false);
+        probe.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        probe.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view,android.webkit.WebResourceRequest request) {
+                return request.isForMainFrame() && !sameNativeVkProbeEmbed(embed,request.getUrl().toString());
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view,String url) {
+                return !sameNativeVkProbeEmbed(embed,url);
+            }
+            @Override public void onPageFinished(WebView view,String url) {
+                if(nativeVkIsolatedCurrent(token,probe))
+                    android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_PAGE_FINISHED selected="+sameNativeVkProbeEmbed(embed,url));
+            }
+            @Override public void onReceivedError(WebView view,android.webkit.WebResourceRequest request,
+                    android.webkit.WebResourceError error) {
+                if(request.isForMainFrame()) failNativeVkIsolated(token,probe,"web-error-"+error.getErrorCode());
+            }
+            @Override public void onReceivedHttpError(WebView view,android.webkit.WebResourceRequest request,
+                    android.webkit.WebResourceResponse response) {
+                if(request.isForMainFrame()) failNativeVkIsolated(token,probe,"http-"+response.getStatusCode());
+            }
+        });
+        probe.setWebChromeClient(new android.webkit.WebChromeClient());
+        FrameLayout parent=(FrameLayout)nativeFilmDetailLayer.getParent();
+        parent.addView(probe,parent.indexOfChild(nativeFilmDetailLayer),new FrameLayout.LayoutParams(-1,-1));
+        nativeFilmDetailLayer.bringToFront();
+        Uri auto=Uri.parse(embed);
+        // Respect the provider's embed autoplay option, without synthesizing clicks.
+        if(auto.getQueryParameter("autoplay")==null)
+            auto=auto.buildUpon().appendQueryParameter("autoplay","1").build();
+        android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_START index="+index);
+        probe.loadUrl(auto.toString());
+        // The metadata endpoint is the same exact embed document, fetched
+        // independently without replaying browser headers or cookies.
+        new Thread(() -> {
+            NativeVkSource media=readNativeVkPublicMetadata(embed,null);
+            final NativeVkSource approved=validateNativeVkIsolatedSource(media)?media:null;
+            runOnUiThread(() -> {
+                if(!nativeVkIsolatedCurrent(token,probe)) return;
+                nativeVkIsolatedPublicSource=approved;
+                nativeVkIsolatedMetadataDone=true;
+                android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_PUBLIC_SOURCE available="+(approved!=null));
+                maybeLaunchNativeVkIsolated(token,probe);
+            });
+        },"RuFilmTV-VKIsolatedPublic").start();
+        nativeVkIsolatedHandler.postDelayed(() -> pollNativeVkIsolated(token,probe,embed,started),300L);
+    }
+
     private Button nativeVkPendingButton;
     private String nativeVkPendingLabel = "";
     private Button nativeVkStatusButton;
@@ -1340,6 +1553,7 @@ methods = r'''
     public static boolean requestNativeVkTrackRetry(String selection) {
         MainActivity a = rufilmActiveInstance;
         if (a == null || a.web == null || selection == null || selection.isEmpty() ||
+                selection.equals(a.nativeVkIsolatedSelection) ||
                 !selection.equals(a.nativeVkSelectionToken) ||
                 !a.nativePlayerLaunching || !a.nativeVkHandoffStarted ||
                 a.nativeVkActiveRetry != 0 || a.nativeVkRetryAfterPlayerExit ||
@@ -1355,6 +1569,11 @@ methods = r'''
         final String page = web.getUrl();
         if (page == null || !isNativeFilmDetailUrl(page) ||
                 !java.util.Objects.equals(nativeVkSelectionPage,page)) return;
+        if (!nativeVkIsolatedSelection.isEmpty() && nativeVkIsolatedSelection.equals(nativeVkSelectionToken)) {
+            clearCapturedMediaForNativeSelection();
+            android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_RETURN_NO_RELOAD");
+            return;
+        }
         final boolean retryTracks = nativeVkRetryAfterPlayerExit;
         final int retryIndex = nativeVkFrameIndex;
         final String retryExpected = nativeVkSelectedEmbed;
