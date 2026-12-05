@@ -741,14 +741,6 @@ methods = r'''
                     LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
-                    if ("VK".equalsIgnoreCase(provider) && isNativeVkEmbed(frameSource)) {
-                        Button test = button(label + " · ВЕБ", false);
-                        test.setTextSize(12);
-                        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, dp(46));
-                        tp.setMargins(0, 0, dp(8), 0);
-                        buttons.addView(test, tp);
-                        test.setOnClickListener(v -> showNativeVkEmbedDiagnostic(frameSource, label, test));
-                    }
                     item.setOnClickListener(v -> {
                         if ("VK".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching || web == null) return;
@@ -1171,139 +1163,6 @@ methods = r'''
         return null;
     }
 
-    private android.app.Dialog nativeVkDiagnosticDialog;
-
-    // An explicitly chosen, visible diagnostic player. No stream interception,
-    // custom request headers, origin substitution or automatic fallback.
-    private void showNativeVkEmbedDiagnostic(String embed, String label, Button originButton) {
-        if (!isNativeVkEmbed(embed) || isFinishing() || isDestroyed() ||
-                nativePlayerLaunching || !nativeVkSelectionToken.isEmpty() ||
-                !nativeVkReloadToken.isEmpty() || nativeVkDiagnosticDialog != null) {
-            Toast.makeText(this, "VK: завершите текущее подключение", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        final long started = android.os.SystemClock.elapsedRealtime();
-        final android.app.Dialog dialog = new android.app.Dialog(this, android.R.style.Theme_Material_NoActionBar);
-        final WebView probe = new WebView(this);
-        final WebView catalog = web;
-        final LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(0xff181818);
-        Button close = button("НАЗАД · " + label + " · VK", false);
-        panel.addView(close, new LinearLayout.LayoutParams(-1, dp(48)));
-        final FrameLayout videoHost = new FrameLayout(this);
-        videoHost.setBackgroundColor(0xff000000);
-        panel.addView(videoHost, new LinearLayout.LayoutParams(-1, 0, 1));
-        videoHost.addView(probe, new FrameLayout.LayoutParams(-1, -1));
-        android.webkit.WebSettings settings = probe.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
-        settings.setMediaPlaybackRequiresUserGesture(true);
-        settings.setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
-        final Uri requested = Uri.parse(embed);
-        probe.setWebViewClient(new android.webkit.WebViewClient() {
-            private boolean sameEmbed(String target) {
-                if (!isNativeVkEmbed(target)) return false;
-                Uri actual = Uri.parse(target);
-                return java.util.Objects.equals(requested.getQueryParameter("oid"), actual.getQueryParameter("oid")) &&
-                    java.util.Objects.equals(requested.getQueryParameter("id"), actual.getQueryParameter("id"));
-            }
-            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
-                return request.isForMainFrame() && !sameEmbed(request.getUrl().toString());
-            }
-            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return !sameEmbed(url);
-            }
-            @Override public void onPageFinished(WebView view, String url) {
-                android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_PAGE_FINISHED ms="+
-                    (android.os.SystemClock.elapsedRealtime()-started)+" selected="+sameEmbed(url));
-            }
-            @Override public void onReceivedError(WebView view, android.webkit.WebResourceRequest request,
-                    android.webkit.WebResourceError error) {
-                android.util.Log.w("RuFilmTV-DIAG","VK_ISOLATED_RESOURCE_ERROR host="+
-                    request.getUrl().getHost()+" code="+error.getErrorCode()+" main="+request.isForMainFrame());
-            }
-            @Override public void onReceivedHttpError(WebView view, android.webkit.WebResourceRequest request,
-                    android.webkit.WebResourceResponse response) {
-                android.util.Log.w("RuFilmTV-DIAG","VK_ISOLATED_HTTP_ERROR host="+
-                    request.getUrl().getHost()+" code="+response.getStatusCode()+" main="+request.isForMainFrame());
-            }
-        });
-        // Delegate fullscreen to the provider's own WebChromeClient callback.
-        class VkFullscreenChrome extends android.webkit.WebChromeClient {
-            View fullscreen;
-            android.webkit.WebChromeClient.CustomViewCallback fullscreenCallback;
-            @Override public void onShowCustomView(View view, android.webkit.WebChromeClient.CustomViewCallback callback) {
-                if (fullscreen != null || view.getParent() != null) {
-                    callback.onCustomViewHidden();
-                    return;
-                }
-                fullscreen = view;
-                fullscreenCallback = callback;
-                probe.setVisibility(View.INVISIBLE);
-                close.setVisibility(View.GONE);
-                videoHost.addView(view, new FrameLayout.LayoutParams(-1, -1));
-                if (dialog.getWindow() != null) dialog.getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-                view.requestFocus();
-                android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_FULLSCREEN_ENTER");
-            }
-            @Override public void onHideCustomView() {
-                if (fullscreen == null) return;
-                videoHost.removeView(fullscreen);
-                fullscreen = null;
-                android.webkit.WebChromeClient.CustomViewCallback cb = fullscreenCallback;
-                fullscreenCallback = null;
-                if (dialog.getWindow() != null) dialog.getWindow().getDecorView().setSystemUiVisibility(0);
-                close.setVisibility(View.VISIBLE);
-                probe.setVisibility(View.VISIBLE);
-                if (cb != null) cb.onCustomViewHidden();
-                probe.requestFocus();
-                android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_FULLSCREEN_EXIT");
-            }
-        }
-        final VkFullscreenChrome chrome = new VkFullscreenChrome();
-        probe.setWebChromeClient(chrome);
-        dialog.setContentView(panel);
-        dialog.setOnKeyListener((d, keyCode, event) -> {
-            if (keyCode == android.view.KeyEvent.KEYCODE_BACK && chrome.fullscreen != null) {
-                if (event.getAction() == android.view.KeyEvent.ACTION_UP) chrome.onHideCustomView();
-                return true;
-            }
-            return false;
-        });
-        dialog.setOnDismissListener(ignored -> {
-            nativeVkDiagnosticDialog = null;
-            chrome.onHideCustomView();
-            probe.onPause();
-            probe.stopLoading();
-            videoHost.removeView(probe);
-            probe.destroy();
-            if (catalog != null && !isFinishing() && !isDestroyed()) {
-                catalog.onResume();
-                if (originButton.getParent() != null) originButton.requestFocus();
-            }
-            android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_CLOSED");
-        });
-        close.setOnClickListener(v -> dialog.dismiss());
-        nativeVkDiagnosticDialog = dialog;
-        if (catalog != null) catalog.onPause();
-        dialog.show();
-        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1,-1);
-        if (android.os.Build.VERSION.SDK_INT >= 26) {
-            android.content.pm.PackageInfo info = WebView.getCurrentWebViewPackage();
-            if (info != null) android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_WEBVIEW_VERSION "+info.versionName);
-        }
-        android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_OPEN host="+requested.getHost());
-        probe.setFocusable(true);
-        probe.setFocusableInTouchMode(true);
-        probe.requestFocus();
-        probe.loadUrl(embed);
-    }
-
     private Button nativeVkPendingButton;
     private String nativeVkPendingLabel = "";
     private Button nativeVkStatusButton;
@@ -1415,17 +1274,48 @@ methods = r'''
         armMxPlayIntent();
     }
 
+    // Check that an explicitly published full MP4 is independently public.
+    private boolean validateNativeVkPublicMp4(String url) {
+        javax.net.ssl.HttpsURLConnection c = null;
+        try {
+            if (!isNativeVkStandaloneSource(url)) return false;
+            c = (javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setRequestMethod("HEAD");
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
+            c.setRequestProperty("Accept", "video/mp4");
+            int status = c.getResponseCode();
+            String type = c.getContentType();
+            String cache = c.getHeaderField("Cache-Control");
+            String policy = cache == null ? "" : cache.toLowerCase(java.util.Locale.ROOT);
+            boolean accepted = status == 200 && type != null &&
+                    "video/mp4".equalsIgnoreCase(type.split(";", 2)[0].trim()) &&
+                    java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public") &&
+                    !policy.contains("private") && !policy.contains("no-store") &&
+                    c.getHeaderField("Set-Cookie") == null;
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_CHECK status="+status+" accepted="+accepted);
+            return accepted;
+        } catch (Exception e) {
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_CHECK_FAILED "+e.getClass().getSimpleName());
+            return false;
+        } finally { if (c != null) c.disconnect(); }
+    }
+
     private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {
         final long generation = mediaCaptureGeneration;
         final String userAgent = cachedWebViewUserAgent;
         new Thread(() -> {
-            NativeVkSource media = readNativeVkPublicMetadata(embed, userAgent);
+            NativeVkSource candidate = readNativeVkPublicMetadata(embed, userAgent);
+            final NativeVkSource media = candidate != null && isNativeVkStandaloneSource(candidate.url) &&
+                    ("application/dash+xml".equals(candidate.mime) ||
+                     ("video/mp4".equals(candidate.mime) && validateNativeVkPublicMp4(candidate.url))) ? candidate : null;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || web == null || nativePlayerLaunching ||
                     !selection.equals(nativeVkSelectionToken) || generation != mediaCaptureGeneration ||
                     !"VK".equalsIgnoreCase(nativeSelectedProvider) || !java.util.Objects.equals(page, web.getUrl())) return;
                 if (!nativeVkMetadataUrl.isEmpty() || nativeVkHandoffStarted) return;
-                if (media != null && isNativeVkPublicMediaUrl(media.url)) {
+                if (media != null && isNativeVkStandaloneSource(media.url)) {
                     publishNativeVkSource(media,embed,page,userAgent);
                 } else {
                     // Keep the current isolated selection alive until its bounded timeout.
@@ -1793,6 +1683,10 @@ methods = r'''
                 }
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true loaded=true");
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_AUTOPLAY_ARMED index=" + frameIndex + " freshFrame=true");
+                if (!nativeVkHandoffStarted && nativeVkMetadataUrl.isEmpty()) {
+                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_PUBLIC_METADATA_START index=" + frameIndex);
+                    resolveNativeVkSelection(selectedEmbed, selection, page, frameIndex);
+                }
             });
             // Diagnose a slow embed without tearing it down prematurely.
             // A slow source may need the complete 45-second capture window.
