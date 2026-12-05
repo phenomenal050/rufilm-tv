@@ -738,8 +738,11 @@ public class NativePlayerActivity extends Activity {
         try {
             Uri u = Uri.parse(value);
             String host = u.getHost() == null ? "unknown" : u.getHost();
-            String path = u.getPath() == null ? "/" : u.getPath();
-            return host + path;
+            // Never log signed paths, access parameters or full media URLs.
+            String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
+            String format = path.endsWith(".mpd") ? "DASH" : path.endsWith(".m3u8") ? "HLS" :
+                path.endsWith(".mp4") ? "MP4" : "other";
+            return host + " format=" + format;
         } catch (Exception ignored) { return "unparseable"; }
     }
 

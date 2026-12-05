@@ -1385,6 +1385,101 @@ methods = r'''
     }
 
 
+
+    // Optional official VK API integration for an app-issued user authorization.
+    // The credential stays in memory for this dialog only, is sent only to VK's
+    // official API over HTTPS, and is never copied into a playback Intent.
+    private NativeVkSource resolveNativeVkApiSource(String embed,String token) {
+        javax.net.ssl.HttpsURLConnection c=null;
+        try {
+            if (!isNativeVkEmbed(embed) || token==null || token.isEmpty()) return null;
+            Uri selected=Uri.parse(embed);
+            String owner=selected.getQueryParameter("oid"), id=selected.getQueryParameter("id");
+            if (owner==null || id==null || !owner.matches("-?[0-9]+") || !id.matches("[0-9]+")) return null;
+            c=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://api.vk.com/method/video.get").openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type","application/x-www-form-urlencoded; charset=UTF-8");
+            c.setRequestProperty("Accept","application/json");
+            String form="v=5.199&videos="+java.net.URLEncoder.encode(owner+"_"+id,"UTF-8")+
+                "&access_token="+java.net.URLEncoder.encode(token,"UTF-8");
+            byte[] bytes=form.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            c.setFixedLengthStreamingMode(bytes.length);
+            try(java.io.OutputStream out=c.getOutputStream()) { out.write(bytes); }
+            int http=c.getResponseCode();
+            android.util.Log.i("RuFilmTV-DIAG","VK_API_HTTP status="+http);
+            if(http!=200) return null;
+            String body;
+            try(java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()) {
+                byte[] b=new byte[8192];int n;
+                while((n=in.read(b))!=-1) { if(out.size()+n>1024*1024) return null;out.write(b,0,n); }
+                body=out.toString("UTF-8");
+            }
+            org.json.JSONObject root=new org.json.JSONObject(body);
+            org.json.JSONObject error=root.optJSONObject("error");
+            if(error!=null) {
+                android.util.Log.i("RuFilmTV-DIAG","VK_API_REJECT code="+error.optInt("error_code",-1));
+                return null;
+            }
+            org.json.JSONObject response=root.optJSONObject("response");
+            org.json.JSONArray items=response==null?null:response.optJSONArray("items");
+            if(items==null || items.length()!=1) return null;
+            org.json.JSONObject video=items.optJSONObject(0);
+            if(video==null || !owner.equals(video.optString("owner_id")) || !id.equals(video.optString("id")) ||
+                video.optLong("duration",0)<=0 || video.optBoolean("is_private",false) ||
+                video.optInt("is_private",0)!=0 || video.optBoolean("is_restricted",false) ||
+                video.optInt("is_restricted",0)!=0 || video.optBoolean("is_drm",false) ||
+                video.optInt("is_drm",0)!=0 || video.has("drm") || video.has("license_url") ||
+                (video.has("can_play") && ("0".equals(video.optString("can_play")) ||
+                "false".equalsIgnoreCase(video.optString("can_play"))))) return null;
+            org.json.JSONObject files=video.optJSONObject("files");
+            if(files==null) {
+                android.util.Log.i("RuFilmTV-DIAG","VK_API_NO_FILES exact=true");
+                return null;
+            }
+            // Only documented MP4 fields for the exact requested video, never
+            // external players, trailer fields or arbitrary URLs from scripts.
+            for(String key:new String[]{"mp4_720","mp4_480","mp4_360","mp4_1080","mp4_240","mp4_144"}) {
+                String url=files.optString(key,"");
+                if(!isNativeVkPublicMediaUrl(url)) continue;
+                Uri u=Uri.parse(url);
+                if(u.getFragment()!=null || (u.getPort()!=-1 && u.getPort()!=443)) continue;
+                android.util.Log.i("RuFilmTV-DIAG","VK_API_SOURCE_READY exact=true quality="+key);
+                return new NativeVkSource(url,"video/mp4");
+            }
+            android.util.Log.i("RuFilmTV-DIAG","VK_API_NO_SUPPORTED_MP4 exact=true");
+        } catch(Exception e) {
+            android.util.Log.w("RuFilmTV-DIAG","VK_API_FAILED "+e.getClass().getSimpleName());
+        } finally { if(c!=null)c.disconnect(); }
+        return null;
+    }
+
+    // Read only explicitly advertised public metadata from the loaded document.
+    // No network interception, video internals, request headers, or blob extraction.
+    private NativeVkSource resolveNativeVkLiveMetadata(String embed,String value) {
+        try {
+            if(value==null || value.length()>1024*1024 || !isNativeVkEmbed(embed)) return null;
+            Object decoded=new org.json.JSONTokener(value).nextValue();
+            if(!(decoded instanceof String)) return null;
+            org.json.JSONObject snapshot=new org.json.JSONObject((String)decoded);
+            Uri requested=Uri.parse(embed);
+            String owner=requested.getQueryParameter("oid"),id=requested.getQueryParameter("id");
+            org.json.JSONArray records=snapshot.optJSONArray("metadata");
+            if(records==null) return null;
+            for(int i=0;i<Math.min(16,records.length());i++) {
+                try {
+                    Object json=new org.json.JSONTokener(records.optString(i)).nextValue();
+                    NativeVkSource source=chooseNativeVkSource(json,owner,id,null);
+                    if(validateNativeVkIsolatedSource(source)) return source;
+                } catch(Exception ignored) {}
+            }
+        } catch(Exception ignored) {}
+        return null;
+    }
+
     private android.app.Dialog nativeVkManualTestDialog;
 
     // Explicit diagnostic only. Normal episode selection is unchanged.
@@ -1408,8 +1503,11 @@ methods = r'''
         controls.setOrientation(LinearLayout.HORIZONTAL);
         Button close=button("ЗАКРЫТЬ ТЕСТ · "+label,false);
         Button media3=button("⛶ Media3",false);
+        Button api=button("VK API",false);
+        final String[] apiToken={""};
         controls.addView(close,new LinearLayout.LayoutParams(0,dp(52),1));
         controls.addView(media3,new LinearLayout.LayoutParams(0,dp(52),1));
+        controls.addView(api,new LinearLayout.LayoutParams(0,dp(52),1));
         panel.addView(controls,new LinearLayout.LayoutParams(-1,dp(52)));
         final android.widget.TextView status=new android.widget.TextView(this);
         status.setTextColor(Color.WHITE);
@@ -1450,6 +1548,7 @@ methods = r'''
         dialog.setContentView(panel);
         dialog.setOnDismissListener(ignored -> {
             if(nativeVkManualTestDialog==dialog) nativeVkManualTestDialog=null;
+            apiToken[0]="";
             probe.stopLoading();
             probe.onPause();
             panel.removeView(probe);
@@ -1458,6 +1557,25 @@ methods = r'''
             android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_CLOSED");
         });
         close.setOnClickListener(v -> dialog.dismiss());
+        api.setOnClickListener(v -> {
+            android.widget.EditText input=new android.widget.EditText(this);
+            input.setSingleLine(true);
+            input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            input.setHint("Ключ вашего авторизованного приложения VK");
+            android.app.AlertDialog auth=new android.app.AlertDialog.Builder(this)
+                .setTitle("Официальный VK API")
+                .setMessage("Только ключ, выданный VK для вашего приложения с разрешением на просмотр видео. Не пароль VK. Ключ хранится только до закрытия теста.")
+                .setView(input)
+                .setNegativeButton("Отмена",null)
+                .setNeutralButton("Очистить",(d,w)->{apiToken[0]="";api.setText("VK API");})
+                .setPositiveButton("Применить",(d,w)->{
+                    apiToken[0]=input.getText().toString().trim();
+                    input.setText("");
+                    api.setText(apiToken[0].isEmpty()?"VK API":"VK API ✓");
+                }).create();
+            if(auth.getWindow()!=null) auth.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            auth.show();
+        });
         media3.setOnClickListener(v -> {
             if(nativeVkManualTestDialog!=dialog || !sameNativeVkProbeEmbed(embed,probe.getUrl())) {
                 status.setText("Дождитесь загрузки выбранного видео VK.");
@@ -1467,18 +1585,22 @@ methods = r'''
             status.setText("Проверяем доступный источник для Media3…");
             android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_MEDIA3_CLICK ms="+
                 (android.os.SystemClock.elapsedRealtime()-started));
-            probe.evaluateJavascript("(function(){var active=false;document.querySelectorAll('video').forEach(function(v){if(!v.paused&&v.readyState>=2&&v.videoWidth>0&&v.currentTime>0.3)active=true;});return active;})()",value -> {
+            final String token=apiToken[0];
+            probe.evaluateJavascript("(function(){var v=Array.from(document.querySelectorAll('video'));var active=v.some(function(x){return !x.paused&&!x.ended&&x.readyState>=2&&x.videoWidth>0;});var meta=Array.from(document.querySelectorAll('script[type=\"application/ld+json\"],script[type=\"application/json\"]')).slice(0,16).map(function(x){return x.textContent||'';}).filter(function(t){return t.length<=65536;});return JSON.stringify({active:active,count:v.length,metadata:meta});})()",value -> {
                 if(nativeVkManualTestDialog!=dialog || isFinishing() || isDestroyed()) return;
-                android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_BROWSER_VIDEO active="+"true".equals(value));
+                try {
+                    Object decoded=new org.json.JSONTokener(value).nextValue();
+                    org.json.JSONObject snapshot=new org.json.JSONObject(String.valueOf(decoded));
+                    android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_BROWSER_VIDEO active="+snapshot.optBoolean("active")+" elements="+snapshot.optInt("count")+" metadata="+(snapshot.optJSONArray("metadata")==null?0:snapshot.optJSONArray("metadata").length()));
+                } catch(Exception ignored) {}
                 new Thread(() -> {
-                    NativeVkSource media=readNativeVkPublicMetadata(embed,null);
-                    final NativeVkSource approved=validateNativeVkIsolatedSource(media)?media:null;
+                    final NativeVkSource approved=token.isEmpty()?resolveNativeVkLiveMetadata(embed,value):resolveNativeVkApiSource(embed,token);
                     runOnUiThread(() -> {
                         if(nativeVkManualTestDialog!=dialog || isFinishing() || isDestroyed()) return;
                         android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_PUBLIC_SOURCE available="+(approved!=null));
                         if(approved==null) {
                             media3.setEnabled(true);
-                            status.setText("VK не предоставил самостоятельный источник для Media3. Можно повторить проверку.");
+                            status.setText(token.isEmpty()?"VK не объявил доступный источник в текущем документе. Официальный API требует авторизации приложения.":"VK API не вернул доступный MP4 для выбранного видео.");
                             return;
                         }
                         Intent intent=new Intent(this,NativePlayerActivity.class);
