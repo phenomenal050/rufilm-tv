@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -49,10 +49,31 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
+      - name: Align Android Gradle plugin for compileSdk 36 (isolated Media3 experiment)
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("rufilm-tv-2.9")
+          count = 0
+          for p in (root / "build.gradle.kts", root / "build.gradle", root / "settings.gradle.kts", root / "settings.gradle"):
+              if not p.is_file():
+                  continue
+              s = p.read_text()
+              s, n = re.subn(r'(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?\s*version\s*["\'])\d+\.\d+\.\d+(["\'])', r'\g<1>8.13.2\2', s)
+              s, m = re.subn(r'(com\.android\.tools\.build:gradle:)\d+\.\d+\.\d+', r'\g<1>8.13.2', s)
+              if n + m:
+                  p.write_text(s)
+                  count += n + m
+                  print("Updated AGP in", p)
+          if not count:
+              raise SystemExit("Android Gradle plugin declaration not found; inspect project layout")
+          PY
       - name: Configure persistent signing key (required)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_NATIVE_SIGNING_KEYSTORE_BASE64 }}
@@ -162,6 +183,24 @@ jobs:
           echo "APP_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "APK_ARTIFACT_NAME=RuFilmTV-Native-$VERSION_NAME-APK" >> "$GITHUB_ENV"
+      - name: Verify resolved Media3 runtime dependencies
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1'
+        working-directory: rufilm-tv-2.9
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/media3-dependencies.txt"
+          python3 - <<'PY'
+          import os,re
+          from pathlib import Path
+          s = Path(os.environ["RUNNER_TEMP"], "media3-dependencies.txt").read_text()
+          lines = [l for l in s.splitlines() if "androidx.media3:" in l]
+          print("\n".join(lines))
+          assert lines, "No Media3 runtime dependencies"
+          for line in lines:
+              m = re.search(r'androidx\.media3:[^:\s]+:([^\s]+)(?:\s+->\s+([^\s]+))?', line)
+              if m:
+                  assert "FAILED" not in line and (m.group(2) or m.group(1)) == "1.11.1", line
+          PY
       - name: Build APK with persistent signing key
         working-directory: rufilm-tv-2.9
         run: gradle --no-daemon assembleDebug
@@ -180,7 +219,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish Native test build to the in-app updater
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -220,3 +259,19 @@ jobs:
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
           echo "Updated the direct pointer used by the in-app test updater."
+
+      - name: Publish isolated Media3 1.11.1 experiment
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/media3-1.11.1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_TAG="media3-1111-${APP_VERSION_CODE}"
+          RELEASE_NAME="RuFilmTV-Media3-${APP_VERSION_CODE}.apk"
+          mkdir -p "$RUNNER_TEMP/media3-release"
+          cp "$APK" "$RUNNER_TEMP/media3-release/$RELEASE_NAME"
+          cd "$RUNNER_TEMP/media3-release"
+          sha256sum "$RELEASE_NAME" > "$RELEASE_NAME.sha256"
+          wc -c "$RELEASE_NAME"
+          gh release create "$RELEASE_TAG" "$RELEASE_NAME" "$RELEASE_NAME.sha256" --title "RuFilmTV Media3 1.11.1 (build ${APP_VERSION_CODE})" --notes "Isolated Media3 upgrade; native updater pointer unchanged." --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"

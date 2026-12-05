@@ -12,7 +12,7 @@ val hasStableSigning = !stableKeystorePath.isNullOrBlank() &&
 
 android {
     namespace = "tv.rufilm.app"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "27.2.12479018"
 
     externalNativeBuild {
@@ -30,8 +30,8 @@ android {
         applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
-        versionCode = 298
-        versionName = "4.3.81"
+        versionCode = 303
+        versionName = "4.3.86"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"
@@ -68,11 +68,11 @@ dependencies {
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.webkit:webkit:1.12.1")
-    implementation("androidx.media3:media3-decoder:1.5.1")
-    implementation("androidx.media3:media3-exoplayer:1.5.1")
-    implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
-    implementation("androidx.media3:media3-exoplayer-dash:1.5.1")
-    implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("androidx.media3:media3-decoder:1.11.1")
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
+    implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
 }
 
 // Native test build: separate package ID and dedicated signing key.
