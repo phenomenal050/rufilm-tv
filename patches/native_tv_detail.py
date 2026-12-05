@@ -743,6 +743,14 @@ methods = r'''
                     LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
+                    if ("VK".equalsIgnoreCase(provider) && isNativeVkEmbed(frameSource)) {
+                        Button test = button(label + " · ТЕСТ", false);
+                        test.setTextSize(12);
+                        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, dp(46));
+                        tp.setMargins(0, 0, dp(8), 0);
+                        buttons.addView(test, tp);
+                        test.setOnClickListener(v -> showNativeVkManualTest(frameSource, label));
+                    }
                     item.setOnClickListener(v -> {
                         if ("VK".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching || web == null) return;
@@ -1374,6 +1382,129 @@ methods = r'''
             });
         },"RuFilmTV-VKIsolatedPublic").start();
         nativeVkIsolatedHandler.postDelayed(() -> pollNativeVkIsolated(token,probe,embed,started),300L);
+    }
+
+
+    private android.app.Dialog nativeVkManualTestDialog;
+
+    // Explicit diagnostic only. Normal episode selection is unchanged.
+    // Do not intercept requests or transfer browser cookies, private URLs or
+    // authorization headers into Media3.
+    private void showNativeVkManualTest(String embed,String label) {
+        if (!isNativeVkEmbed(embed) || isFinishing() || isDestroyed() ||
+                nativePlayerLaunching || nativeVkManualTestDialog != null ||
+                nativeVkIsolatedProbe != null || !nativeVkReloadToken.isEmpty()) {
+            Toast.makeText(this,"VK: завершите текущее подключение",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final long started=android.os.SystemClock.elapsedRealtime();
+        final android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);
+        final WebView probe=new WebView(this);
+        final WebView catalog=web;
+        final LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(0xff181818);
+        LinearLayout controls=new LinearLayout(this);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        Button close=button("ЗАКРЫТЬ ТЕСТ · "+label,false);
+        Button media3=button("⛶ Media3",false);
+        controls.addView(close,new LinearLayout.LayoutParams(0,dp(52),1));
+        controls.addView(media3,new LinearLayout.LayoutParams(0,dp(52),1));
+        panel.addView(controls,new LinearLayout.LayoutParams(-1,dp(52)));
+        final android.widget.TextView status=new android.widget.TextView(this);
+        status.setTextColor(Color.WHITE);
+        status.setPadding(dp(12),dp(6),dp(12),dp(6));
+        status.setText("Запустите видео вручную, затем нажмите Media3.");
+        panel.addView(status,new LinearLayout.LayoutParams(-1,-2));
+        panel.addView(probe,new LinearLayout.LayoutParams(-1,0,1));
+        android.webkit.WebSettings settings=probe.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
+        probe.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view,android.webkit.WebResourceRequest request) {
+                return request.isForMainFrame() && !sameNativeVkProbeEmbed(embed,request.getUrl().toString());
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view,String url) {
+                return !sameNativeVkProbeEmbed(embed,url);
+            }
+            @Override public void onPageFinished(WebView view,String url) {
+                if(nativeVkManualTestDialog==dialog)
+                    android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_PAGE_FINISHED selected="+sameNativeVkProbeEmbed(embed,url));
+            }
+            @Override public void onReceivedError(WebView view,android.webkit.WebResourceRequest request,
+                    android.webkit.WebResourceError error) {
+                if(request.isForMainFrame() && nativeVkManualTestDialog==dialog)
+                    android.util.Log.w("RuFilmTV-DIAG","VK_MANUAL_TEST_WEB_ERROR code="+error.getErrorCode());
+            }
+            @Override public void onReceivedHttpError(WebView view,android.webkit.WebResourceRequest request,
+                    android.webkit.WebResourceResponse response) {
+                if(request.isForMainFrame() && nativeVkManualTestDialog==dialog)
+                    android.util.Log.w("RuFilmTV-DIAG","VK_MANUAL_TEST_HTTP_ERROR code="+response.getStatusCode());
+            }
+        });
+        probe.setWebChromeClient(new android.webkit.WebChromeClient());
+        dialog.setContentView(panel);
+        dialog.setOnDismissListener(ignored -> {
+            if(nativeVkManualTestDialog==dialog) nativeVkManualTestDialog=null;
+            probe.stopLoading();
+            probe.onPause();
+            panel.removeView(probe);
+            probe.destroy();
+            if(catalog!=null && !isFinishing() && !isDestroyed()) catalog.onResume();
+            android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_CLOSED");
+        });
+        close.setOnClickListener(v -> dialog.dismiss());
+        media3.setOnClickListener(v -> {
+            if(nativeVkManualTestDialog!=dialog || !sameNativeVkProbeEmbed(embed,probe.getUrl())) {
+                status.setText("Дождитесь загрузки выбранного видео VK.");
+                return;
+            }
+            media3.setEnabled(false);
+            status.setText("Проверяем доступный источник для Media3…");
+            android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_MEDIA3_CLICK ms="+
+                (android.os.SystemClock.elapsedRealtime()-started));
+            probe.evaluateJavascript("(function(){var active=false;document.querySelectorAll('video').forEach(function(v){if(!v.paused&&v.readyState>=2&&v.videoWidth>0&&v.currentTime>0.3)active=true;});return active;})()",value -> {
+                if(nativeVkManualTestDialog!=dialog || isFinishing() || isDestroyed()) return;
+                android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_BROWSER_VIDEO active="+"true".equals(value));
+                new Thread(() -> {
+                    NativeVkSource media=readNativeVkPublicMetadata(embed,null);
+                    final NativeVkSource approved=validateNativeVkIsolatedSource(media)?media:null;
+                    runOnUiThread(() -> {
+                        if(nativeVkManualTestDialog!=dialog || isFinishing() || isDestroyed()) return;
+                        android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_PUBLIC_SOURCE available="+(approved!=null));
+                        if(approved==null) {
+                            media3.setEnabled(true);
+                            status.setText("VK не предоставил самостоятельный источник для Media3. Можно повторить проверку.");
+                            return;
+                        }
+                        Intent intent=new Intent(this,NativePlayerActivity.class);
+                        intent.putExtra(NativePlayerActivity.EXTRA_URL,approved.url);
+                        intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE,approved.mime);
+                        intent.putExtra(NativePlayerActivity.EXTRA_PUBLIC_VK_TEST,true);
+                        intent.putExtra(NativePlayerActivity.EXTRA_VK_SELECTION_TOKEN,java.util.UUID.randomUUID().toString());
+                        intent.putExtra(NativePlayerActivity.EXTRA_START_POSITION_MS,0L);
+                        dialog.dismiss();
+                        try {
+                            android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_MEDIA3_HANDOFF format="+approved.mime);
+                            startActivity(intent);
+                        } catch(Exception e) {
+                            android.util.Log.w("RuFilmTV-DIAG","VK_MANUAL_TEST_MEDIA3_FAILED "+e.getClass().getSimpleName());
+                            Toast.makeText(this,"Не удалось открыть Media3",Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                },"RuFilmTV-VKManualPublic").start();
+            });
+        });
+        nativeVkManualTestDialog=dialog;
+        if(catalog!=null) catalog.onPause();
+        dialog.show();
+        if(dialog.getWindow()!=null) dialog.getWindow().setLayout(-1,-1);
+        android.util.Log.i("RuFilmTV-DIAG","VK_MANUAL_TEST_OPEN");
+        probe.loadUrl(embed);
     }
 
     private Button nativeVkPendingButton;

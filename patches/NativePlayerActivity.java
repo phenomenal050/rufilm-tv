@@ -42,6 +42,7 @@ import java.util.Locale;
 import java.util.Map;
 
 public class NativePlayerActivity extends Activity {
+    public static final String EXTRA_PUBLIC_VK_TEST = "public_vk_test";
     public static final String EXTRA_URL = "media_url";
     public static final String EXTRA_AUDIO_URL = "media_audio_url";
     public static final String EXTRA_MIME_TYPE = "media_mime_type";
@@ -134,6 +135,7 @@ public class NativePlayerActivity extends Activity {
         }
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
 
+        final boolean publicVkTest = getIntent().getBooleanExtra(EXTRA_PUBLIC_VK_TEST,false);
         String rawUrl = getIntent().getStringExtra(EXTRA_URL);
         currentMediaUrl = rawUrl;
         String referer = getIntent().getStringExtra(EXTRA_REFERER);
@@ -144,7 +146,7 @@ public class NativePlayerActivity extends Activity {
         audioHost = audioHost == null ? "" : audioHost.toLowerCase(Locale.ROOT);
         okAudioHandoff = audioHost.equals("ok.ru") || audioHost.endsWith(".ok.ru") ||
             audioHost.equals("odnoklassniki.ru") || audioHost.endsWith(".odnoklassniki.ru");
-        vkAudioHandoff = audioHost.equals("vkvideo.ru") || audioHost.endsWith(".vkvideo.ru") ||
+        vkAudioHandoff = publicVkTest || audioHost.equals("vkvideo.ru") || audioHost.endsWith(".vkvideo.ru") ||
             audioHost.equals("vk.com") || audioHost.endsWith(".vk.com") ||
             audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
         String validationToken = getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
@@ -171,7 +173,7 @@ public class NativePlayerActivity extends Activity {
                 } catch (Exception ignored) { }
             }
         }
-        try {
+        if (!publicVkTest) try {
             String cookie = CookieManager.getInstance().getCookie(rawUrl);
             if ((headers.get("Cookie") == null || headers.get("Cookie").isEmpty()) && cookie != null && !cookie.isEmpty())
                 headers.put("Cookie", cookie);
