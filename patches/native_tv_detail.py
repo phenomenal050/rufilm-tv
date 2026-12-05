@@ -742,12 +742,12 @@ methods = r'''
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
                     if ("VK".equalsIgnoreCase(provider) && isNativeVkEmbed(frameSource)) {
-                        Button test = button(label + " · ТЕСТ", false);
+                        Button test = button(label + " · ВЕБ", false);
                         test.setTextSize(12);
                         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, dp(46));
                         tp.setMargins(0, 0, dp(8), 0);
                         buttons.addView(test, tp);
-                        test.setOnClickListener(v -> showNativeVkEmbedDiagnostic(frameSource, label));
+                        test.setOnClickListener(v -> showNativeVkEmbedDiagnostic(frameSource, label, test));
                     }
                     item.setOnClickListener(v -> {
                         if ("VK".equalsIgnoreCase(provider)) {
@@ -1175,7 +1175,7 @@ methods = r'''
 
     // An explicitly chosen, visible diagnostic player. No stream interception,
     // custom request headers, origin substitution or automatic fallback.
-    private void showNativeVkEmbedDiagnostic(String embed, String label) {
+    private void showNativeVkEmbedDiagnostic(String embed, String label, Button originButton) {
         if (!isNativeVkEmbed(embed) || isFinishing() || isDestroyed() ||
                 nativePlayerLaunching || !nativeVkSelectionToken.isEmpty() ||
                 !nativeVkReloadToken.isEmpty() || nativeVkDiagnosticDialog != null) {
@@ -1189,9 +1189,12 @@ methods = r'''
         final LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(0xff181818);
-        Button close = button("ЗАКРЫТЬ ТЕСТ · " + label, false);
+        Button close = button("НАЗАД · " + label + " · VK", false);
         panel.addView(close, new LinearLayout.LayoutParams(-1, dp(48)));
-        panel.addView(probe, new LinearLayout.LayoutParams(-1, 0, 1));
+        final FrameLayout videoHost = new FrameLayout(this);
+        videoHost.setBackgroundColor(0xff000000);
+        panel.addView(videoHost, new LinearLayout.LayoutParams(-1, 0, 1));
+        videoHost.addView(probe, new FrameLayout.LayoutParams(-1, -1));
         android.webkit.WebSettings settings = probe.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -1228,14 +1231,61 @@ methods = r'''
                     request.getUrl().getHost()+" code="+response.getStatusCode()+" main="+request.isForMainFrame());
             }
         });
-        probe.setWebChromeClient(new android.webkit.WebChromeClient());
+        // Delegate fullscreen to the provider's own WebChromeClient callback.
+        class VkFullscreenChrome extends android.webkit.WebChromeClient {
+            View fullscreen;
+            android.webkit.WebChromeClient.CustomViewCallback fullscreenCallback;
+            @Override public void onShowCustomView(View view, android.webkit.WebChromeClient.CustomViewCallback callback) {
+                if (fullscreen != null || view.getParent() != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                fullscreen = view;
+                fullscreenCallback = callback;
+                probe.setVisibility(View.INVISIBLE);
+                close.setVisibility(View.GONE);
+                videoHost.addView(view, new FrameLayout.LayoutParams(-1, -1));
+                if (dialog.getWindow() != null) dialog.getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                view.requestFocus();
+                android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_FULLSCREEN_ENTER");
+            }
+            @Override public void onHideCustomView() {
+                if (fullscreen == null) return;
+                videoHost.removeView(fullscreen);
+                fullscreen = null;
+                android.webkit.WebChromeClient.CustomViewCallback cb = fullscreenCallback;
+                fullscreenCallback = null;
+                if (dialog.getWindow() != null) dialog.getWindow().getDecorView().setSystemUiVisibility(0);
+                close.setVisibility(View.VISIBLE);
+                probe.setVisibility(View.VISIBLE);
+                if (cb != null) cb.onCustomViewHidden();
+                probe.requestFocus();
+                android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_FULLSCREEN_EXIT");
+            }
+        }
+        final VkFullscreenChrome chrome = new VkFullscreenChrome();
+        probe.setWebChromeClient(chrome);
         dialog.setContentView(panel);
+        dialog.setOnKeyListener((d, keyCode, event) -> {
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK && chrome.fullscreen != null) {
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP) chrome.onHideCustomView();
+                return true;
+            }
+            return false;
+        });
         dialog.setOnDismissListener(ignored -> {
             nativeVkDiagnosticDialog = null;
+            chrome.onHideCustomView();
+            probe.onPause();
             probe.stopLoading();
-            panel.removeView(probe);
+            videoHost.removeView(probe);
             probe.destroy();
-            if (catalog != null && !isFinishing() && !isDestroyed()) catalog.onResume();
+            if (catalog != null && !isFinishing() && !isDestroyed()) {
+                catalog.onResume();
+                if (originButton.getParent() != null) originButton.requestFocus();
+            }
             android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_CLOSED");
         });
         close.setOnClickListener(v -> dialog.dismiss());
@@ -1248,6 +1298,9 @@ methods = r'''
             if (info != null) android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_WEBVIEW_VERSION "+info.versionName);
         }
         android.util.Log.i("RuFilmTV-DIAG","VK_ISOLATED_OPEN host="+requested.getHost());
+        probe.setFocusable(true);
+        probe.setFocusableInTouchMode(true);
+        probe.requestFocus();
         probe.loadUrl(embed);
     }
 
