@@ -35,6 +35,8 @@ jobs:
         run: unzip -o RuFilmTV-3.0.0-project.zip -d .
       - name: Restrict cleartext traffic to the local Media3 proxy
         run: python3 patches/patch_network_security.py
+      - name: Optimize network filter concurrency
+        run: python3 patches/patch_adblock_performance.py
       - name: Export base MainActivity source for inspection
         run: cp rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java "$RUNNER_TEMP/MainActivity.java"
       - name: Upload base source for inspection
