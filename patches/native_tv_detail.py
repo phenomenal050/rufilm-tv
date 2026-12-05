@@ -1485,15 +1485,9 @@ methods = r'''
             android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_QUEUED_AFTER_EXIT index="+frameIndex);
             return;
         }
-        // Use the current document only for an explicitly identified embed.
-        // The existing identity check and reload retry remain authoritative.
-        if (expectedSource != null && isNativeVkEmbed(expectedSource) &&
-                isNativeFilmDetailUrl(web.getUrl()) &&
-                nativeFilmDetailLayer != null && nativeFilmDetailLayer.getVisibility() == View.VISIBLE) {
-            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_EXISTING_DOCUMENT index="+frameIndex);
-            startNativeVkFrameLoaded(frameIndex, expectedSource, 0);
-            return;
-        }
+        // Every explicit VK selection starts from a fresh detail document,
+        // including when AllohaTV or another VK episode was previously selected.
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_FRESH_DOCUMENT_REQUIRED index="+frameIndex);
         startNativeVkFrameReload(frameIndex, expectedSource, 0);
     }
 
@@ -1532,6 +1526,17 @@ methods = r'''
         nativeVkReloadExpected = expectedSource == null ? "" : expectedSource;
         nativeVkReloadIndex = frameIndex;
         nativeVkReloadAttempt = retry;
+        // A pending generic detail refresh must not consume the explicit VK
+        // reload's onPageStarted event. Cancel the old load before tagging it.
+        nativeIdleDetailRefreshPage = "";
+        web.stopLoading();
+        if (nativeFilmDetailLayer != null && nativeFilmDetailLayer.getVisibility() == View.VISIBLE &&
+                nativeFilmDetailLayer.getChildCount() > 0 &&
+                nativeFilmDetailLayer.getChildAt(0) instanceof ScrollView) {
+            nativeVkPreservedDetailPage = page;
+            nativeFilmDetailLayer.bringToFront();
+            web.setVisibility(View.INVISIBLE);
+        }
         android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_PAGE_RELOAD_REQUEST index=" + frameIndex + " retry=" + retry);
         // Mark the old document so a late onPageFinished from it cannot start playback.
         web.evaluateJavascript("window.__rfVkOldDocument="+org.json.JSONObject.quote(token)+";true;", ignored -> {
