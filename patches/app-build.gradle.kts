@@ -30,8 +30,9 @@ android {
         applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
-        versionCode = 301
-        versionName = "4.3.84-gst"
+        versionCode = 302
+        versionName = "4.3.85-gst"
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"

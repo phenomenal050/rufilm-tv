@@ -3,10 +3,6 @@ ifeq ($(TARGET_ARCH_ABI),armeabi-v7a)
 GST_ARCH := armv7
 else ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
 GST_ARCH := arm64
-else ifeq ($(TARGET_ARCH_ABI),x86)
-GST_ARCH := x86
-else ifeq ($(TARGET_ARCH_ABI),x86_64)
-GST_ARCH := x86_64
 else
 $(error Unsupported ABI)
 endif
@@ -19,7 +15,15 @@ LOCAL_SHARED_LIBRARIES := gstreamer_android
 LOCAL_LDLIBS := -landroid -llog
 include $(BUILD_SHARED_LIBRARY)
 include $(GSTREAMER_NDK_BUILD_PATH)/plugins.mk
-GSTREAMER_PLUGINS := $(GSTREAMER_PLUGINS_CORE) $(GSTREAMER_PLUGINS_PLAYBACK) $(GSTREAMER_PLUGINS_CODECS) $(GSTREAMER_PLUGINS_NET) $(GSTREAMER_PLUGINS_SYS)
+# Keep the Ogg diagnostic and common adaptive/progressive playback formats.
+# Prefer Android MediaCodec; VPx, Opus and OpenH264 remain software options.
+GSTREAMER_PLUGINS := $(GSTREAMER_PLUGINS_CORE) $(GSTREAMER_PLUGINS_PLAYBACK) $(GSTREAMER_PLUGINS_SYS) \
+    soup ogg theora vorbis opus opusparse audioparsers isomp4 matroska vpx \
+    videoparsersbad androidmedia openh264 hls dashdemux mpegtsdemux
+# The newer adaptive demuxer is optional if included in the SDK.
+ifneq ($(wildcard $(GSTREAMER_ROOT)/lib/gstreamer-1.0/libgstadaptivedemux2.a),)
+GSTREAMER_PLUGINS += adaptivedemux2
+endif
 G_IO_MODULES := openssl
 GSTREAMER_EXTRA_DEPS := gstreamer-video-1.0
 include $(GSTREAMER_NDK_BUILD_PATH)/gstreamer-1.0.mk
