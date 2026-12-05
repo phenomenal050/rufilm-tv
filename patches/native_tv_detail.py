@@ -1273,6 +1273,23 @@ methods = r'''
     // UI-only preservation, scoped to the navigation that was triggered by VK.
     // The next ordinary navigation resets this flag, including manual refresh.
     private String nativeVkPreservedDetailPage = "";
+    private String nativeIdleDetailRefreshPage = "";
+    private boolean refreshNativeDetailAfterPlayerExit() {
+        if (web == null || nativePlayerLaunching || isFinishing() || isDestroyed() ||
+                nativeFilmDetailLayer == null || nativeFilmDetailLayer.getVisibility() != View.VISIBLE ||
+                nativeFilmDetailLayer.getChildCount() == 0 ||
+                !(nativeFilmDetailLayer.getChildAt(0) instanceof ScrollView)) return false;
+        String page = web.getUrl();
+        if (page == null || !isNativeFilmDetailUrl(page)) return false;
+        if (!nativeIdleDetailRefreshPage.isEmpty()) return true;
+        nativeIdleDetailRefreshPage = page;
+        nativeVkPreservedDetailPage = page;
+        web.setVisibility(View.INVISIBLE);
+        nativeFilmDetailLayer.bringToFront();
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_IDLE_DETAIL_REFRESH");
+        web.reload();
+        return true;
+    }
     private boolean shouldKeepNativeVkDetail(String url) {
         return !nativeVkPreservedDetailPage.isEmpty() &&
             java.util.Objects.equals(nativeVkPreservedDetailPage,url) &&
@@ -1430,6 +1447,14 @@ methods = r'''
 
     private void onNativeVkReloadPageStarted(String url) {
         nativeVkPreservedDetailPage = "";
+        if (!nativeIdleDetailRefreshPage.isEmpty()) {
+            String pending = nativeIdleDetailRefreshPage;
+            nativeIdleDetailRefreshPage = "";
+            if (java.util.Objects.equals(pending,url)) {
+                nativeVkPreservedDetailPage = url;
+                return;
+            }
+        }
         if (!nativeVkExitRefreshToken.isEmpty()) {
             if (!java.util.Objects.equals(nativeVkExitRefreshPage,url)) {
                 clearCapturedMediaForNativeSelection();
@@ -1839,7 +1864,9 @@ methods = r'''
         });
         if (posterUrl.startsWith("https://") || posterUrl.startsWith("http://")) {
             final String detailPosterUrl = posterUrl;
-            catalogImagePool.execute(() -> {
+            android.graphics.Bitmap cached = nativePosterCache.get(detailPosterUrl);
+            if (cached != null) poster.setImageBitmap(cached);
+            else catalogImagePool.execute(() -> {
                 android.graphics.Bitmap bitmap = null;
                 java.net.HttpURLConnection connection = null;
                 try {
@@ -1865,6 +1892,7 @@ methods = r'''
                     if (connection != null) connection.disconnect();
                 }
                 android.graphics.Bitmap result = bitmap;
+                if (result != null) nativePosterCache.put(detailPosterUrl, result);
                 if (result != null) runOnUiThread(() -> {
                     if (poster.getParent() != null) poster.setImageBitmap(result);
                 });
