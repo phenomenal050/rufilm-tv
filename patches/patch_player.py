@@ -791,6 +791,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                     ((capturedOkId != null || isOkRuPageUrl(capturedMediaReferer)) &&
                      capturedMediaPageUrl != null && activePage != null && !capturedMediaPageUrl.equals(activePage))) return false;
             if (!isNativeVkSourceCandidate(capturedMediaUrl, capturedMediaReferer)) return false;
+            if ("VK".equalsIgnoreCase(nativeSelectedProvider) && !nativeVkConnectionOpen()) return false;
             if ("VK".equalsIgnoreCase(nativeSelectedProvider) && capturedOkId != null &&
                     (capturedOkVideoUrl == null || capturedOkAudioUrl == null)) return false;
             if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {

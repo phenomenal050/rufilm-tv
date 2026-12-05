@@ -389,6 +389,8 @@ methods = r'''
     }
 
     private void clearCapturedMediaForNativeSelection() {
+        nativeVkConnectToken = "";
+        nativeVkConnectDeadline = 0L;
         nativeVkExitRefreshToken = "";
         nativeVkExitRefreshPage = "";
         nativeVkExitRefreshStarted = false;
@@ -1334,19 +1336,69 @@ methods = r'''
     private int nativeVkExitQueuedRetry = 0;
     private int nativeVkActiveRetry = 0;
     private boolean nativeVkRetryAfterPlayerExit = false;
+    private static final long NATIVE_VK_CONNECT_LIMIT_MS = 30000L;
+    private volatile long nativeVkConnectDeadline = 0L;
+    private String nativeVkConnectToken = "";
+
+    // Retain the same click budget when transitioning from page reload to the selected frame.
+    private void clearNativeVkCaptureForTransition() {
+        final String token=nativeVkConnectToken;
+        final long deadline=nativeVkConnectDeadline;
+        clearCapturedMediaForNativeSelection();
+        nativeVkConnectToken=token;
+        nativeVkConnectDeadline=deadline;
+    }
+
+    private boolean nativeVkConnectionOpen() {
+        return nativeVkConnectDeadline>android.os.SystemClock.elapsedRealtime();
+    }
+
+    private void logNativeVkConnectionProgress(String phase,int index,long started) {
+        synchronized(mediaCaptureLock) {
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_CONNECT_PROGRESS phase="+phase+
+                " index="+index+" elapsedMs="+(android.os.SystemClock.elapsedRealtime()-started)+
+                " video="+(capturedOkVideoUrl!=null)+" audio="+(capturedOkAudioUrl!=null)+
+                " source="+(capturedMediaUrl!=null)+" split="+(capturedOkId!=null)+
+                " videoVariants="+nativeVkVideoVariants.size()+" audioVariants="+nativeVkAudioVariants.size()+
+                " frameReady="+nativeVkFrameIsolated);
+        }
+    }
+
+    private void armNativeVkConnectionBudget(int index,String page) {
+        final String token=java.util.UUID.randomUUID().toString();
+        final long started=android.os.SystemClock.elapsedRealtime();
+        nativeVkConnectToken=token;
+        nativeVkConnectDeadline=started+NATIVE_VK_CONNECT_LIMIT_MS;
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_CONNECT_START index="+index+" limitMs="+NATIVE_VK_CONNECT_LIMIT_MS);
+        android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
+        for(long interval:new long[]{10000L,20000L}) {
+            timer.postDelayed(() -> {
+                if(!token.equals(nativeVkConnectToken)||web==null||
+                    !java.util.Objects.equals(page,web.getUrl())||nativeVkHandoffStarted) return;
+                logNativeVkConnectionProgress("waiting",index,started);
+            },interval);
+        }
+        timer.postDelayed(() -> {
+            if(!token.equals(nativeVkConnectToken)||web==null||
+                !java.util.Objects.equals(page,web.getUrl())) return;
+            synchronized(mediaCaptureLock) {
+                if(nativeVkHandoffStarted||nativePlayerLaunching) return;
+                nativeVkConnectDeadline=0L;
+            }
+            logNativeVkConnectionProgress("timeout",index,started);
+            android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_CONNECT_TIMEOUT index="+index+
+                " elapsedMs="+(android.os.SystemClock.elapsedRealtime()-started));
+            setNativeVkButtonState(3);
+            clearCapturedMediaForNativeSelection();
+            Toast.makeText(this,"VK: подключение не удалось за 30 секунд",Toast.LENGTH_LONG).show();
+        },NATIVE_VK_CONNECT_LIMIT_MS);
+    }
 
     // Called on the main looper by the player that owns this exact selection.
     // A single shared retry budget also covers the previous connection retries.
     public static boolean requestNativeVkTrackRetry(String selection) {
-        MainActivity a = rufilmActiveInstance;
-        if (a == null || a.web == null || selection == null || selection.isEmpty() ||
-                !selection.equals(a.nativeVkSelectionToken) ||
-                !a.nativePlayerLaunching || !a.nativeVkHandoffStarted ||
-                a.nativeVkActiveRetry != 0 || a.nativeVkRetryAfterPlayerExit ||
-                a.nativeVkFrameIndex < 0 ||
-                !java.util.Objects.equals(a.nativeVkSelectionPage,a.web.getUrl())) return false;
-        a.nativeVkRetryAfterPlayerExit = true;
-        return true;
+        // A new page reload after playback failure would exceed the click budget.
+        return false;
     }
 
     private void refreshNativeVkAfterPlayerExit() {
@@ -1413,6 +1465,9 @@ methods = r'''
 
     private void startNativeVkFrame(int frameIndex, String expectedSource) {
         if (web == null || nativePlayerLaunching || frameIndex < 0) return;
+        final String page=web.getUrl();
+        if(page==null||!isNativeFilmDetailUrl(page)) return;
+        armNativeVkConnectionBudget(frameIndex,page);
         if (!nativeVkExitRefreshToken.isEmpty() &&
                 java.util.Objects.equals(nativeVkExitRefreshPage,web.getUrl())) {
             finishNativeVkButton();
@@ -1429,30 +1484,17 @@ methods = r'''
             int retry, String reason, String message) {
         if (web == null || nativePlayerLaunching || !java.util.Objects.equals(page,web.getUrl())) return;
         android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_ATTEMPT_FAILED index="+frameIndex+
-            " retry="+retry+" reason="+reason);
-        if (retry >= 1) {
-            setNativeVkButtonState(3);
-            clearCapturedMediaForNativeSelection();
-            Toast.makeText(this,message,Toast.LENGTH_LONG).show();
-            return;
-        }
-        final Button item = nativeVkPendingButton;
-        final String label = nativeVkPendingLabel;
-        startNativeVkFrameReload(frameIndex,expectedSource,retry+1);
-        if (item != null && item.getParent() != null && !nativeVkReloadToken.isEmpty()) {
-            nativeVkPendingButton = item;
-            nativeVkPendingLabel = label;
-            item.setEnabled(false);
-            setNativeVkButtonState(1);
-        }
-        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_AUTO_RETRY index="+frameIndex);
+            " retry="+retry+" reason="+reason+" automaticRetry=false");
+        setNativeVkButtonState(3);
+        clearCapturedMediaForNativeSelection();
+        Toast.makeText(this,message,Toast.LENGTH_LONG).show();
     }
 
     private void startNativeVkFrameReload(int frameIndex, String expectedSource, int retry) {
         if (web == null || frameIndex < 0 || nativePlayerLaunching) return;
         final String page = web.getUrl();
-        if (page == null || !isNativeFilmDetailUrl(page)) return;
-        clearCapturedMediaForNativeSelection();
+        if (page == null || !isNativeFilmDetailUrl(page) || !nativeVkConnectionOpen()) return;
+        clearNativeVkCaptureForTransition();
         setNativeSelectedProvider("VK");
         final String token = java.util.UUID.randomUUID().toString();
         nativeVkReloadToken = token;
@@ -1466,11 +1508,7 @@ methods = r'''
             if (!token.equals(nativeVkReloadToken) || !java.util.Objects.equals(page,web.getUrl())) return;
             web.reload();
         });
-        web.postDelayed(() -> {
-            if (!token.equals(nativeVkReloadToken)) return;
-            retryNativeVkFrame(frameIndex,expectedSource,page,retry,"page-timeout",
-                "VK: не удалось обновить страницу выбранной серии");
-        }, 30000L);
+        // A single click-scoped timeout covers page loading and track preparation.
     }
 
     private void onNativeVkReloadPageStarted(String url) {
@@ -1526,7 +1564,7 @@ methods = r'''
     }
 
     private void findNativeVkFrameAfterReload(String token, int attempt) {
-        if (web == null || !token.equals(nativeVkReloadToken) ||
+        if (web == null || !token.equals(nativeVkReloadToken) || !nativeVkConnectionOpen() ||
                 !java.util.Objects.equals(nativeVkReloadPage,web.getUrl())) return;
         final String expected = nativeVkReloadExpected;
         final int previousIndex = nativeVkReloadIndex;
@@ -1542,7 +1580,7 @@ methods = r'''
             "if(match(a[idx]))return idx;var hits=[];a.forEach(function(f,i){if(match(f))hits.push(i);});return hits.length===1?hits[0]:-1;" +
             "}catch(e){return -1;}})("+previousIndex+","+org.json.JSONObject.quote(expected)+","+org.json.JSONObject.quote(token)+")";
         web.evaluateJavascript(js, result -> {
-            if (!token.equals(nativeVkReloadToken) || !java.util.Objects.equals(nativeVkReloadPage,web.getUrl())) return;
+            if (!token.equals(nativeVkReloadToken) || !nativeVkConnectionOpen() || !java.util.Objects.equals(nativeVkReloadPage,web.getUrl())) return;
             int index = -1;
             try { index = Integer.parseInt(result); } catch (Exception ignored) { }
             if (index < 0) {
@@ -1557,10 +1595,10 @@ methods = r'''
     }
 
     private void startNativeVkFrameLoaded(int frameIndex, String expectedSource, int retry) {
-        if (web == null || frameIndex < 0 || nativePlayerLaunching) return;
+        if (web == null || frameIndex < 0 || nativePlayerLaunching || !nativeVkConnectionOpen()) return;
         final Button loadingButton = nativeVkPendingButton;
         final String loadingLabel = nativeVkPendingLabel;
-        clearCapturedMediaForNativeSelection();
+        clearNativeVkCaptureForTransition();
         if (loadingButton != null && loadingButton.getParent() != null) {
             nativeVkPendingButton = loadingButton;
             nativeVkPendingLabel = loadingLabel;
@@ -1619,23 +1657,8 @@ methods = r'''
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true loaded=true");
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_AUTOPLAY_ARMED index=" + frameIndex + " freshFrame=true");
             });
-            // Diagnose a slow embed without tearing it down prematurely.
-            // A slow source may need the complete 45-second capture window.
-            web.postDelayed(() -> {
-                if (!selection.equals(nativeVkSelectionToken) ||
-                    !java.util.Objects.equals(page, web.getUrl()) || nativeVkHandoffStarted) return;
-                synchronized (mediaCaptureLock) {
-                    android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_MEDIA_PROGRESS index="+frameIndex+
-                        " retry="+retry+" video="+(capturedOkVideoUrl!=null)+
-                        " audio="+(capturedOkAudioUrl!=null)+" source="+(capturedMediaUrl!=null));
-                }
-            }, 20000L);
-            web.postDelayed(() -> {
-                if (!selection.equals(nativeVkSelectionToken) ||
-                    !java.util.Objects.equals(page, web.getUrl()) || nativeVkHandoffStarted) return;
-                retryNativeVkFrame(frameIndex,expectedSource,page,retry,"track-timeout",
-                    "VK: не получены дорожки выбранной серии");
-            }, 45000L);
+            // The click-scoped timer records progress at 10/20/30 seconds.
+            // No additional per-frame timeout or automatic retry.
         });
     }
 
