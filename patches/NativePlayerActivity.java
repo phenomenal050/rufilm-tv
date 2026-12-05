@@ -53,6 +53,9 @@ public class NativePlayerActivity extends Activity {
     public static final String EXTRA_VK_SELECTION_TOKEN = "vk_selection_token";
     public static final String EXTRA_VK_VIDEO_VARIANTS = "vk_video_variants";
     public static final String EXTRA_VK_AUDIO_VARIANTS = "vk_audio_variants";
+    public static final String EXTRA_GST_PUBLIC_SOURCE = "gst_public_source";
+    public static final String EXTRA_GST_TEST = "gst_test";
+    private VkGstPlayback gstPlayback;
 
     private ExoPlayer player;
     private boolean fallbackToOriginalScheduled;
@@ -149,6 +152,13 @@ public class NativePlayerActivity extends Activity {
             audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
         String validationToken = getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
         vkValidationToken = validationToken == null ? "" : validationToken;
+        boolean gstTest = getIntent().getBooleanExtra(EXTRA_GST_TEST, false);
+        if (gstTest || (!vkValidationToken.isEmpty() && getIntent().getBooleanExtra(EXTRA_GST_PUBLIC_SOURCE,false))) {
+            gstPlayback = new VkGstPlayback(this, gstTest ? "" : vkValidationToken);
+            gstPlayback.start(gstTest ? VkGstPlayback.TEST_URI : rawUrl);
+            return;
+        }
+        if (!vkValidationToken.isEmpty()) android.util.Log.i("RuFilmTV-DIAG","VK_GST_MEDIA3_RETAINED no-validated-standalone-source");
         if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
             Toast.makeText(this, "Не удалось получить прямую ссылку на видео", Toast.LENGTH_LONG).show();
@@ -1052,6 +1062,7 @@ public class NativePlayerActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (gstPlayback != null && gstPlayback.handleKey(event)) return true;
         if (event == null || player == null || remoteDialogVisible)
             return super.dispatchKeyEvent(event);
         int key = event.getKeyCode();
@@ -1134,6 +1145,7 @@ public class NativePlayerActivity extends Activity {
     private void releasePlayer() {
         if (playerReleased) return;
         playerReleased = true;
+        if (gstPlayback != null) { gstPlayback.release(); gstPlayback = null; }
         syncHandler.removeCallbacksAndMessages(null);
         assistantHandler.removeCallbacksAndMessages(null);
         if (player != null) {

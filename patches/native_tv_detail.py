@@ -741,6 +741,18 @@ methods = r'''
                     LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
                     bp.setMargins(0, 0, dp(8), 0);
                     buttons.addView(item, bp);
+                    if ("VK".equalsIgnoreCase(provider) && vkEpisodeNumber == 1) {
+                        Button gstTestButton = button("GST · ТЕСТ", false);
+                        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-2, dp(46));
+                        gp.setMargins(0,0,dp(8),0);
+                        buttons.addView(gstTestButton,gp);
+                        gstTestButton.setOnClickListener(v -> {
+                            if (nativePlayerLaunching) return;
+                            Intent test = new Intent(MainActivity.this,NativePlayerActivity.class);
+                            test.putExtra(NativePlayerActivity.EXTRA_GST_TEST,true);
+                            startActivity(test);
+                        });
+                    }
                     item.setOnClickListener(v -> {
                         if ("VK".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching || web == null) return;

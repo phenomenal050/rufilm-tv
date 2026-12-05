@@ -1,0 +1,25 @@
+LOCAL_PATH := $(call my-dir)
+ifeq ($(TARGET_ARCH_ABI),armeabi-v7a)
+GST_ARCH := armv7
+else ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
+GST_ARCH := arm64
+else ifeq ($(TARGET_ARCH_ABI),x86)
+GST_ARCH := x86
+else ifeq ($(TARGET_ARCH_ABI),x86_64)
+GST_ARCH := x86_64
+else
+$(error Unsupported ABI)
+endif
+GSTREAMER_ROOT := $(GSTREAMER_ROOT_ANDROID)/$(GST_ARCH)
+GSTREAMER_NDK_BUILD_PATH := $(GSTREAMER_ROOT)/share/gst-android/ndk-build
+include $(CLEAR_VARS)
+LOCAL_MODULE := rfgst
+LOCAL_SRC_FILES := bridge.c
+LOCAL_SHARED_LIBRARIES := gstreamer_android
+LOCAL_LDLIBS := -landroid -llog
+include $(BUILD_SHARED_LIBRARY)
+include $(GSTREAMER_NDK_BUILD_PATH)/plugins.mk
+GSTREAMER_PLUGINS := $(GSTREAMER_PLUGINS_CORE) $(GSTREAMER_PLUGINS_PLAYBACK) $(GSTREAMER_PLUGINS_CODECS) $(GSTREAMER_PLUGINS_NET) $(GSTREAMER_PLUGINS_SYS)
+G_IO_MODULES := openssl
+GSTREAMER_EXTRA_DEPS := gstreamer-video-1.0
+include $(GSTREAMER_NDK_BUILD_PATH)/gstreamer-1.0.mk
