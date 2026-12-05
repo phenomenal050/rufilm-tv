@@ -153,12 +153,17 @@ public class NativePlayerActivity extends Activity {
         String validationToken = getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
         vkValidationToken = validationToken == null ? "" : validationToken;
         boolean gstTest = getIntent().getBooleanExtra(EXTRA_GST_TEST, false);
-        if (gstTest || (!vkValidationToken.isEmpty() && getIntent().getBooleanExtra(EXTRA_GST_PUBLIC_SOURCE,false))) {
+        if (gstTest || !vkValidationToken.isEmpty()) {
+            if (!gstTest && !getIntent().getBooleanExtra(EXTRA_GST_PUBLIC_SOURCE,false)) {
+                android.util.Log.w("RuFilmTV-DIAG","VK_GST_NO_PUBLIC_STANDALONE_SOURCE");
+                MainActivity.reportNativeVkButtonState(vkValidationToken,false);
+                Toast.makeText(this,"GStreamer: нет совместимого открытого источника",Toast.LENGTH_LONG).show();
+                finish(); return;
+            }
             gstPlayback = new VkGstPlayback(this, gstTest ? "" : vkValidationToken);
             gstPlayback.start(gstTest ? VkGstPlayback.TEST_URI : rawUrl);
             return;
         }
-        if (!vkValidationToken.isEmpty()) android.util.Log.i("RuFilmTV-DIAG","VK_GST_MEDIA3_RETAINED no-validated-standalone-source");
         if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
             Toast.makeText(this, "Не удалось получить прямую ссылку на видео", Toast.LENGTH_LONG).show();
