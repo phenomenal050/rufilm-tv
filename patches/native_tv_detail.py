@@ -1395,6 +1395,15 @@ methods = r'''
             android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_SELECTION_QUEUED_AFTER_EXIT index="+frameIndex);
             return;
         }
+        // Use the current document only for an explicitly identified embed.
+        // The existing identity check and reload retry remain authoritative.
+        if (expectedSource != null && isNativeVkEmbed(expectedSource) &&
+                isNativeFilmDetailUrl(web.getUrl()) &&
+                nativeFilmDetailLayer != null && nativeFilmDetailLayer.getVisibility() == View.VISIBLE) {
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_EXISTING_DOCUMENT index="+frameIndex);
+            startNativeVkFrameLoaded(frameIndex, expectedSource, 0);
+            return;
+        }
         startNativeVkFrameReload(frameIndex, expectedSource, 0);
     }
 
