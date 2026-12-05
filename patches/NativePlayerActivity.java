@@ -42,7 +42,6 @@ import java.util.Locale;
 import java.util.Map;
 
 public class NativePlayerActivity extends Activity {
-    public static final String EXTRA_PUBLIC_VK_TEST = "public_vk_test";
     public static final String EXTRA_URL = "media_url";
     public static final String EXTRA_AUDIO_URL = "media_audio_url";
     public static final String EXTRA_MIME_TYPE = "media_mime_type";
@@ -135,7 +134,6 @@ public class NativePlayerActivity extends Activity {
         }
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
 
-        final boolean publicVkTest = getIntent().getBooleanExtra(EXTRA_PUBLIC_VK_TEST,false);
         String rawUrl = getIntent().getStringExtra(EXTRA_URL);
         currentMediaUrl = rawUrl;
         String referer = getIntent().getStringExtra(EXTRA_REFERER);
@@ -146,7 +144,7 @@ public class NativePlayerActivity extends Activity {
         audioHost = audioHost == null ? "" : audioHost.toLowerCase(Locale.ROOT);
         okAudioHandoff = audioHost.equals("ok.ru") || audioHost.endsWith(".ok.ru") ||
             audioHost.equals("odnoklassniki.ru") || audioHost.endsWith(".odnoklassniki.ru");
-        vkAudioHandoff = publicVkTest || audioHost.equals("vkvideo.ru") || audioHost.endsWith(".vkvideo.ru") ||
+        vkAudioHandoff = audioHost.equals("vkvideo.ru") || audioHost.endsWith(".vkvideo.ru") ||
             audioHost.equals("vk.com") || audioHost.endsWith(".vk.com") ||
             audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
         String validationToken = getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
@@ -173,7 +171,7 @@ public class NativePlayerActivity extends Activity {
                 } catch (Exception ignored) { }
             }
         }
-        if (!publicVkTest) try {
+        try {
             String cookie = CookieManager.getInstance().getCookie(rawUrl);
             if ((headers.get("Cookie") == null || headers.get("Cookie").isEmpty()) && cookie != null && !cookie.isEmpty())
                 headers.put("Cookie", cookie);
@@ -739,7 +737,7 @@ public class NativePlayerActivity extends Activity {
             Uri u = Uri.parse(value);
             String host = u.getHost() == null ? "unknown" : u.getHost();
             // Never log signed paths, access parameters or full media URLs.
-            String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
+            String path = u.getPath() == null ? "" : u.getPath().toLowerCase(java.util.Locale.ROOT);
             String format = path.endsWith(".mpd") ? "DASH" : path.endsWith(".m3u8") ? "HLS" :
                 path.endsWith(".mp4") ? "MP4" : "other";
             return host + " format=" + format;
