@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/vk-libvlc', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -82,6 +82,7 @@ jobs:
       - name: Apply verified Media3 compilation fixes
         run: |
           install -D patches/NativePlayerActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
+          install -D patches/VkVlcPlayback.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/VkVlcPlayback.java
           install -D patches/rf_native_vk_player.xml rufilm-tv-2.9/app/src/main/res/layout/rf_native_vk_player.xml
           install -D patches/OkRuExtractor.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/OkRuExtractor.java
           install -D patches/LocalStreamProxy.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalStreamProxy.java
@@ -179,8 +180,21 @@ jobs:
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Publish isolated VK LibVLC test artifact
+        if: github.ref == 'refs/heads/experiment/vk-libvlc' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
+          mkdir -p "$RUNNER_TEMP/vlc-release"
+          NAME="RuFilmTV-VK-LibVLC-${APP_VERSION_CODE}.apk"
+          cp "$APK" "$RUNNER_TEMP/vlc-release/$NAME"
+          cd "$RUNNER_TEMP/vlc-release"
+          sha256sum "$NAME" > "$NAME.sha256"
+          gh release create "vk-vlc-${APP_VERSION_CODE}" "$NAME" "$NAME.sha256" --title "VK LibVLC experiment ${APP_VERSION_CODE}" --notes "Isolated manual test; native updater unchanged." --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
       - name: Publish Native test build to the in-app updater
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/vk-libvlc'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

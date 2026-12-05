@@ -780,6 +780,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     private boolean launchCapturedMedia() {
         final String url, referer, userAgent, audioUrl;
         final String okLaunchSelection, vkLaunchSelection, vkLaunchPage;
+        final boolean vkVlcPublicSource;
         final java.util.ArrayList<String> vkLaunchVideos, vkLaunchAudios;
         final HashMap<String, String> headers;
         synchronized (mediaCaptureLock) {
@@ -806,6 +807,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             okLaunchSelection = "OK.ru".equalsIgnoreCase(nativeSelectedProvider) ? nativeOkDashSelectionToken : "";
             vkLaunchSelection = "VK".equalsIgnoreCase(nativeSelectedProvider) ? nativeVkSelectionToken : "";
             vkLaunchPage = nativeVkSelectionPage;
+            vkVlcPublicSource = !vkLaunchSelection.isEmpty() && audioUrl == null &&
+                !nativeVkMetadataUrl.isEmpty() && url.equals(nativeVkMetadataUrl);
             vkLaunchVideos = new java.util.ArrayList<>();
             vkLaunchAudios = new java.util.ArrayList<>();
             if (!vkLaunchSelection.isEmpty() && audioUrl != null) {
@@ -832,6 +835,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
                 if (!vkLaunchSelection.isEmpty()) {
                     intent.putExtra(NativePlayerActivity.EXTRA_VK_SELECTION_TOKEN, vkLaunchSelection);
+                    intent.putExtra(NativePlayerActivity.EXTRA_VK_VLC_PUBLIC_SOURCE, vkVlcPublicSource);
                     intent.putStringArrayListExtra(NativePlayerActivity.EXTRA_VK_VIDEO_VARIANTS, vkLaunchVideos);
                     intent.putStringArrayListExtra(NativePlayerActivity.EXTRA_VK_AUDIO_VARIANTS, vkLaunchAudios);
                 }

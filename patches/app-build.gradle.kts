@@ -30,8 +30,8 @@ android {
         applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
-        versionCode = 298
-        versionName = "4.3.81"
+        versionCode = 299
+        versionName = "4.3.82-vlc"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"
@@ -73,6 +73,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("org.videolan.android:libvlc-all:3.6.5")
 }
 
 // Native test build: separate package ID and dedicated signing key.

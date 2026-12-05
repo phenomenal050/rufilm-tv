@@ -53,6 +53,8 @@ public class NativePlayerActivity extends Activity {
     public static final String EXTRA_VK_SELECTION_TOKEN = "vk_selection_token";
     public static final String EXTRA_VK_VIDEO_VARIANTS = "vk_video_variants";
     public static final String EXTRA_VK_AUDIO_VARIANTS = "vk_audio_variants";
+    public static final String EXTRA_VK_VLC_PUBLIC_SOURCE = "vk_vlc_public_source";
+    private VkVlcPlayback vkVlcPlayback;
 
     private ExoPlayer player;
     private boolean fallbackToOriginalScheduled;
@@ -149,6 +151,17 @@ public class NativePlayerActivity extends Activity {
             audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
         String validationToken = getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
         vkValidationToken = validationToken == null ? "" : validationToken;
+        if (!vkValidationToken.isEmpty()) {
+            if (!getIntent().getBooleanExtra(EXTRA_VK_VLC_PUBLIC_SOURCE, false)) {
+                android.util.Log.w("RuFilmTV-DIAG","VK_VLC_NO_PUBLIC_STANDALONE_SOURCE");
+                MainActivity.reportNativeVkButtonState(vkValidationToken,false);
+                Toast.makeText(this,"LibVLC: нет совместимого открытого источника",Toast.LENGTH_LONG).show();
+                finish(); return;
+            }
+            vkVlcPlayback = new VkVlcPlayback(this, vkValidationToken);
+            vkVlcPlayback.start(rawUrl);
+            return;
+        }
         if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
             Toast.makeText(this, "Не удалось получить прямую ссылку на видео", Toast.LENGTH_LONG).show();
@@ -1052,6 +1065,7 @@ public class NativePlayerActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (vkVlcPlayback != null && vkVlcPlayback.handleKey(event)) return true;
         if (event == null || player == null || remoteDialogVisible)
             return super.dispatchKeyEvent(event);
         int key = event.getKeyCode();
@@ -1134,6 +1148,7 @@ public class NativePlayerActivity extends Activity {
     private void releasePlayer() {
         if (playerReleased) return;
         playerReleased = true;
+        if (vkVlcPlayback != null) { vkVlcPlayback.release(); vkVlcPlayback = null; }
         syncHandler.removeCallbacksAndMessages(null);
         assistantHandler.removeCallbacksAndMessages(null);
         if (player != null) {
