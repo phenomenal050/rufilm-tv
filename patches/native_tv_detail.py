@@ -780,6 +780,19 @@ methods = r'''
                 }
                 horizontal.addView(buttons);
                 section.addView(horizontal);
+                if (vkEpisodeNumber > 0) {
+                    Button codecTest = button("AV1 + OPUS · ТЕСТ", false);
+                    codecTest.setTextSize(13);
+                    section.addView(codecTest,new LinearLayout.LayoutParams(-2,dp(46)));
+                    codecTest.setOnClickListener(v -> {
+                        if (nativePlayerLaunching) return;
+                        clearCapturedMediaForNativeSelection();
+                        android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_OPEN local=true");
+                        Intent intent = new Intent(MainActivity.this,NativePlayerActivity.class);
+                        intent.putExtra(NativePlayerActivity.EXTRA_CODEC_TEST,true);
+                        startActivity(intent);
+                    });
+                }
                 for (int childIndex = container.getChildCount() - 1; childIndex >= 0; childIndex--) {
                     View existing = container.getChildAt(childIndex);
                     if ("rf-native-alloha-chooser".equals(existing.getTag())) container.removeViewAt(childIndex);

@@ -118,6 +118,9 @@ jobs:
           python3 patches/native_tv_ui.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/native_tv_catalog.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/native_tv_detail.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+      - name: Generate and verify offline AV1 plus Opus diagnostic DASH fixture
+        if: github.ref_name == 'experiment/media3-1.11.1'
+        run: bash patches/prepare_codec_test.sh
       - name: Prepare pinned independent Opus decoder
         run: bash patches/prepare_opus_decoder.sh
       - name: Verify original VK player mode, menus and ad-filter toggle
