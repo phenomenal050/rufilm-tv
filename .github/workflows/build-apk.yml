@@ -184,6 +184,8 @@ jobs:
           grep -F 'NATIVE_VK_CONNECT_LIMIT_MS = 40000L;' "$SRC"
           grep -F 'VK: подключение не удалось за 40 секунд' "$SRC"
           if grep -F 'AV1 + OPUS · ТЕСТ' "$SRC"; then echo "Codec diagnostic button must not be visible"; exit 1; fi
+          grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
+          grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4

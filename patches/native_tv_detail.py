@@ -541,6 +541,9 @@ methods = r'''
 
     private void loadNativePlayerFrameButtons(LinearLayout container, int attempt) {
         if (container == null || web == null) return;
+        final WebView scanView = web;
+        final String scanPage = scanView.getUrl();
+        if (scanPage == null || !isNativeFilmDetailUrl(scanPage)) return;
         if (attempt == 0) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SCAN start attached=" + (container.getParent() != null));
         final String js = "(function(){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
@@ -566,7 +569,9 @@ methods = r'''
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
-        web.evaluateJavascript(js, raw -> runOnUiThread(() -> {
+        scanView.evaluateJavascript(js, raw -> runOnUiThread(() -> {
+            if (web != scanView || !java.util.Objects.equals(scanPage, scanView.getUrl()) ||
+                    nativeFilmDetailLayer == null || nativeFilmDetailLayer.getVisibility() != View.VISIBLE) return;
             if (attempt == 0) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SCAN_RESULT " + (raw == null ? "null" : raw));
             if (container.getParent() == null) {
                 if (attempt < 20) {
@@ -581,7 +586,21 @@ methods = r'''
                 org.json.JSONObject payload = new org.json.JSONObject(decoded instanceof String ? (String) decoded : "{}");
                 org.json.JSONArray frames = payload.optJSONArray("frames");
                 if (frames == null || frames.length() == 0) {
-                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER empty");
+                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER empty attempt=" + attempt);
+                    // Late-rendered page controls may not exist on the first scan.
+                    // Do not reload the document or disturb an active playback selection.
+                    if (attempt < 20 && container.isAttachedToWindow() &&
+                            !nativePlayerLaunching && !nativeVkConnectionOpen()) {
+                        container.postDelayed(() -> {
+                            if (web != scanView || !java.util.Objects.equals(scanPage, scanView.getUrl()) ||
+                                    !container.isAttachedToWindow() || nativeFilmDetailLayer == null ||
+                                    nativeFilmDetailLayer.getVisibility() != View.VISIBLE ||
+                                    nativePlayerLaunching || nativeVkConnectionOpen()) return;
+                            loadNativePlayerFrameButtons(container, attempt + 1);
+                        }, 750L);
+                    } else if (attempt >= 20) {
+                        android.util.Log.w("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED");
+                    }
                     return;
                 }
                 boolean seasonLoading = false;
