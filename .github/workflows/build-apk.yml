@@ -119,6 +119,7 @@ jobs:
           python3 patches/native_tv_catalog.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/native_tv_detail.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/native_tv_topbar.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_vk_readiness.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
       - name: Generate and verify offline AV1 plus Opus diagnostic DASH fixture
         if: github.ref_name == 'experiment/media3-1.11.1'
         run: bash patches/prepare_codec_test.sh
@@ -195,6 +196,8 @@ jobs:
           if grep -F 'root.addView(catalogFilters,' "$SRC"; then echo "Duplicate filter strip"; exit 1; fi
           grep -F 'NATIVE_DETAIL_TIMING domMs=' "$SRC"
           grep -F 'NATIVE_FRAME_TIMING attempt=' "$SRC"
+          grep -F 'NATIVE_VK_WIDGET_READINESS' "$SRC"
+          grep -F 'frameIsolated=' "$SRC"
           grep -F 'nativeVkTwoLineLabel(nativeVkStatusLabel, state == 1' "$SRC"
           grep -F 'NATIVE_VK_DASH_OBSERVED host=' "$SRC"
           grep -F 'NATIVE_VK_DASH_RESPONSE status=' "$SRC"
