@@ -503,6 +503,7 @@ methods = r'''
     }
 
     private void loadNativeFilmDetailFromPage(WebView view) {
+        final long detailStart = android.os.SystemClock.elapsedRealtime();
         logNativeDetailPlayerInventory(view);
         if (view == null || nativeFilmDetailLayer == null) return;
         final String js = "(function(){try{" +
@@ -527,7 +528,12 @@ methods = r'''
             try {
                 Object decoded = new org.json.JSONTokener(raw == null ? "{}" : raw).nextValue();
                 org.json.JSONObject data = new org.json.JSONObject(decoded instanceof String ? (String) decoded : "{}");
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_DETAIL_TIMING domMs="+
+                    (android.os.SystemClock.elapsedRealtime()-detailStart));
+                final long renderStart = android.os.SystemClock.elapsedRealtime();
                 renderNativeFilmDetail(data);
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_DETAIL_TIMING renderMs="+
+                    (android.os.SystemClock.elapsedRealtime()-renderStart));
             } catch (Exception e) {
                 android.util.Log.e("RuFilmTV", "Native detail parse failed", e);
                 showNativeFilmDetailLoading();
@@ -544,6 +550,7 @@ methods = r'''
         final WebView scanView = web;
         final String scanPage = scanView.getUrl();
         if (scanPage == null || !isNativeFilmDetailUrl(scanPage)) return;
+        final long scanStart = android.os.SystemClock.elapsedRealtime();
         if (attempt == 0) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SCAN start attached=" + (container.getParent() != null));
         final String js = "(function(){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
@@ -573,6 +580,10 @@ methods = r'''
         scanView.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (web != scanView || !java.util.Objects.equals(scanPage, scanView.getUrl()) ||
                     nativeFilmDetailLayer == null || nativeFilmDetailLayer.getVisibility() != View.VISIBLE) return;
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_TIMING attempt="+attempt+
+                " jsMs="+(android.os.SystemClock.elapsedRealtime()-scanStart)+
+                " resultChars="+(raw==null?0:raw.length()));
+            final long chooserStart = android.os.SystemClock.elapsedRealtime();
             if (attempt == 0) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SCAN_RESULT " + (raw == null ? "null" : raw));
             if (container.getParent() == null) {
                 if (attempt < 20) {
@@ -628,7 +639,7 @@ methods = r'''
                 horizontal.setHorizontalScrollBarEnabled(false);
                 LinearLayout buttons = new LinearLayout(this);
                 buttons.setOrientation(LinearLayout.HORIZONTAL);
-                final int vkColumns = 8;
+                final int vkColumns = 9;
                 final int vkCellGap = dp(6);
                 // The page width includes its left/right padding. Reserve a small focus margin.
                 final int detailWidth = container.getWidth() > 0 ? container.getWidth() :
@@ -882,6 +893,8 @@ methods = r'''
                 nativeEpisodeOptionsView = section;
                 container.addView(section);
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER frames=" + frames.length());
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_TIMING renderMs="+
+                    (android.os.SystemClock.elapsedRealtime()-chooserStart));
             } catch (Exception e) {
                 android.util.Log.w("RuFilmTV", "Native frame chooser parse failed", e);
             }
