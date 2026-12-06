@@ -169,9 +169,12 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 ("VK".equalsIgnoreCase(nativeSelectedProvider) &&
                  "https".equalsIgnoreCase(u.getScheme()) &&
                  host.matches("vkvd[0-9]+[.]okcdn[.]ru") && "/".equals(u.getPath()));
+            // VK's newer episode CDN can expose its companion audio request as
+            // type=0. Keep this opt-in strictly VK-only; type=0 is not an OK.ru track.
+            boolean vkTypeZeroAudio = "VK".equalsIgnoreCase(nativeSelectedProvider) && "0".equals(type);
             return cdnHost && u.getQueryParameter("bytes")!=null&&
                 u.getQueryParameter("sig")!=null&&u.getQueryParameter("id")!=null&&
-                ("2".equals(type)||"3".equals(type)||"4".equals(type));
+                ("2".equals(type)||"3".equals(type)||"4".equals(type)||vkTypeZeroAudio);
         } catch(Exception ignored){return false;}
     }
 
@@ -368,13 +371,14 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                     capturedMediaReferer=(referer==null||referer.isEmpty())?BASE+"/":referer;
                     capturedMediaUserAgent=userAgent;
                     android.util.Log.i("RuFilmTV","Captured OK video track id="+id);
-                }else if("3".equals(type)||"4".equals(type)){
+                }else if("3".equals(type)||"4".equals(type)||(vkRequest && "0".equals(type))){
                     if (vkRequest) {
                         rememberVkVariant(nativeVkAudioVariants,url);
                         url = nativeVkAudioVariants.get(0);
                     }
                     capturedOkAudioUrl=url;
-                    android.util.Log.i("RuFilmTV","Captured OK audio track id="+id+" type="+type);
+                    android.util.Log.i("RuFilmTV","Captured "+(vkRequest?"VK":"OK")+
+                        " audio candidate id="+id+" type="+type);
                 }
                 capturedMediaAt=now;capturedMediaPriority=4;
                 if(mxPlayIntentUntil>now)mxPlayIntentUntil=now+60000L;
