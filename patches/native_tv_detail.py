@@ -563,11 +563,12 @@ methods = r'''
           "var seasonList=Object.keys(seasonLinks).map(function(k){return seasonLinks[k];}).sort(function(a,b){return a.season-b.season;});" +
           "if(!window.__rfNativeSeasonInventory&&!window.__rfNativeSeasonInventoryPromise&&seasonList.length){window.__rfNativeSeasonInventoryPromise=Promise.all(seasonList.map(function(x){return fetch(x.url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();}).then(function(html){var d=new DOMParser().parseFromString(html,'text/html'),b=((d.querySelector('main')||d.querySelector('article')||d.body).innerText||'').replace(/\\s+/g,' '),m=b.match(/Серий\\s+в\\s+сезоне\\s*:?\\s*(\\d+)/i)||b.match(/Всего\\s+серий\\s*:?\\s*(\\d+)/i)||b.match(/(\\d+)\\s*(?:серий|серии)\\s+в\\s+сезоне/i);return {season:x.season,url:x.url,episodeCount:m?Number(m[1]):x.episodeCount};}).catch(function(){return x;});})).then(function(v){window.__rfNativeSeasonInventory=v;window.__rfNativeSeasonInventoryPromise=null;}).catch(function(){window.__rfNativeSeasonInventory=seasonList;window.__rfNativeSeasonInventoryPromise=null;});}" +
           "var seasons=window.__rfNativeApiSeasons||window.__rfNativeSeasonInventory||seasonList;" +
+          "function vkEpisodeCaption(f){try{var n=f;for(var depth=0;n&&n!==root&&depth<5;depth++,n=n.parentNode){var p=n.previousSibling;for(var k=0;p&&k<12;k++,p=p.previousSibling){if(p.nodeType===1&&(p.tagName==='IFRAME'||p.querySelector('iframe')))return '';if(p.nodeType!==1&&p.nodeType!==3)continue;var t=(p.textContent||'').replace(/\\s+/g,' ').trim();if(!t)continue;if(t.length<=100&&/^(?:\\d{1,4}\\s*(?:серия|эпизод)|(?:серия|эпизод)\\s*\\d{1,4})(?:\\s*[:—–-]\\s*.+)?$/i.test(t))return t;return '';}}}catch(e){}return '';}" +
           "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';function vk(f){if(!f)return null;var vals=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src')];for(var j=0;j<vals.length;j++){try{if(!vals[j])continue;var u=new URL(vals[j],location.href);if(u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'&&u.searchParams.get('oid')&&u.searchParams.get('id'))return u;}catch(e){}}return null;}var vku=vk(f);if(vku)u=vku.href;if(!vku&&(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden'))return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
           "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/(^|\\.)(vgtrk\\.com|smotrim\\.ru)$/.test(h)?'ВГТРК':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер'))));" +
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
-          "return {index:i,provider:p,src:u,title:f.title||'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
+          "return {index:i,provider:p,src:u,title:f.title||'',episodeCaption:p==='VK'?vkEpisodeCaption(f):'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         scanView.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (web != scanView || !java.util.Objects.equals(scanPage, scanView.getUrl()) ||
@@ -627,7 +628,18 @@ methods = r'''
                 horizontal.setHorizontalScrollBarEnabled(false);
                 LinearLayout buttons = new LinearLayout(this);
                 buttons.setOrientation(LinearLayout.HORIZONTAL);
+                final int vkColumns = 9;
+                final int vkCellGap = dp(6);
+                final int detailWidth = container.getWidth() > 0 ? container.getWidth() :
+                    getResources().getDisplayMetrics().widthPixels - dp(32);
+                final int vkCellWidth = Math.max(dp(100), (detailWidth - vkColumns * vkCellGap) / vkColumns);
+                HorizontalScrollView vkHorizontal = new HorizontalScrollView(this);
+                vkHorizontal.setHorizontalScrollBarEnabled(false);
+                LinearLayout vkRows = new LinearLayout(this);
+                vkRows.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout vkRow = null;
                 int vkEpisodeNumber = 0;
+                int vkCaptionCount = 0;
                 for (int i = 0; i < frames.length(); i++) {
                     org.json.JSONObject frame = frames.optJSONObject(i);
                     if (frame == null) continue;
@@ -758,10 +770,39 @@ methods = r'''
                     String label = "VK".equalsIgnoreCase(provider) ? "VK " + (++vkEpisodeNumber) : ("OK.ru".equalsIgnoreCase(provider) ? "Ok.ru " + (i + 1) : ("ВГТРК".equals(provider) ? "ВГТРК " + (i + 1) : (frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1))));
                     Button item = button(label, false);
                     item.setTextSize(13);
-                    item.setMinWidth(dp(120));
-                    LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
-                    bp.setMargins(0, 0, dp(8), 0);
-                    buttons.addView(item, bp);
+                    if ("VK".equalsIgnoreCase(provider)) {
+                        if ((vkEpisodeNumber - 1) % vkColumns == 0) {
+                            vkRow = new LinearLayout(this);
+                            vkRow.setOrientation(LinearLayout.HORIZONTAL);
+                            vkRows.addView(vkRow, new LinearLayout.LayoutParams(-2, -2));
+                        }
+                        LinearLayout cell = new LinearLayout(this);
+                        cell.setOrientation(LinearLayout.VERTICAL);
+                        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(vkCellWidth, -2);
+                        cp.setMargins(0, 0, vkCellGap, dp(8));
+                        vkRow.addView(cell, cp);
+                        item.setMinWidth(0);
+                        item.setMinimumWidth(0);
+                        item.setTextSize(11);
+                        item.setMaxLines(2);
+                        item.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        cell.addView(item, new LinearLayout.LayoutParams(-1, dp(52)));
+                        String episodeCaption = frame.optString("episodeCaption", "").trim();
+                        if (episodeCaption.isEmpty()) episodeCaption = "Серия " + vkEpisodeNumber;
+                        else vkCaptionCount++;
+                        TextView caption = text(episodeCaption, 12, 0xffc9c9c9, false);
+                        caption.setGravity(Gravity.CENTER);
+                        caption.setMaxLines(2);
+                        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        caption.setFocusable(false);
+                        caption.setPadding(dp(2), dp(3), dp(2), 0);
+                        cell.addView(caption, new LinearLayout.LayoutParams(-1, dp(36)));
+                    } else {
+                        item.setMinWidth(dp(120));
+                        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
+                        bp.setMargins(0, 0, dp(8), 0);
+                        buttons.addView(item, bp);
+                    }
                     item.setOnClickListener(v -> {
                         if ("VK".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching || web == null) return;
@@ -797,8 +838,16 @@ methods = r'''
                         }, 30000L);
                     });
                 }
-                horizontal.addView(buttons);
-                section.addView(horizontal);
+                if (buttons.getChildCount() > 0) {
+                    horizontal.addView(buttons);
+                    section.addView(horizontal);
+                }
+                if (vkEpisodeNumber > 0) {
+                    vkHorizontal.addView(vkRows);
+                    section.addView(vkHorizontal);
+                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_EPISODE_GRID columns="+vkColumns+
+                        " episodes="+vkEpisodeNumber+" labels="+vkCaptionCount);
+                }
                 for (int childIndex = container.getChildCount() - 1; childIndex >= 0; childIndex--) {
                     View existing = container.getChildAt(childIndex);
                     if ("rf-native-alloha-chooser".equals(existing.getTag())) container.removeViewAt(childIndex);
