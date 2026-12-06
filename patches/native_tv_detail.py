@@ -1974,7 +1974,7 @@ methods = r'''
         ImageView poster = new ImageView(this);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(shape(panel, 12));
-        hero.addView(poster, new LinearLayout.LayoutParams(dp(270), dp(152)));
+        hero.addView(poster, new LinearLayout.LayoutParams(dp(311), dp(175)));
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setPadding(dp(26), dp(8), 0, 0);
