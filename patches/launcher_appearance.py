@@ -72,9 +72,9 @@ def svg(key, banner=False):
       <path d="M0 790 C460 950 1070 847 1600 613" fill="none" stroke="url(#rim)" stroke-width="22" opacity=".12"/>
       <path d="M0 790 C460 950 1070 847 1600 613" fill="none" stroke="url(#rim)" stroke-width="7" opacity=".32"/>
       <path d="M0 790 C460 950 1070 847 1600 613" fill="none" stroke="url(#rim)" stroke-width="2.4"/>
-      <g transform="translate(145 290) scale(2.95)">{mark(key)}</g>
-      <text x="480" y="440" font-family="DejaVu Sans,sans-serif" font-weight="bold" font-size="157" fill="#f7f8fa">RuFilm<tspan fill="{accent}"> TV</tspan></text>
-      <text x="487" y="512" font-family="DejaVu Sans,sans-serif" font-weight="600" font-size="40" letter-spacing="3" fill="#f7f8fa">ТВОЙ ОНЛАЙН КИНОТЕАТР</text>
+      <g transform="translate(44 278) scale(2.85)">{mark(key)}</g>
+      <text x="350" y="440" font-family="DejaVu Sans,sans-serif" font-weight="bold" font-size="205" fill="#f7f8fa">RuFilm<tspan fill="{accent}"> TV</tspan></text>
+      <text x="355" y="545" font-family="DejaVu Sans,sans-serif" font-weight="bold" font-size="70" letter-spacing="1" fill="#f7f8fa">ТВОЙ ОНЛАЙН КИНОТЕАТР</text>
     </svg>'''
 def render(src, w, h):
     return Image.open(BytesIO(cairosvg.svg2png(bytestring=src.encode("utf-8"),output_width=w,output_height=h))).convert("RGB")
