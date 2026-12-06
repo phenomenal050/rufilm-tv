@@ -468,11 +468,21 @@ public class NativePlayerActivity extends Activity {
             }
             String videoPlaybackUrl = createPlaybackUrl(rawUrl, headers, true);
             String audioPlaybackUrl = createPlaybackUrl(audioRawUrl, headers, true);
-            MediaItem videoItem = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl)).setMimeType("video/mp4").build();
-            MediaItem audioItem = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl)).setMimeType("audio/mp4").build();
+            MediaItem.Builder videoItemBuilder = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl));
+            MediaItem.Builder audioItemBuilder = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl));
+            // VK's type=0 audio is WebM/Opus, not MP4. Let Media3 sniff both
+            // VK containers from the byte stream; retain explicit MP4 for OK.ru.
+            if (!vkAudioHandoff) {
+                videoItemBuilder.setMimeType("video/mp4");
+                audioItemBuilder.setMimeType("audio/mp4");
+            }
+            MediaItem videoItem = videoItemBuilder.build();
+            MediaItem audioItem = audioItemBuilder.build();
             ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(this, httpFactory));
             player.setMediaSource(new MergingMediaSource(pf.createMediaSource(videoItem), pf.createMediaSource(audioItem)));
-            android.util.Log.i("RuFilmTV", "OK dual-track handoff: separate signed video and audio tracks");
+            android.util.Log.i("RuFilmTV", (vkAudioHandoff ? "VK" : "OK") +
+                " dual-track handoff: separate signed video and audio tracks; mime=" +
+                (vkAudioHandoff ? "sniff" : "mp4"));
         } else {
             String explicitMime = getIntent().getStringExtra(EXTRA_MIME_TYPE);
             boolean adaptiveManifest = MimeTypes.APPLICATION_M3U8.equals(explicitMime) ||
@@ -681,8 +691,9 @@ public class NativePlayerActivity extends Activity {
         String v = createPlaybackUrl(nextVideo,currentHeaders,true);
         String a = createPlaybackUrl(nextAudio,currentHeaders,true);
         ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(vkDataSourceFactory);
-        MediaItem video = new MediaItem.Builder().setUri(Uri.parse(v)).setMimeType("video/mp4").build();
-        MediaItem audio = new MediaItem.Builder().setUri(Uri.parse(a)).setMimeType("audio/mp4").build();
+        // VK signed tracks may be WebM/AV1+Opus; sniff their actual container.
+        MediaItem video = new MediaItem.Builder().setUri(Uri.parse(v)).build();
+        MediaItem audio = new MediaItem.Builder().setUri(Uri.parse(a)).build();
         startPositionApplied = false;
         requestedStartPositionMs = Math.max(0L,resumeAt);
         vkAudioAdvancing = false;
@@ -801,20 +812,20 @@ public class NativePlayerActivity extends Activity {
 
     // Route OK.ru/VK through the beta.59 authenticated loopback bridge.
     // Alloha stays direct, exactly as in the beta.30 working implementation.
-    // beta.30 used direct Media3 for VK and Alloha; beta.59's authenticated
-    // proxy is required only for OK.ru's separate signed audio/video chunks.
-    private String createPlaybackUrl(String sourceUrl, Map<String, String> headers, boolean useOkProxy) {
-        android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" + (useOkProxy ? "OK_LOCAL_PROXY" : "DIRECT_BETA30") +
+    // The authenticated bridge reconstructs signed VK type=0 audio windows and
+    // OK.ru separate audio/video chunks. Alloha stays direct.
+    private String createPlaybackUrl(String sourceUrl, Map<String, String> headers, boolean useSignedProxy) {
+        android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" + (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30") +
             " source=" + diagnosticUrl(sourceUrl) +
             " refererHost=" + headerHost(headers, "Referer") +
             " originHost=" + headerHost(headers, "Origin"));
-        if (!useOkProxy) return sourceUrl;
+        if (!useSignedProxy) return sourceUrl;
         try {
             String proxyUrl = LocalStreamProxy.start(sourceUrl, headers);
-            android.util.Log.i("RuFilmTV-DIAG", "OK LocalStreamProxy started for " + diagnosticUrl(sourceUrl));
+            android.util.Log.i("RuFilmTV-DIAG", "Signed CDN LocalStreamProxy started for " + diagnosticUrl(sourceUrl));
             return proxyUrl;
         } catch (Exception e) {
-            android.util.Log.e("RuFilmTV-DIAG", "OK LocalStreamProxy startup failed type=" + e.getClass().getName());
+            android.util.Log.e("RuFilmTV-DIAG", "Signed CDN LocalStreamProxy startup failed type=" + e.getClass().getName());
             return sourceUrl;
         }
     }

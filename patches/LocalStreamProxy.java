@@ -360,31 +360,39 @@ public final class LocalStreamProxy {
     private static final long OK_CHUNK_SIZE = 1024L * 1024L;
     private static boolean isOkChunkUrl(String target) {
         try {
-            Uri u = Uri.parse(target); String host = u.getHost();
+            Uri u = Uri.parse(target);
+            String host = u.getHost();
             String h = host == null ? "" : host.toLowerCase(Locale.ROOT);
-            boolean supported = h.endsWith(".vkuser.net");
+            boolean vkReferer = false;
+            for (Map.Entry<String,String> entry : sessionHeaders.entrySet()) {
+                if (!"Referer".equalsIgnoreCase(entry.getKey()) || entry.getValue() == null) continue;
+                Uri ref = Uri.parse(entry.getValue());
+                String rh = ref.getHost() == null ? "" : ref.getHost().toLowerCase(Locale.ROOT);
+                vkReferer = "https".equalsIgnoreCase(ref.getScheme()) &&
+                    (rh.equals("vk.ru") || rh.endsWith(".vk.ru") ||
+                     rh.equals("vkvideo.ru") || rh.endsWith(".vkvideo.ru") ||
+                     rh.equals("vk.com") || rh.endsWith(".vk.com"));
+                break;
+            }
+            boolean supported = h.endsWith(".vkuser.net") ||
+                h.endsWith(".vkuseraudio.net") || h.endsWith(".vk-cdn.net");
             if (!supported && "https".equalsIgnoreCase(u.getScheme()) &&
                     h.matches("vkvd[0-9]+[.]okcdn[.]ru") && "/".equals(u.getPath())) {
-                for (Map.Entry<String,String> entry : sessionHeaders.entrySet()) {
-                    if (!"Referer".equalsIgnoreCase(entry.getKey()) || entry.getValue() == null) continue;
-                    Uri ref = Uri.parse(entry.getValue());
-                    String rh = ref.getHost() == null ? "" : ref.getHost().toLowerCase(Locale.ROOT);
-                    supported = "https".equalsIgnoreCase(ref.getScheme()) &&
-                        (rh.equals("vk.ru") || rh.endsWith(".vk.ru") ||
-                         rh.equals("vkvideo.ru") || rh.endsWith(".vkvideo.ru") ||
-                         rh.equals("vk.com") || rh.endsWith(".vk.com"));
-                    break;
-                }
+                supported = vkReferer;
             }
+            String type = u.getQueryParameter("type");
+            // New VK episodes use type=0 for the signed Opus/WebM audio byte-window.
+            // Only accept it for a VK referer; type=0 is not an OK.ru track.
+            boolean vkTypeZeroAudio = vkReferer && "0".equals(type);
             return supported &&
                 u.getQueryParameter("bytes") != null && u.getQueryParameter("sig") != null &&
                 u.getQueryParameter("id") != null &&
-                ("2".equals(u.getQueryParameter("type")) || "3".equals(u.getQueryParameter("type")) || "4".equals(u.getQueryParameter("type")));
+                ("2".equals(type) || "3".equals(type) || "4".equals(type) || vkTypeZeroAudio);
         } catch (Exception ignored) { return false; }
     }
     private static String withOkBytes(String target, long start, long end) throws IOException {
         Matcher m = Pattern.compile("([?&]bytes=)[^&]*").matcher(target);
-        if (!m.find()) throw new IOException("OK CDN URL has no bytes parameter");
+        if (!m.find()) throw new IOException("Signed CDN URL has no bytes parameter");
         return m.replaceFirst(Matcher.quoteReplacement(m.group(1) + start + "-" + end));
     }
     private static HttpURLConnection openOkChunk(String target, long start, long end) throws IOException {
@@ -418,7 +426,7 @@ public final class LocalStreamProxy {
     private static void copyOkBytes(InputStream in,OutputStream out,long count)throws IOException {
         byte[] buffer=new byte[64*1024]; long left=count;
         while(left>0){int n=in.read(buffer,0,(int)Math.min(buffer.length,left));
-            if(n<0)throw new IOException("OK CDN ended a byte window early");out.write(buffer,0,n);left-=n;}
+            if(n<0)throw new IOException("Signed CDN ended a byte window early");out.write(buffer,0,n);left-=n;}
     }
     private static boolean handleOkChunkedMedia(String target,Map<String,String> incoming,OutputStream output)throws IOException {
         long start=0L,end=-1L; String range=incoming.get("range");
@@ -431,7 +439,21 @@ public final class LocalStreamProxy {
             long askEnd=end>=0?end:start+OK_CHUNK_SIZE-1L;
             current=openOkChunk(target,start,askEnd); int code=current.getResponseCode();
             long[] win=parseOkContentRange(current.getHeaderField("Content-Range"));
-            if(code<200||code>=300||win==null||win[0]!=start){current.disconnect();return false;}
+            if(code<200||code>=300||win==null||win[0]!=start){
+                String chunkType = Uri.parse(target).getQueryParameter("type");
+                Log.w(TAG,"Signed CDN byte-window unavailable type="+chunkType+
+                    " status="+code+" contentRange="+current.getHeaderField("Content-Range")+
+                    " contentType="+current.getContentType());
+                current.disconnect();
+                if("0".equals(chunkType)){
+                    writeError(output,502,"VK audio byte-window unavailable");
+                    return true;
+                }
+                return false;
+            }
+            Log.i(TAG,"Signed CDN byte-window accepted type="+Uri.parse(target).getQueryParameter("type")+
+                " start="+start+" contentRange="+current.getHeaderField("Content-Range")+
+                " contentType="+current.getContentType());
             long total=win[2]; if(start>=total){current.disconnect();writeError(output,416,"Range Not Satisfiable");return true;}
             long finalEnd=end>=0?Math.min(end,total-1L):total-1L;
             String type=current.getContentType(); int localStatus=range==null?200:206;
@@ -450,14 +472,14 @@ public final class LocalStreamProxy {
                 current=openOkChunk(target,cursor,nextEnd);int nextCode=current.getResponseCode();
                 win=parseOkContentRange(current.getHeaderField("Content-Range"));
                 if(nextCode<200||nextCode>=300||win==null||win[0]!=cursor)
-                    throw new IOException("OK CDN rejected continuation at byte "+cursor+" HTTP "+nextCode);
+                    throw new IOException("Signed CDN rejected continuation at byte "+cursor+" HTTP "+nextCode);
             }
-            output.flush();Log.i(TAG,"OK CDN virtual stream complete bytes="+(finalEnd-start+1L));
+            output.flush();Log.i(TAG,"Signed CDN virtual stream complete bytes="+(finalEnd-start+1L));
             return true;
         }catch(Exception e){
-            if(sent){Log.w(TAG,"OK CDN range continuation failed",e);try{output.flush();}catch(Exception ignored){}return true;}
+            if(sent){Log.w(TAG,"Signed CDN range continuation failed",e);try{output.flush();}catch(Exception ignored){}return true;}
             if(current!=null)current.disconnect();
-            if(e instanceof IOException)throw(IOException)e;throw new IOException("OK CDN bridge failed",e);
+            if(e instanceof IOException)throw(IOException)e;throw new IOException("Signed CDN bridge failed",e);
         }finally{if(current!=null)current.disconnect();}
     }
 

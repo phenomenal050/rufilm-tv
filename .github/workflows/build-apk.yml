@@ -148,6 +148,13 @@ jobs:
           grep -F '(originOnly && isNativeVkDashManifest(url))' patches/patch_player.py
           grep -F 'boolean vkTypeZeroAudio = "VK".equalsIgnoreCase(nativeSelectedProvider) && "0".equals(type);' patches/patch_player.py
           grep -F '(vkRequest && "0".equals(type))' patches/patch_player.py
+          grep -F 'boolean vkTypeZeroAudio = vkReferer && "0".equals(type);' patches/LocalStreamProxy.java
+          grep -F 'videoItemBuilder.setMimeType("video/mp4");' patches/NativePlayerActivity.java
+          grep -F 'audioItemBuilder.setMimeType("audio/mp4");' patches/NativePlayerActivity.java
+          grep -F 'MediaItem video = new MediaItem.Builder().setUri(Uri.parse(v)).build();' patches/NativePlayerActivity.java
+          grep -F 'MediaItem audio = new MediaItem.Builder().setUri(Uri.parse(a)).build();' patches/NativePlayerActivity.java
+          grep -F 'Signed CDN byte-window accepted type=' patches/LocalStreamProxy.java
+
           grep -F 'isKnownAdRequest(requestUrl)' patches/patch_player.py
           grep -F 'replace(/\\s+/g' patches/patch_mx_crossframe.py
           grep -F 'window.__rufilmFrameObserver' patches/patch_player.py
