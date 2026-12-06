@@ -515,6 +515,8 @@ methods = r'''
           "var title=t((h&&(h.innerText||h.textContent))||(og&&og.content)||document.title);" +
           "var desc=t((dm&&dm.content)||(om&&om.content)||'');" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
+          "var summaries=root.querySelectorAll('[itemprop=description]:not(meta),.film-description,.movie-description,.serial-description,.fullstory-description,.full-desc,.fdescription,.fdesc');" +
+          "for(var di=0;di<summaries.length;di++){var d=t(summaries[di].innerText||summaries[di].textContent);if(d.length>desc.length)desc=d;}" +
           "var ims=[].slice.call(root.querySelectorAll('img'));function score(im){var r=im.naturalWidth&&im.naturalHeight?im.naturalWidth/im.naturalHeight:((im.width&&im.height)?im.width/im.height:0);var c=((im.className||'')+' '+(im.parentElement&&im.parentElement.className||'')).toLowerCase();return ((r>0.35&&r<0.9)?100:0)+(/poster|cover|film/i.test(c)?50:0)+(im.naturalWidth>180?10:0);}" +
           "ims.sort(function(a,b){return score(b)-score(a);});var poster='';for(var pi=0;pi<ims.length;pi++){var pr=ims[pi].naturalWidth&&ims[pi].naturalHeight?ims[pi].naturalWidth/ims[pi].naturalHeight:0;if(pr>0.35&&pr<0.9){poster=ims[pi].currentSrc||ims[pi].src||'';if(poster)break;}}" +
           "var body=t(root.innerText||'');" +
@@ -1969,7 +1971,7 @@ methods = r'''
         ImageView poster = new ImageView(this);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackground(shape(panel, 12));
-        hero.addView(poster, new LinearLayout.LayoutParams(dp(220), dp(124)));
+        hero.addView(poster, new LinearLayout.LayoutParams(dp(270), dp(152)));
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
         info.setPadding(dp(26), dp(8), 0, 0);
@@ -1980,57 +1982,15 @@ methods = r'''
             facts.setPadding(0, dp(12), 0, dp(8));
             info.addView(facts, new LinearLayout.LayoutParams(-1, -2));
         }
-        Button watch = button("ВЫБРАТЬ СЕРИЮ", false);
-        watch.setFocusable(true);
-        watch.setEnabled(true);
-        watch.setContentDescription("Перейти к выбору сезона и серии");
-        nativeEpisodeActionButton = watch;
-        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(dp(210), dp(48));
-        wp.topMargin = dp(18);
-        info.addView(watch, wp);
-        watch.setOnClickListener(v -> {
-            if (!selectedNativeEpisodeLabel.isEmpty()) {
-                showNativeFilmSourceDialog();
-                return;
-            }
-            if (nativeEpisodeOptionsView != null) {
-                View target = nativeEpisodeOptionsView;
-                if (target instanceof android.view.ViewGroup) {
-                    android.view.ViewGroup group = (android.view.ViewGroup) target;
-                    for (int i = 0; i < group.getChildCount(); i++) {
-                        View child = group.getChildAt(i);
-                        if (child instanceof android.view.ViewGroup) {
-                            android.view.ViewGroup row = (android.view.ViewGroup) child;
-                            for (int j = 0; j < row.getChildCount(); j++) {
-                                View option = row.getChildAt(j);
-                                if (option.isFocusable()) { target = option; break; }
-                            }
-                        }
-                        if (target != nativeEpisodeOptionsView) break;
-                    }
-                }
-                target.requestFocus();
-                android.view.ViewParent parent = nativeEpisodeOptionsView.getParent();
-                while (parent != null && !(parent instanceof ScrollView)) parent = parent.getParent();
-                if (parent instanceof ScrollView) {
-                    ScrollView sc = (ScrollView) parent;
-                    View finalTarget = target;
-                    sc.post(() -> sc.smoothScrollTo(0, Math.max(0, finalTarget.getTop() - dp(80))));
-                }
-            } else {
-                Toast.makeText(this, "Нативный список серий этого плеера пока не обнаружен", Toast.LENGTH_LONG).show();
-                android.util.Log.w("RuFilmTV-DIAG", "Native episode selector unavailable; website fallback disabled");
-            }
-        });
-        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         if (!description.isEmpty()) {
-            TextView heading = text("О ФИЛЬМЕ", 14, Color.WHITE, true);
-            heading.setPadding(0, dp(24), 0, dp(8));
-            page.addView(heading);
             TextView synopsis = text(description, 15, muted, false);
-            synopsis.setMaxLines(8);
-            page.addView(synopsis);
+            synopsis.setSingleLine(false);
+            synopsis.setMaxLines(Integer.MAX_VALUE);
+            synopsis.setEllipsize(null);
+            synopsis.setPadding(0, dp(12), 0, 0);
+            info.addView(synopsis, new LinearLayout.LayoutParams(-1, -2));
         }
+        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         // Start WebView scans only after the native detail hierarchy is attached.
         scroll.post(() -> {
@@ -2075,7 +2035,10 @@ methods = r'''
                 });
             });
         }
-        watch.requestFocus();
+        scroll.setFocusable(true);
+        scroll.setFocusableInTouchMode(true);
+        scroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        scroll.requestFocus();
     }
 
 '''
