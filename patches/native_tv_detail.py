@@ -630,9 +630,15 @@ methods = r'''
                 buttons.setOrientation(LinearLayout.HORIZONTAL);
                 final int vkColumns = 8;
                 final int vkCellGap = dp(6);
+                // The page width includes its left/right padding. Reserve a small focus margin.
                 final int detailWidth = container.getWidth() > 0 ? container.getWidth() :
-                    getResources().getDisplayMetrics().widthPixels - dp(32);
-                final int vkCellWidth = Math.max(dp(100), (detailWidth - vkColumns * vkCellGap) / vkColumns);
+                    getResources().getDisplayMetrics().widthPixels;
+                final int gridAvailableWidth = Math.max(1, detailWidth -
+                    container.getPaddingLeft() - container.getPaddingRight() - dp(12));
+                final int vkCellWidth = Math.max(1, Math.min(dp(120),
+                    (gridAvailableWidth - vkColumns * vkCellGap) / vkColumns));
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_PROVIDER_GRID_SIZE available="+gridAvailableWidth+
+                    " cell="+vkCellWidth+" row="+(vkColumns*(vkCellWidth+vkCellGap)));
                 HorizontalScrollView vkHorizontal = new HorizontalScrollView(this);
                 vkHorizontal.setHorizontalScrollBarEnabled(false);
                 LinearLayout vkRows = new LinearLayout(this);
