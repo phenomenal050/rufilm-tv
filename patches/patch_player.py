@@ -561,6 +561,23 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         } catch (Exception ignored) { return false; }
     }
 
+    // Current VK Video delivers DASH manifests on signed path-style URLs such as
+    // vkvdNNN.okcdn.ru/.../ondemand/dash4_....mpd. The browser may send only an
+    // origin-only Referer for those cross-origin requests. Accept only that
+    // specific manifest shape from the isolated, explicitly selected VK embed.
+    private boolean isNativeVkDashManifest(String url) {
+        if (!isNativeVkPublicMediaUrl(url)) return false;
+        try {
+            Uri u = Uri.parse(url);
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
+            String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
+            return "https".equalsIgnoreCase(u.getScheme()) &&
+                host.matches("vkvd[0-9]+[.]okcdn[.]ru") &&
+                path.contains("/ondemand/dash4_") && path.endsWith(".mpd") &&
+                u.getEncodedQuery() == null && u.getFragment() == null;
+        } catch (Exception ignored) { return false; }
+    }
+
     // Cross-origin requests may contain an origin-only Referer under the browser
     // referrer policy. Do not demand parameters that the browser does not send.
     // A full reference to another episode is never accepted.
@@ -582,9 +599,11 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             String refPath = b.getPath();
             boolean originOnly = (refPath == null || refPath.isEmpty() || "/".equals(refPath)) &&
                 b.getEncodedQuery() == null && b.getFragment() == null;
-            return (fullMatch || originOnly) && "https".equalsIgnoreCase(u.getScheme()) &&
-                (isOkChunkUrl(url) || (url.equals(nativeVkMetadataUrl) && isNativeVkPublicMediaUrl(url)) ||
-                    (fullMatch && isNativeVkStandaloneSource(url)));
+            boolean acceptedSource = isOkChunkUrl(url) ||
+                (url.equals(nativeVkMetadataUrl) && isNativeVkPublicMediaUrl(url)) ||
+                (fullMatch && isNativeVkStandaloneSource(url)) ||
+                (originOnly && isNativeVkDashManifest(url));
+            return (fullMatch || originOnly) && "https".equalsIgnoreCase(u.getScheme()) && acceptedSource;
         } catch (Exception ignored) { return false; }
     }
 
