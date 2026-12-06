@@ -123,6 +123,9 @@ jobs:
       - name: Generate and verify offline AV1 plus Opus diagnostic DASH fixture
         if: github.ref_name == 'experiment/media3-1.11.1'
         run: bash patches/prepare_codec_test.sh
+      - name: Generate and verify synthetic adaptive quality fixtures
+        if: github.ref_name == 'experiment/media3-1.11.1'
+        run: bash patches/prepare_quality_test.sh
       - name: Prepare pinned independent Opus decoder
         run: bash patches/prepare_opus_decoder.sh
       - name: Verify original VK player mode, menus and ad-filter toggle

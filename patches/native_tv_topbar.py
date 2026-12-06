@@ -65,9 +65,14 @@ start=s.index('        // Native catalog filter controls.')
 end=s.index('        root.addView(catalogFilters, new LinearLayout.LayoutParams(-1, dp(48)));',start)
 end+=len('        root.addView(catalogFilters, new LinearLayout.LayoutParams(-1, dp(48)));')
 s=s[:start]+s[end:]
-once('"Синхронизация звука", "Проверить обновления", "Обновить списки рекламы"};', '"Синхронизация звука", "Проверить обновления", "Обновить списки рекламы", "Во весь экран Media3"};')
+once('"Синхронизация звука", "Проверить обновления", "Обновить списки рекламы"};', '"Синхронизация звука", "Проверить обновления", "Обновить списки рекламы", "Во весь экран Media3", "Тест качества DASH", "Тест качества HLS"};')
 once('            else if (which == 5) updateFilterLists();', '''            else if (which == 5) updateFilterLists();
-            else if (which == 6) startMedia3FromFullscreenButton();''')
+            else if (which == 6) startMedia3FromFullscreenButton();
+            else if (which == 7 || which == 8) {
+                android.content.Intent test = new android.content.Intent(this, NativePlayerActivity.class);
+                test.putExtra(NativePlayerActivity.EXTRA_QUALITY_TEST, which == 7 ? "DASH" : "HLS");
+                startActivity(test);
+            }''')
 once('    private void showCatalogFilter(String key) {', '''    private void showCatalogFilterMenu() {
         String[] names={"Все видео","Категории","Страна","Жанры","Год"};
         String[] keys={"all","category","country","genre","year"};
