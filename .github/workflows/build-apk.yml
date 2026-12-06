@@ -118,6 +118,7 @@ jobs:
           python3 patches/native_tv_ui.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/native_tv_catalog.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/native_tv_detail.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_tv_topbar.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
       - name: Generate and verify offline AV1 plus Opus diagnostic DASH fixture
         if: github.ref_name == 'experiment/media3-1.11.1'
         run: bash patches/prepare_codec_test.sh
@@ -187,6 +188,11 @@ jobs:
           grep -F 'NATIVE_VK_IO_2008_RETRY same-source-zero' patches/NativePlayerActivity.java
           grep -F 'NATIVE_VK_IO_2008_FINAL retryAttempted=' patches/NativePlayerActivity.java
           grep -F 'final int vkColumns = 9;' "$SRC"
+          grep -F 'header.addView(nav,new LinearLayout.LayoutParams(0,-2,1f));' "$SRC"
+          grep -F 'catalogFilterButton.setOnClickListener(v->showCatalogFilterMenu());' "$SRC"
+          grep -F 'else if (which == 6) startMedia3FromFullscreenButton();' "$SRC"
+          if grep -F 'root.addView(nav);' "$SRC"; then echo "Duplicate bottom nav"; exit 1; fi
+          if grep -F 'root.addView(catalogFilters,' "$SRC"; then echo "Duplicate filter strip"; exit 1; fi
           grep -F 'NATIVE_DETAIL_TIMING domMs=' "$SRC"
           grep -F 'NATIVE_FRAME_TIMING attempt=' "$SRC"
           grep -F 'nativeVkTwoLineLabel(nativeVkStatusLabel, state == 1' "$SRC"
