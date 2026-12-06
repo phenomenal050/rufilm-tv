@@ -297,7 +297,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 " selectedProvider=" + nativeSelectedProvider +
                 " recognized=" + okChunk);
         }
-        if (!(playlist || directVideo || okChunk) || (!isRuFilmMediaRequest(url) && isAdRequest(url))) return;
+        if (!(playlist || directVideo || okChunk) || (isAdRequest(url) && !isRuFilmMediaRequest(url))) return;
         saveOriginalPlayerLayout();
         Map<String, String> headers = request.getRequestHeaders();
         Map<String, String> safeHeaders = new HashMap<>();

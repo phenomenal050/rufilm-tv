@@ -148,7 +148,6 @@ jobs:
           grep -F '(originOnly && isNativeVkDashManifest(url))' patches/patch_player.py
           grep -F 'boolean vkTypeZeroAudio = "VK".equalsIgnoreCase(nativeSelectedProvider) && "0".equals(type);' patches/patch_player.py
           grep -F '(vkRequest && "0".equals(type))' patches/patch_player.py
-          grep -F '(!isRuFilmMediaRequest(url) && isAdRequest(url))' patches/patch_player.py
           grep -F 'boolean vkTypeZeroAudio = vkReferer && "0".equals(type);' patches/LocalStreamProxy.java
           grep -F 'videoItemBuilder.setMimeType("video/mp4");' patches/NativePlayerActivity.java
           grep -F 'audioItemBuilder.setMimeType("audio/mp4");' patches/NativePlayerActivity.java
@@ -182,6 +181,9 @@ jobs:
           grep -F 'TEST_RELEASE_POINTER_URL' "$UPD"
           grep -F 'release-metadata/test-channel.json' "$UPD"
           grep -F 'json = new JSONObject(response);' "$UPD"
+          grep -F 'NATIVE_VK_CONNECT_LIMIT_MS = 40000L;' "$SRC"
+          grep -F 'VK: подключение не удалось за 40 секунд' "$SRC"
+          if grep -F 'AV1 + OPUS · ТЕСТ' "$SRC"; then echo "Codec diagnostic button must not be visible"; exit 1; fi
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4

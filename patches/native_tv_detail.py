@@ -780,19 +780,6 @@ methods = r'''
                 }
                 horizontal.addView(buttons);
                 section.addView(horizontal);
-                if (vkEpisodeNumber > 0) {
-                    Button codecTest = button("AV1 + OPUS · ТЕСТ", false);
-                    codecTest.setTextSize(13);
-                    section.addView(codecTest,new LinearLayout.LayoutParams(-2,dp(46)));
-                    codecTest.setOnClickListener(v -> {
-                        if (nativePlayerLaunching) return;
-                        clearCapturedMediaForNativeSelection();
-                        android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_OPEN local=true");
-                        Intent intent = new Intent(MainActivity.this,NativePlayerActivity.class);
-                        intent.putExtra(NativePlayerActivity.EXTRA_CODEC_TEST,true);
-                        startActivity(intent);
-                    });
-                }
                 for (int childIndex = container.getChildCount() - 1; childIndex >= 0; childIndex--) {
                     View existing = container.getChildAt(childIndex);
                     if ("rf-native-alloha-chooser".equals(existing.getTag())) container.removeViewAt(childIndex);
@@ -1360,7 +1347,7 @@ methods = r'''
     private int nativeVkExitQueuedRetry = 0;
     private int nativeVkActiveRetry = 0;
     private boolean nativeVkRetryAfterPlayerExit = false;
-    private static final long NATIVE_VK_CONNECT_LIMIT_MS = 30000L;
+    private static final long NATIVE_VK_CONNECT_LIMIT_MS = 40000L;
     private volatile long nativeVkConnectDeadline = 0L;
     private String nativeVkConnectToken = "";
 
@@ -1399,7 +1386,7 @@ methods = r'''
         nativeVkConnectDeadline=started+NATIVE_VK_CONNECT_LIMIT_MS;
         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_CONNECT_START index="+index+" limitMs="+NATIVE_VK_CONNECT_LIMIT_MS);
         android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
-        for(long interval:new long[]{10000L,20000L}) {
+        for(long interval:new long[]{10000L,20000L,30000L}) {
             timer.postDelayed(() -> {
                 if(!token.equals(nativeVkConnectToken)||web==null||
                     !java.util.Objects.equals(page,web.getUrl())||nativeVkHandoffStarted) return;
@@ -1418,7 +1405,7 @@ methods = r'''
                 " elapsedMs="+(android.os.SystemClock.elapsedRealtime()-started));
             setNativeVkButtonState(3);
             clearCapturedMediaForNativeSelection();
-            Toast.makeText(this,"VK: подключение не удалось за 30 секунд",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"VK: подключение не удалось за 40 секунд",Toast.LENGTH_LONG).show();
         },NATIVE_VK_CONNECT_LIMIT_MS);
     }
 
