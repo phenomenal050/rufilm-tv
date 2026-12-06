@@ -65,6 +65,8 @@ public class NativePlayerActivity extends Activity {
     private boolean vkAudioHandoff;
     private String vkValidationToken = "";
     private boolean vkTrackValidationFailed;
+    private boolean vkRangeRecoveryAttempted;
+    private boolean vkFirstFrameRendered;
     private final ArrayList<String> vkVideoVariants = new ArrayList<>();
     private final ArrayList<String> vkAudioVariants = new ArrayList<>();
     private final HashSet<String> vkTriedPairs = new HashSet<>();
@@ -507,7 +509,10 @@ public class NativePlayerActivity extends Activity {
                     android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_FIRST_FRAME");
                     reportCodecTestIfReady();
                 }
-                if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_FIRST_VIDEO_FRAME_RENDERED");
+                if (vkAudioHandoff) {
+                    vkFirstFrameRendered = true;
+                    android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_FIRST_VIDEO_FRAME_RENDERED");
+                }
             }
             @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize videoSize) {
                 if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_VIDEO_SIZE="+videoSize.width+"x"+videoSize.height);
@@ -558,6 +563,39 @@ public class NativePlayerActivity extends Activity {
                 android.util.Log.e("RuFilmTV-DIAG", "Media3 playback failed code=" + error.errorCode +
                     " errorClass=" + root.getClass().getName());
                 if (codecTest) android.util.Log.e("RuFilmTV-DIAG","RF_CODEC_TEST_ERROR code="+error.errorCode);
+                if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE &&
+                        vkAudioHandoff && !codecTest && !vkValidationToken.isEmpty() &&
+                        !vkFirstFrameRendered && !vkRangeRecoveryAttempted &&
+                        !vkTrackValidationFailed && !fallbackToOriginalScheduled &&
+                        player != null && !playerReleased && !isFinishing()) {
+                    // At most one recovery before the first frame. Keep the original authorized
+                    // media sources; never fabricate a range response or alter signed URLs here.
+                    vkRangeRecoveryAttempted = true;
+                    android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_IO_2008_RETRY start");
+                    assistantHandler.post(() -> {
+                        if (playerReleased || isFinishing() || player == null ||
+                                fallbackToOriginalScheduled || vkFirstFrameRendered) return;
+                        // Retry an already supplied compatible pair if present; otherwise
+                        // restart the existing media source from zero, not a stale seek offset.
+                        requestedStartPositionMs = 0L;
+                        startPositionApplied = false;
+                        if (tryVkAlternativePair("io-2008", true)) return;
+                        player.stop();
+                        player.setPlayWhenReady(false);
+                        player.seekTo(0L);
+                        vkAudioAdvancing = false;
+                        vkAudioRecoveryAttempted = false;
+                        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_IO_2008_RETRY same-source-zero");
+                        player.prepare();
+                    });
+                    return;
+                }
+                if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE &&
+                        vkAudioHandoff && !codecTest) {
+                    android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_IO_2008_FINAL retryAttempted="+
+                            vkRangeRecoveryAttempted+" firstFrame="+vkFirstFrameRendered);
+                    detail = "VK: источник не предоставил необходимые данные (2008)";
+                }
                 if (!vkValidationToken.isEmpty() &&
                         (error.errorCode == 4003 || error.errorCode == 4001)) {
                     queueVkSourceRecovery("decoder-"+error.errorCode, false);
