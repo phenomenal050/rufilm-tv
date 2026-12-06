@@ -41,10 +41,35 @@ helpers = r'''
         } catch (Exception ignored) { return "(invalid-url)"; }
     }
 
+    // Observe request metadata only. Do not fetch, replay or log signed addresses.
+    private void logVkDashObservation(WebResourceRequest request, boolean blocked) {
+        if (request == null || request.getUrl() == null ||
+                !"VK".equalsIgnoreCase(nativeSelectedProvider)) return;
+        try {
+            Uri uri = request.getUrl();
+            String host = uri.getHost();
+            if (host == null || !isVkDiagnosticUrl(uri.toString())) return;
+            String path = uri.getPath();
+            boolean manifestExtension = path != null &&
+                path.toLowerCase(Locale.ROOT).endsWith(".mpd");
+            boolean dashAccept = false;
+            java.util.Map<String,String> headers = request.getRequestHeaders();
+            if (headers != null) for (java.util.Map.Entry<String,String> h : headers.entrySet()) {
+                if ("Accept".equalsIgnoreCase(h.getKey()) && h.getValue()!=null &&
+                        h.getValue().toLowerCase(Locale.ROOT).contains("application/dash+xml")) dashAccept=true;
+            }
+            if (!manifestExtension && !dashAccept) return;
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_OBSERVED host="+host+
+                " extension="+manifestExtension+" acceptDash="+dashAccept+
+                " queryPresent="+(uri.getEncodedQuery()!=null)+" blocked="+blocked);
+        } catch (Exception ignored) { }
+    }
+
     private void logVkRequest(WebResourceRequest request, boolean blocked) {
         if (request == null || request.getUrl() == null) return;
         String url = request.getUrl().toString();
         if (!isVkDiagnosticUrl(url)) return;
+        logVkDashObservation(request, blocked);
         android.util.Log.i("RuFilmVK", (blocked ? "BLOCK " : "REQ ") +
             request.getMethod() + " " + safeVkTarget(url) +
             " mainFrame=" + request.isForMainFrame());
@@ -156,6 +181,7 @@ http_methods = '''            @Override public void onReceivedHttpError(WebView 
                 if (request != null && request.getUrl() != null && isVkDiagnosticUrl(request.getUrl().toString())) {
                     android.util.Log.e("RuFilmVK", "HTTP_ERROR " + safeVkTarget(request.getUrl().toString()) +
                         " status=" + response.getStatusCode() + " reason=" + safeVkMessage(response.getReasonPhrase()) +
+                        " dashMime=" + "application/dash+xml".equalsIgnoreCase(response.getMimeType()) +
                         " mainFrame=" + request.isForMainFrame());
                 }
                 super.onReceivedHttpError(view, request, response);

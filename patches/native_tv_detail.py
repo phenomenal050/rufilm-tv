@@ -1094,6 +1094,12 @@ methods = r'''
             int code = c.getResponseCode();
             String type = c.getContentType();
             String cache = c.getHeaderField("Cache-Control");
+            String mimeClass = type == null ? "missing" :
+                ("application/dash+xml".equalsIgnoreCase(type.split(";", 2)[0].trim()) ? "dash" :
+                (type.toLowerCase(java.util.Locale.ROOT).startsWith("text/html") ? "html" : "other"));
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_RESPONSE status="+code+
+                " mime="+mimeClass+" cachePresent="+(cache!=null)+
+                " setsCookie="+(c.getHeaderField("Set-Cookie")!=null));
             // Only independently public manifests; private/session-bound responses
             // and responses setting authentication cookies are not accepted.
             String policy = cache == null ? "" : cache.toLowerCase(java.util.Locale.ROOT);

@@ -188,6 +188,8 @@ jobs:
           grep -F 'NATIVE_VK_IO_2008_FINAL retryAttempted=' patches/NativePlayerActivity.java
           grep -F 'final int vkColumns = 8;' "$SRC"
           grep -F 'nativeVkTwoLineLabel(nativeVkStatusLabel, state == 1' "$SRC"
+          grep -F 'NATIVE_VK_DASH_OBSERVED host=' "$SRC"
+          grep -F 'NATIVE_VK_DASH_RESPONSE status=' "$SRC"
           grep -F 'NATIVE_PROVIDER_GRID_SIZE available=' "$SRC"
           grep -F 'NATIVE_PROVIDER_EPISODE_GRID columns=' "$SRC"
           grep -F 'vkGridItem || okGridItem || vgtrkGridItem' "$SRC"

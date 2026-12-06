@@ -30,8 +30,8 @@ android {
         applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
-        versionCode = 322
-        versionName = "4.3.105"
+        versionCode = 323
+        versionName = "4.3.106"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"
