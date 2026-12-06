@@ -148,6 +148,7 @@ jobs:
           grep -F '(originOnly && isNativeVkDashManifest(url))' patches/patch_player.py
           grep -F 'boolean vkTypeZeroAudio = "VK".equalsIgnoreCase(nativeSelectedProvider) && "0".equals(type);' patches/patch_player.py
           grep -F '(vkRequest && "0".equals(type))' patches/patch_player.py
+          grep -F '(!isRuFilmMediaRequest(url) && isAdRequest(url))' patches/patch_player.py
           grep -F 'boolean vkTypeZeroAudio = vkReferer && "0".equals(type);' patches/LocalStreamProxy.java
           grep -F 'videoItemBuilder.setMimeType("video/mp4");' patches/NativePlayerActivity.java
           grep -F 'audioItemBuilder.setMimeType("audio/mp4");' patches/NativePlayerActivity.java
