@@ -1,0 +1,41 @@
+name: Promote verified Build331 to native test channel
+on:
+  push:
+    branches: ['experiment/native-tv']
+    paths: ['.github/workflows/promote-build331.yml']
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish existing signed APK without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SOURCE=media3-1111-331
+          TAG=native-v4.3.114-331
+          TARGET=6bb611cdf03e0ac06a9b76941dabcac0d580587d
+          DIGEST=a218509fe01f128d37924ddec9f310dd39fcf0fe2c7216b9e0bec55bd9580764
+          APK=RuFilmTV-Media3-331.apk
+          test "$(jq -r .tag_name release-metadata/test-channel.json)" = native-v4.3.113-330
+          mkdir -p "$RUNNER_TEMP/promote331"
+          gh release download "$SOURCE" --repo "$GITHUB_REPOSITORY" --pattern "$APK" --dir "$RUNNER_TEMP/promote331"
+          cd "$RUNNER_TEMP/promote331"
+          printf '%s  %s\n' "$DIGEST" "$APK" | sha256sum -c -
+          printf '%s  %s\n' "$DIGEST" "$APK" > "$APK.sha256"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --target "$TARGET" --title "RuFilmTV Native 4.3.114 (build 331)" --notes "Existing verified Build331; no recompilation. Detail page layout updated; existing season and episode controls retained." --prerelease
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/test-channel.json"
+          jq -e --arg tag "$TAG" --arg digest "sha256:$DIGEST" --arg apk "$APK" --arg target "$TARGET" '.tag_name == $tag and .target_commitish == $target and .prerelease == true and .draft == false and any(.assets[]; .name == $apk and .digest == $digest and .size == 9183866)' "$RUNNER_TEMP/test-channel.json"
+          cd "$GITHUB_WORKSPACE"
+          cp "$RUNNER_TEMP/test-channel.json" release-metadata/test-channel.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release-metadata/test-channel.json
+          git commit -m "Promote verified Build331 to native test updater"
+          git push origin HEAD:experiment/native-tv
