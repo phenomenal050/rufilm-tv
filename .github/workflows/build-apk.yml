@@ -181,8 +181,8 @@ jobs:
           grep -F 'TEST_RELEASE_POINTER_URL' "$UPD"
           grep -F 'release-metadata/test-channel.json' "$UPD"
           grep -F 'json = new JSONObject(response);' "$UPD"
-          grep -F 'NATIVE_VK_CONNECT_LIMIT_MS = 40000L;' "$SRC"
-          grep -F 'VK: подключение не удалось за 40 секунд' "$SRC"
+          grep -F 'NATIVE_VK_CONNECT_LIMIT_MS = 60000L;' "$SRC"
+          grep -F 'VK: подключение не удалось за 60 секунд' "$SRC"
           if grep -F 'AV1 + OPUS · ТЕСТ' "$SRC"; then echo "Codec diagnostic button must not be visible"; exit 1; fi
           grep -F 'NATIVE_VK_IO_2008_RETRY same-source-zero' patches/NativePlayerActivity.java
           grep -F 'NATIVE_VK_IO_2008_FINAL retryAttempted=' patches/NativePlayerActivity.java
