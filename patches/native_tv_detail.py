@@ -628,7 +628,7 @@ methods = r'''
                 horizontal.setHorizontalScrollBarEnabled(false);
                 LinearLayout buttons = new LinearLayout(this);
                 buttons.setOrientation(LinearLayout.HORIZONTAL);
-                final int vkColumns = 9;
+                final int vkColumns = 8;
                 final int vkCellGap = dp(6);
                 final int detailWidth = container.getWidth() > 0 ? container.getWidth() :
                     getResources().getDisplayMetrics().widthPixels - dp(32);
@@ -783,9 +783,13 @@ methods = r'''
                         vkRow.addView(cell, cp);
                         item.setMinWidth(0);
                         item.setMinimumWidth(0);
-                        item.setTextSize(11);
+                        item.setTextSize(13);
+                        item.setSingleLine(false);
                         item.setMaxLines(2);
+                        item.setGravity(Gravity.CENTER);
+                        item.setPadding(dp(2), dp(2), dp(2), dp(2));
                         item.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        item.setText(nativeVkTwoLineLabel(label, ""));
                         cell.addView(item, new LinearLayout.LayoutParams(-1, dp(52)));
                         String episodeCaption = frame.optString("episodeCaption", "").trim();
                         if (episodeCaption.isEmpty()) episodeCaption = "Серия " + vkEpisodeNumber;
@@ -1251,10 +1255,19 @@ methods = r'''
     private android.content.res.ColorStateList nativeVkOriginalTint;
     private android.content.res.ColorStateList nativeVkOriginalTextColors;
 
+    // Keep the title and status on separate lines within the fixed-size VK cell.
+    private CharSequence nativeVkTwoLineLabel(String label, String status) {
+        String second = status.isEmpty() ? " " : status;
+        android.text.SpannableString value = new android.text.SpannableString(label + "\n" + second);
+        value.setSpan(new android.text.style.RelativeSizeSpan(0.70f),
+            label.length()+1, value.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return value;
+    }
+
     private void selectNativeVkStatusButton(Button item, String label) {
         if (nativeVkStatusButton != null && nativeVkStatusButton != item) {
             nativeVkStatusButton.setEnabled(true);
-            nativeVkStatusButton.setText(nativeVkStatusLabel);
+            nativeVkStatusButton.setText(nativeVkTwoLineLabel(nativeVkStatusLabel, ""));
             nativeVkStatusButton.setBackgroundTintList(nativeVkOriginalTint);
             nativeVkStatusButton.setTextColor(nativeVkOriginalTextColors);
         }
@@ -1272,8 +1285,8 @@ methods = r'''
         if (item == null || item.getParent() == null) return;
         nativeVkButtonState = state;
         item.setEnabled(state != 1);
-        item.setText(nativeVkStatusLabel + (state == 1 ? " · ПОДКЛЮЧЕНИЕ…" :
-            state == 2 ? " · ПОДКЛЮЧЕНО" : " · НЕ ПОДКЛЮЧЕНО"));
+        item.setText(nativeVkTwoLineLabel(nativeVkStatusLabel, state == 1 ? "ПОДКЛЮЧЕНИЕ…" :
+            state == 2 ? "ПОДКЛЮЧЕНО" : "НЕ ПОДКЛЮЧЕНО"));
         item.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
             state == 1 ? 0xfff4c542 : state == 2 ? 0xff218838 : 0xffb32636));
         item.setTextColor(state == 1 ? 0xff171717 : Color.WHITE);
@@ -1297,7 +1310,7 @@ methods = r'''
         if (item != null && item.getParent() != null) {
             if (item != nativeVkStatusButton || nativeVkButtonState == 0) {
                 item.setEnabled(true);
-                item.setText(label);
+                item.setText(nativeVkTwoLineLabel(label, ""));
             }
         }
     }
