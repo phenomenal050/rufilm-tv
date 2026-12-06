@@ -80,6 +80,13 @@ public class NativePlayerActivity extends Activity {
     private PlayerView playerView;
     private DefaultTrackSelector trackSelector;
     private Button qualityButton;
+    // Quality choices refer exclusively to supported tracks of the current Media3 item.
+    private static final int VK_QUALITY_MAX = -1;
+    private static final int VK_QUALITY_AUTO = 0;
+    private int vkQualityPreference = VK_QUALITY_MAX;
+    private int vkActualVideoHeight = 0;
+    private android.widget.TextView vkQualityStatus;
+    private String vkQualityInventory = "";
     private Button volumeButton;
     private android.widget.SeekBar volumeSeekBar;
     private float volumeBeforeMute = 1.0f;
@@ -158,6 +165,10 @@ public class NativePlayerActivity extends Activity {
             audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
         String validationToken = getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
         vkValidationToken = validationToken == null ? "" : validationToken;
+        if (vkAudioHandoff && !codecTest) {
+            vkQualityPreference = Math.max(VK_QUALITY_MAX,
+                getSharedPreferences("rf_video_quality", MODE_PRIVATE).getInt("vk_height", VK_QUALITY_MAX));
+        }
         if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         if (rawUrl == null || (!codecTest && !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://")))) {
             Toast.makeText(this, "Не удалось получить прямую ссылку на видео", Toast.LENGTH_LONG).show();
@@ -303,6 +314,13 @@ public class NativePlayerActivity extends Activity {
         title.setTextSize(16);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         top.addView(title, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+        if (vkAudioHandoff && !codecTest) {
+            vkQualityStatus = controlText("Качество", 13);
+            vkQualityStatus.setContentDescription("Выбор качества видео");
+            top.addView(vkQualityStatus, new android.widget.LinearLayout.LayoutParams(dp(154), dp(44)));
+            vkQualityStatus.setOnClickListener(v -> showQualityDialog());
+            updateVkQualityStatus();
+        }
         android.widget.TextView exitFullscreen = controlText("Выход", 14);
         exitFullscreen.setContentDescription("Выйти из полноэкранного режима");
         top.addView(exitFullscreen, new android.widget.LinearLayout.LayoutParams(dp(76), dp(46)));
@@ -516,6 +534,10 @@ public class NativePlayerActivity extends Activity {
             }
             @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize videoSize) {
                 if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_VIDEO_SIZE="+videoSize.width+"x"+videoSize.height);
+                if (vkAudioHandoff && !codecTest) {
+                    vkActualVideoHeight = Math.max(0, videoSize.height);
+                    updateVkQualityStatus();
+                }
             }
             @Override public void onPlaybackStateChanged(int playbackState) {
                 if (codecTest) android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_STATE="+playbackState);
@@ -618,6 +640,11 @@ public class NativePlayerActivity extends Activity {
             }
             @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
                 if (qualityButton != null) qualityButton.setEnabled(hasVideoTracks());
+                if (vkAudioHandoff && !codecTest) {
+                    logVkQualityInventory(tracks);
+                    applyVkQualityPreference(tracks);
+                    updateVkQualityStatus();
+                }
                 int audioTracks = 0, selectedAudioTracks = 0, supportedAudioTracks = 0;
                 for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
                     androidx.media3.common.TrackGroup mediaGroup = group.getMediaTrackGroup();
@@ -939,7 +966,129 @@ public class NativePlayerActivity extends Activity {
         return false;
     }
 
+    private ArrayList<QualityOption> supportedVkQualityOptions(androidx.media3.common.Tracks tracks) {
+        ArrayList<QualityOption> options = new ArrayList<>();
+        for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+            TrackGroup mediaGroup = group.getMediaTrackGroup();
+            for (int i=0; i<mediaGroup.length; i++) {
+                Format format = mediaGroup.getFormat(i);
+                if (format.height > 0 && group.isTrackSupported(i))
+                    options.add(new QualityOption(mediaGroup, i, format.height));
+            }
+        }
+        Collections.sort(options, (a,b) -> {
+            int height = Integer.compare(b.height,a.height);
+            if (height != 0) return height;
+            Format fa = a.group.getFormat(a.trackIndex), fb = b.group.getFormat(b.trackIndex);
+            int width = Integer.compare(fb.width,fa.width);
+            return width != 0 ? width : Integer.compare(fb.bitrate,fa.bitrate);
+        });
+        return options;
+    }
+
+    private void updateVkQualityStatus() {
+        if (vkQualityStatus == null) return;
+        String mode = vkQualityPreference == VK_QUALITY_MAX ? "Макс." :
+            vkQualityPreference == VK_QUALITY_AUTO ? "Авто" : vkQualityPreference+"p";
+        String actual = vkActualVideoHeight > 0 ? vkActualVideoHeight+"p" : "—";
+        vkQualityStatus.setText(mode+" / "+actual+" ▾");
+    }
+
+    private void logVkQualityInventory(androidx.media3.common.Tracks tracks) {
+        StringBuilder info = new StringBuilder();
+        int supported = 0;
+        for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_VIDEO) continue;
+            for (int i=0; i<group.length; i++) {
+                Format format = group.getTrackFormat(i);
+                if (group.isTrackSupported(i)) supported++;
+                if (info.length() > 0) info.append(';');
+                info.append(format.width).append('x').append(format.height)
+                    .append(" bitrate=").append(format.bitrate)
+                    .append(" supported=").append(group.isTrackSupported(i))
+                    .append(" selected=").append(group.isTrackSelected(i));
+            }
+        }
+        String signature = "supported="+supported+" tracks="+info;
+        if (!signature.equals(vkQualityInventory)) {
+            vkQualityInventory = signature;
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_QUALITY_INVENTORY "+signature);
+        }
+    }
+
+    private void applyVkQualityPreference(androidx.media3.common.Tracks tracks) {
+        if (player == null || playerReleased || codecTest || !vkAudioHandoff) return;
+        ArrayList<QualityOption> options = supportedVkQualityOptions(tracks);
+        if (options.isEmpty()) return;
+        QualityOption choice = null;
+        if (vkQualityPreference == VK_QUALITY_MAX) choice = options.get(0);
+        else if (vkQualityPreference > 0) {
+            for (QualityOption option : options) {
+                if (option.height == vkQualityPreference) { choice = option; break; }
+            }
+        }
+        // Auto and unavailable saved resolutions use ordinary adaptive selection.
+        // Never add tracks, alter sources, or access anything outside the current item.
+        androidx.media3.common.TrackSelectionParameters current = player.getTrackSelectionParameters();
+        androidx.media3.common.TrackSelectionParameters.Builder builder = current.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,false);
+        if (choice != null && options.size() > 1) {
+            builder.setOverrideForType(new TrackSelectionOverride(choice.group,
+                Collections.singletonList(choice.trackIndex)));
+        }
+        androidx.media3.common.TrackSelectionParameters next = builder.build();
+        if (!next.equals(current)) {
+            player.setTrackSelectionParameters(next);
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_QUALITY_MODE preferred="+vkQualityPreference+
+                " chosen="+(choice == null ? "auto" : choice.height+"p")+
+                " supported="+options.size());
+        }
+    }
+
+    private void showVkQualityDialog() {
+        if (player == null || playerReleased) return;
+        ArrayList<QualityOption> options = supportedVkQualityOptions(player.getCurrentTracks());
+        if (options.isEmpty()) {
+            Toast.makeText(this,"Список качества ещё загружается",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ArrayList<Integer> values = new ArrayList<>();
+        ArrayList<String> labels = new ArrayList<>();
+        values.add(VK_QUALITY_MAX);
+        labels.add("Максимальное ("+options.get(0).label()+")");
+        values.add(VK_QUALITY_AUTO);
+        labels.add("Авто");
+        HashSet<Integer> seen = new HashSet<>();
+        for (QualityOption option : options) {
+            if (seen.add(option.height)) { values.add(option.height); labels.add(option.label()); }
+        }
+        int checked = values.indexOf(vkQualityPreference);
+        String actual = vkActualVideoHeight > 0 ? vkActualVideoHeight+"p" : "определяется";
+        String title = "Качество видео · сейчас "+actual;
+        if (seen.size() == 1) title += "\nДоступно одно разрешение";
+        else if (checked < 0) title += "\nСохранённое качество недоступно";
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle(title)
+            .setSingleChoiceItems(labels.toArray(new String[0]), checked, (d,which) -> {
+                vkQualityPreference = values.get(which);
+                getSharedPreferences("rf_video_quality", MODE_PRIVATE).edit()
+                    .putInt("vk_height",vkQualityPreference).apply();
+                if (player != null && !playerReleased) applyVkQualityPreference(player.getCurrentTracks());
+                updateVkQualityStatus();
+                d.dismiss();
+            }).setNegativeButton("Закрыть",null).create();
+        remoteDialogVisible = true;
+        dialog.setOnDismissListener(d -> {
+            remoteDialogVisible = false;
+            if (controlsVisible) scheduleAssistantHide();
+        });
+        dialog.show();
+    }
+
     private void showQualityDialog() {
+        if (vkAudioHandoff && !codecTest) { showVkQualityDialog(); return; }
         if (trackSelector == null || trackSelector.getCurrentMappedTrackInfo() == null) {
             Toast.makeText(this, "Список качества ещё загружается", Toast.LENGTH_SHORT).show();
             return;
