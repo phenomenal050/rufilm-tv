@@ -1,0 +1,41 @@
+name: Promote verified Build330 to native test channel
+on:
+  push:
+    branches: ['experiment/native-tv']
+    paths: ['.github/workflows/promote-build330.yml']
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish existing signed APK without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SOURCE=media3-1111-330
+          TAG=native-v4.3.113-330
+          TARGET=96be59ec8183e51d1d6040db0b88189450f3a60c
+          DIGEST=2bda9f9883b7c7ed8f9f4ea1bfce817ac025c8cd90a0389eedb0dbd96b5664e6
+          APK=RuFilmTV-Media3-330.apk
+          test "$(jq -r .tag_name release-metadata/test-channel.json)" = native-v4.3.81-298
+          mkdir -p "$RUNNER_TEMP/promote330"
+          gh release download "$SOURCE" --repo "$GITHUB_REPOSITORY" --pattern "$APK" --dir "$RUNNER_TEMP/promote330"
+          cd "$RUNNER_TEMP/promote330"
+          printf '%s  %s\n' "$DIGEST" "$APK" | sha256sum -c -
+          printf '%s  %s\n' "$DIGEST" "$APK" > "$APK.sha256"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --target "$TARGET" --title "RuFilmTV Native 4.3.113 (build 330)" --notes "Existing verified Build330; no recompilation. HLS and DASH diagnostic menu entries removed." --prerelease
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/test-channel.json"
+          jq -e --arg tag "$TAG" --arg digest "sha256:$DIGEST" --arg apk "$APK" --arg target "$TARGET" '.tag_name == $tag and .target_commitish == $target and .prerelease == true and .draft == false and any(.assets[]; .name == $apk and .digest == $digest and .size == 9183885)' "$RUNNER_TEMP/test-channel.json"
+          cd "$GITHUB_WORKSPACE"
+          cp "$RUNNER_TEMP/test-channel.json" release-metadata/test-channel.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release-metadata/test-channel.json
+          git commit -m "Promote verified Build330 to native test updater"
+          git push origin HEAD:experiment/native-tv
