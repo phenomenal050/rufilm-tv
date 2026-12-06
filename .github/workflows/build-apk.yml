@@ -315,4 +315,44 @@ jobs:
           cd "$RUNNER_TEMP/media3-release"
           sha256sum "$RELEASE_NAME" > "$RELEASE_NAME.sha256"
           wc -c "$RELEASE_NAME"
-          gh release create "$RELEASE_TAG" "$RELEASE_NAME" "$RELEASE_NAME.sha256" --title "RuFilmTV Media3 1.11.1 (build ${APP_VERSION_CODE})" --notes "Isolated Media3 upgrade; native updater pointer unchanged." --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          gh release create "$RELEASE_TAG" "$RELEASE_NAME" "$RELEASE_NAME.sha256" --title "RuFilmTV Media3 1.11.1 (build ${APP_VERSION_CODE})" --notes "Media3 test build; publication to native test channel follows verification." --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+
+      - name: Promote successful Media3 build to native test channel
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/media3-1.11.1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SOURCE="media3-1111-${APP_VERSION_CODE}"
+          TAG="native-v${APP_VERSION_NAME}-${APP_VERSION_CODE}"
+          APK="RuFilmTV-Media3-${APP_VERSION_CODE}.apk"
+          cd "$RUNNER_TEMP/media3-release"
+          DIGEST="$(sha256sum "$APK" | cut -d ' ' -f1)"
+          SIZE="$(wc -c < "$APK" | tr -d '[:space:]')"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SOURCE" > "$RUNNER_TEMP/source-release.json"
+          jq -e --arg digest "sha256:$DIGEST" --arg apk "$APK" --arg target "$GITHUB_SHA" --argjson size "$SIZE" '.target_commitish == $target and .prerelease == true and .draft == false and any(.assets[]; .name == $apk and .digest == $digest and .size == $size)' "$RUNNER_TEMP/source-release.json"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Native ${APP_VERSION_NAME} (build ${APP_VERSION_CODE})" --notes "Verified test APK from successful Media3 build." --prerelease
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/test-channel.json"
+          jq -e --arg tag "$TAG" --arg digest "sha256:$DIGEST" --arg apk "$APK" --arg target "$GITHUB_SHA" --argjson size "$SIZE" '.tag_name == $tag and .target_commitish == $target and .prerelease == true and .draft == false and any(.assets[]; .name == $apk and .digest == $digest and .size == $size)' "$RUNNER_TEMP/test-channel.json"
+          cd "$GITHUB_WORKSPACE"
+          git fetch --no-tags origin refs/heads/experiment/native-tv:refs/remotes/origin/experiment/native-tv
+          git worktree add --detach "$RUNNER_TEMP/native-test-pointer" refs/remotes/origin/experiment/native-tv
+          cd "$RUNNER_TEMP/native-test-pointer"
+          CURRENT_TAG="$(jq -er .tag_name release-metadata/test-channel.json)"
+          CURRENT_CODE="${CURRENT_TAG##*-}"
+          if [[ ! "$CURRENT_CODE" =~ ^[0-9]+$ ]]; then
+            echo "::error::Unrecognized test channel version"
+            exit 1
+          fi
+          if (( CURRENT_CODE >= APP_VERSION_CODE )); then
+            echo "Test channel already at this or a newer version; pointer unchanged."
+            exit 0
+          fi
+          cp "$RUNNER_TEMP/test-channel.json" release-metadata/test-channel.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release-metadata/test-channel.json
+          git commit -m "Publish verified Media3 build ${APP_VERSION_CODE} to test updater"
+          git push origin HEAD:experiment/native-tv
