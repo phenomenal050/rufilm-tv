@@ -44,9 +44,6 @@ import java.util.Map;
 public class NativePlayerActivity extends Activity {
     public static final String EXTRA_CODEC_TEST = "rf_codec_test";
     private boolean codecTest;
-    public static final String EXTRA_QUALITY_TEST = "rf_quality_test";
-    private boolean qualityTest;
-    private String qualityTestType = "";
     private boolean codecTestFirstFrame;
     private boolean codecTestAudioAdvancing;
     private boolean codecTestReported;
@@ -153,18 +150,12 @@ public class NativePlayerActivity extends Activity {
         }
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
 
-        String requestedQualityTest = getIntent().getStringExtra(EXTRA_QUALITY_TEST);
-        qualityTest = "DASH".equals(requestedQualityTest) || "HLS".equals(requestedQualityTest);
-        qualityTestType = qualityTest ? requestedQualityTest : "";
-        codecTest = !qualityTest && getIntent().getBooleanExtra(EXTRA_CODEC_TEST,false);
-        String rawUrl = qualityTest ? ("DASH".equals(qualityTestType) ?
-            "asset:///rf-quality-test/dash/test.mpd" : "asset:///rf-quality-test/hls/master.m3u8") :
-            codecTest ? "asset:///rf-codec-test/test.mpd" : getIntent().getStringExtra(EXTRA_URL);
-        if (qualityTest) android.util.Log.i("RuFilmTV-DIAG","RF_QUALITY_TEST_START format="+qualityTestType+" expected=360,720,1080");
+        codecTest = getIntent().getBooleanExtra(EXTRA_CODEC_TEST,false);
+        String rawUrl = codecTest ? "asset:///rf-codec-test/test.mpd" : getIntent().getStringExtra(EXTRA_URL);
         if (codecTest) android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_START format=DASH expected=AV1+Opus");
         currentMediaUrl = rawUrl;
-        String referer = qualityTest ? null : getIntent().getStringExtra(EXTRA_REFERER);
-        String userAgent = qualityTest ? null : getIntent().getStringExtra(EXTRA_USER_AGENT);
+        String referer = getIntent().getStringExtra(EXTRA_REFERER);
+        String userAgent = getIntent().getStringExtra(EXTRA_USER_AGENT);
         currentReferer = referer;
         currentUserAgent = userAgent;
         String audioHost = referer == null ? "" : Uri.parse(referer).getHost();
@@ -174,14 +165,14 @@ public class NativePlayerActivity extends Activity {
         vkAudioHandoff = codecTest || audioHost.equals("vkvideo.ru") || audioHost.endsWith(".vkvideo.ru") ||
             audioHost.equals("vk.com") || audioHost.endsWith(".vk.com") ||
             audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
-        String validationToken = qualityTest ? null : getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
+        String validationToken = getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
         vkValidationToken = validationToken == null ? "" : validationToken;
         if (vkAudioHandoff && !codecTest) {
             vkQualityPreference = Math.max(VK_QUALITY_MAX,
                 getSharedPreferences("rf_video_quality", MODE_PRIVATE).getInt("vk_height", VK_QUALITY_MAX));
         }
         if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
-        if (rawUrl == null || (!codecTest && !qualityTest && !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://")))) {
+        if (rawUrl == null || (!codecTest && !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://")))) {
             Toast.makeText(this, "Не удалось получить прямую ссылку на видео", Toast.LENGTH_LONG).show();
             finish(); return;
         }
@@ -189,7 +180,7 @@ public class NativePlayerActivity extends Activity {
         Map<String, String> headers = new HashMap<>();
         try {
             Object supplied = getIntent().getSerializableExtra(EXTRA_HEADERS);
-            if (!qualityTest && supplied instanceof Map) headers.putAll((Map<String, String>) supplied);
+            if (supplied instanceof Map) headers.putAll((Map<String, String>) supplied);
         } catch (Exception ignored) { }
         if (userAgent != null && !userAgent.trim().isEmpty()) headers.put("User-Agent", userAgent);
         if (referer != null && !referer.trim().isEmpty()) {
@@ -202,7 +193,7 @@ public class NativePlayerActivity extends Activity {
                 } catch (Exception ignored) { }
             }
         }
-        if (!codecTest && !qualityTest) try {
+        if (!codecTest) try {
             String cookie = CookieManager.getInstance().getCookie(rawUrl);
             if ((headers.get("Cookie") == null || headers.get("Cookie").isEmpty()) && cookie != null && !cookie.isEmpty())
                 headers.put("Cookie", cookie);
@@ -262,8 +253,7 @@ public class NativePlayerActivity extends Activity {
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(), true);
         }
-        if (qualityTest) player.setRepeatMode(Player.REPEAT_MODE_ONE);
-        if (okAudioHandoff || vkAudioHandoff || qualityTest) {
+        if (okAudioHandoff || vkAudioHandoff) {
             android.util.Log.i("RuFilmTV-DIAG", "Media3 audio policy=" + (vkAudioHandoff ? "VK_BUILD261_DEFAULT" : "OK_MEDIA_FOCUS"));
             player.addAnalyticsListener(new androidx.media3.exoplayer.analytics.AnalyticsListener() {
                 @Override public void onVideoDecoderInitialized(EventTime eventTime, String decoderName,
@@ -280,7 +270,6 @@ public class NativePlayerActivity extends Activity {
                         android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_AUDIO_ADVANCING");
                         reportCodecTestIfReady();
                     }
-                    if (qualityTest) android.util.Log.i("RuFilmTV-DIAG","RF_QUALITY_TEST_AUDIO_ADVANCING format="+qualityTestType);
                     if (vkAudioHandoff) vkAudioAdvancing = true;
                     logOkAudioOutput("position-advancing");
                 }
@@ -295,7 +284,7 @@ public class NativePlayerActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         // VK only: use a TextureView surface to avoid a black SurfaceView layer on
         // affected Android TV devices. Other providers keep their existing surface.
-        playerView = (vkAudioHandoff || qualityTest)
+        playerView = vkAudioHandoff
             ? (PlayerView)getLayoutInflater().inflate(R.layout.rf_native_vk_player, root, false)
             : new PlayerView(this);
         if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_VIDEO_SURFACE="+
@@ -322,12 +311,12 @@ public class NativePlayerActivity extends Activity {
         FrameLayout.LayoutParams topParams = new FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP);
         overlay.addView(top, topParams);
         android.widget.TextView title = new android.widget.TextView(this);
-        title.setText(qualityTest ? "ТЕСТ КАЧЕСТВА "+qualityTestType : "RUFILM TV");
+        title.setText("RUFILM TV");
         title.setTextColor(android.graphics.Color.WHITE);
         title.setTextSize(16);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         top.addView(title, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
-        if ((vkAudioHandoff || qualityTest) && !codecTest) {
+        if (vkAudioHandoff && !codecTest) {
             vkQualityStatus = controlText("Качество", 13);
             vkQualityStatus.setContentDescription("Выбор качества видео");
             top.addView(vkQualityStatus, new android.widget.LinearLayout.LayoutParams(dp(154), dp(44)));
@@ -487,7 +476,7 @@ public class NativePlayerActivity extends Activity {
         // Start in the familiar play/pause control; OK toggles playback immediately.
         if (playPauseButton != null) playPauseButton.requestFocus();
 
-        String audioRawUrl = qualityTest ? null : getIntent().getStringExtra(EXTRA_AUDIO_URL);
+        String audioRawUrl = getIntent().getStringExtra(EXTRA_AUDIO_URL);
         if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
             if (!vkValidationToken.isEmpty()) {
                 ArrayList<String> videos = getIntent().getStringArrayListExtra(EXTRA_VK_VIDEO_VARIANTS);
@@ -517,13 +506,13 @@ public class NativePlayerActivity extends Activity {
                 " dual-track handoff: separate signed video and audio tracks; mime=" +
                 (vkAudioHandoff ? "sniff" : "mp4"));
         } else {
-            String explicitMime = qualityTest ? ("DASH".equals(qualityTestType) ? MimeTypes.APPLICATION_MPD : MimeTypes.APPLICATION_M3U8) : getIntent().getStringExtra(EXTRA_MIME_TYPE);
+            String explicitMime = getIntent().getStringExtra(EXTRA_MIME_TYPE);
             boolean adaptiveManifest = MimeTypes.APPLICATION_M3U8.equals(explicitMime) ||
                 MimeTypes.APPLICATION_MPD.equals(explicitMime);
             boolean vkManifest = adaptiveManifest && (audioHost.equals("vkvideo.ru") ||
                 audioHost.endsWith(".vkvideo.ru") || audioHost.equals("vk.com") ||
                 audioHost.endsWith(".vk.com") || audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru"));
-            String playbackUrl = (codecTest || qualityTest) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
+            String playbackUrl = codecTest ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
             MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
             String lower = rawUrl.toLowerCase(Locale.ROOT);
             if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);
@@ -540,16 +529,15 @@ public class NativePlayerActivity extends Activity {
                     android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_FIRST_FRAME");
                     reportCodecTestIfReady();
                 }
-                if (vkAudioHandoff || qualityTest) {
+                if (vkAudioHandoff) {
                     vkFirstFrameRendered = true;
-                    android.util.Log.i("RuFilmTV-DIAG",qualityTest ? "RF_QUALITY_TEST_FIRST_FRAME "+qualityTestType : "NATIVE_VK_FIRST_VIDEO_FRAME_RENDERED");
+                    android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_FIRST_VIDEO_FRAME_RENDERED");
                     scheduleVkQualityPreference();
                 }
             }
             @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize videoSize) {
                 if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_VIDEO_SIZE="+videoSize.width+"x"+videoSize.height);
-                if (qualityTest) android.util.Log.i("RuFilmTV-DIAG","RF_QUALITY_TEST_VIDEO_SIZE format="+qualityTestType+" size="+videoSize.width+"x"+videoSize.height);
-                if ((vkAudioHandoff || qualityTest) && !codecTest) {
+                if (vkAudioHandoff && !codecTest) {
                     vkActualVideoHeight = Math.max(0, videoSize.height);
                     updateVkQualityStatus();
                 }
@@ -602,7 +590,6 @@ public class NativePlayerActivity extends Activity {
                 android.util.Log.e("RuFilmTV-DIAG", "Media3 playback failed code=" + error.errorCode +
                     " errorClass=" + root.getClass().getName());
                 if (codecTest) android.util.Log.e("RuFilmTV-DIAG","RF_CODEC_TEST_ERROR code="+error.errorCode);
-                if (qualityTest) android.util.Log.e("RuFilmTV-DIAG","RF_QUALITY_TEST_ERROR format="+qualityTestType+" code="+error.errorCode);
                 if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE &&
                         vkAudioHandoff && !codecTest && !vkValidationToken.isEmpty() &&
                         !vkFirstFrameRendered && !vkRangeRecoveryAttempted &&
@@ -658,7 +645,7 @@ public class NativePlayerActivity extends Activity {
             }
             @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
                 if (qualityButton != null) qualityButton.setEnabled(hasVideoTracks());
-                if ((vkAudioHandoff || qualityTest) && !codecTest) {
+                if (vkAudioHandoff && !codecTest) {
                     logVkQualityInventory(tracks);
                     if (supportedVkQualityOptions(tracks).isEmpty()) vkActualVideoHeight = 0;
                     scheduleVkQualityPreference();
@@ -694,8 +681,8 @@ public class NativePlayerActivity extends Activity {
         });
         if (!vkValidationToken.isEmpty()) player.setPlayWhenReady(false);
         player.prepare();
-        if (!codecTest && !qualityTest) syncHandler.postDelayed(syncRunnable, 1200L);
-        else if (codecTest) assistantHandler.postDelayed(() -> {
+        if (!codecTest) syncHandler.postDelayed(syncRunnable, 1200L);
+        else assistantHandler.postDelayed(() -> {
             if (playerReleased || codecTestReported) return;
             android.util.Log.w("RuFilmTV-DIAG","RF_CODEC_TEST_INCOMPLETE frame="+codecTestFirstFrame+
                 " audioAdvancing="+codecTestAudioAdvancing);
@@ -1032,7 +1019,7 @@ public class NativePlayerActivity extends Activity {
         String signature = "supported="+supported+" tracks="+info;
         if (!signature.equals(vkQualityInventory)) {
             vkQualityInventory = signature;
-            android.util.Log.i("RuFilmTV-DIAG",(qualityTest ? "RF_QUALITY_TEST_INVENTORY "+qualityTestType+" " : "NATIVE_VK_QUALITY_INVENTORY ")+signature);
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_QUALITY_INVENTORY "+signature);
         }
     }
 
@@ -1040,7 +1027,7 @@ public class NativePlayerActivity extends Activity {
     // callbacks have completed. Coalesce callbacks on the application looper.
     // This operates on the current Media3 tracks only, not on media acquisition.
     private void scheduleVkQualityPreference() {
-        if (player == null || playerReleased || codecTest || (!vkAudioHandoff && !qualityTest) || vkQualityUpdatePosted) return;
+        if (player == null || playerReleased || codecTest || !vkAudioHandoff || vkQualityUpdatePosted) return;
         final ExoPlayer currentPlayer = player;
         vkQualityUpdatePosted = true;
         assistantHandler.post(() -> {
@@ -1061,7 +1048,7 @@ public class NativePlayerActivity extends Activity {
     }
 
     private void applyVkQualityPreference(androidx.media3.common.Tracks tracks) {
-        if (player == null || playerReleased || codecTest || (!vkAudioHandoff && !qualityTest)) return;
+        if (player == null || playerReleased || codecTest || !vkAudioHandoff) return;
         ArrayList<QualityOption> options = supportedVkQualityOptions(tracks);
         if (options.isEmpty()) return;
         QualityOption choice = null;
@@ -1084,7 +1071,7 @@ public class NativePlayerActivity extends Activity {
         androidx.media3.common.TrackSelectionParameters next = builder.build();
         if (!next.equals(current)) {
             player.setTrackSelectionParameters(next);
-            android.util.Log.i("RuFilmTV-DIAG",(qualityTest ? "RF_QUALITY_TEST_MODE "+qualityTestType+" preferred=" : "NATIVE_VK_QUALITY_MODE preferred=")+vkQualityPreference+
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_QUALITY_MODE preferred="+vkQualityPreference+
                 " chosen="+(choice == null ? "auto" : choice.height+"p")+
                 " supported="+options.size());
         }
@@ -1118,7 +1105,7 @@ public class NativePlayerActivity extends Activity {
             .setTitle(title)
             .setSingleChoiceItems(labels.toArray(new String[0]), checked, (d,which) -> {
                 vkQualityPreference = values.get(which);
-                if (!qualityTest) getSharedPreferences("rf_video_quality", MODE_PRIVATE).edit()
+                getSharedPreferences("rf_video_quality", MODE_PRIVATE).edit()
                     .putInt("vk_height",vkQualityPreference).apply();
                 scheduleVkQualityPreference();
                 updateVkQualityStatus();
@@ -1133,7 +1120,7 @@ public class NativePlayerActivity extends Activity {
     }
 
     private void showQualityDialog() {
-        if ((vkAudioHandoff || qualityTest) && !codecTest) { showVkQualityDialog(); return; }
+        if (vkAudioHandoff && !codecTest) { showVkQualityDialog(); return; }
         if (trackSelector == null || trackSelector.getCurrentMappedTrackInfo() == null) {
             Toast.makeText(this, "Список качества ещё загружается", Toast.LENGTH_SHORT).show();
             return;
@@ -1417,12 +1404,11 @@ public class NativePlayerActivity extends Activity {
             long position = player.getCurrentPosition();
             if (playerView != null) playerView.setPlayer(null);
             player.release(); player = null;
-            if (!codecTest && !qualityTest) {
+            if (!codecTest) {
                 LocalStreamProxy.invalidateSession();
                 MainActivity.syncOriginalPlayback(position, false);
-            } else if (codecTest) android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_CLOSE frame="+codecTestFirstFrame+
+            } else android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_CLOSE frame="+codecTestFirstFrame+
                 " audioAdvancing="+codecTestAudioAdvancing);
-            if (qualityTest) android.util.Log.i("RuFilmTV-DIAG","RF_QUALITY_TEST_CLOSE "+qualityTestType);
             if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PLAYER_RELEASED_ONCE");
         }
     }
