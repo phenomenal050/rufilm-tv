@@ -73,7 +73,7 @@ def svg(key, banner=False):
       <path d="M0 790 C460 950 1070 847 1600 613" fill="none" stroke="url(#rim)" stroke-width="7" opacity=".32"/>
       <path d="M0 790 C460 950 1070 847 1600 613" fill="none" stroke="url(#rim)" stroke-width="2.4"/>
       <g transform="translate(44 278) scale(2.85)">{mark(key)}</g>
-      <text x="350" y="440" font-family="DejaVu Sans,sans-serif" font-weight="bold" font-size="205" fill="#f7f8fa">RuFilm<tspan fill="{accent}"> TV</tspan></text>
+      <text x="350" y="440" font-family="DejaVu Sans,sans-serif" font-weight="bold" font-size="195" fill="#f7f8fa">RUFILM<tspan fill="{accent}"> TV</tspan></text>
       <text x="355" y="545" font-family="DejaVu Sans,sans-serif" font-weight="bold" font-size="70" letter-spacing="1" fill="#f7f8fa">ТВОЙ ОНЛАЙН КИНОТЕАТР</text>
     </svg>'''
 def render(src, w, h):
@@ -115,6 +115,9 @@ if len(targets)!=1 or None in targets: raise SystemExit("Ambiguous launcher acti
 target=next(iter(targets))
 filters=[copy.deepcopy(filt) for _,filt in launchers]
 for comp,filt in launchers: comp.remove(filt)
+app.set(a+"label","RUFILM TV")
+for component, _ in launchers:
+    component.set(a+"label","RUFILM TV")
 app.set(a+"icon","@mipmap/rf_brand_05")
 app.set(a+"roundIcon","@mipmap/rf_brand_05")
 app.set(a+"banner","@drawable/rf_banner_05")
@@ -124,7 +127,7 @@ for key in variants:
         a+"targetActivity":target,
         a+"enabled":"true" if key=="05" else "false",
         a+"exported":"true",
-        a+"label":"RuFilm TV",
+        a+"label":"RUFILM TV",
         a+"icon":"@mipmap/rf_brand_"+key,
         a+"roundIcon":"@mipmap/rf_brand_"+key,
         a+"banner":"@drawable/rf_banner_"+key,
