@@ -91,9 +91,9 @@ old_result='''                if (result != null) runOnUiThread(() -> {
                 });'''
 if loader.count(old_result)!=1: raise SystemExit("Thumbnail loader completion anchor missing")
 loader=loader.replace(old_result,'''                runOnUiThread(() -> {
-                    java.util.ArrayList<java.lang.ref.WeakReference<ImageView>> targets=galleryPosterWaiters.remove(requestKey);
-                    if(result==null || targets==null || generation!=nativeCatalogGeneration)return;
-                    for(java.lang.ref.WeakReference<ImageView> ref:targets){
+                    java.util.ArrayList<java.lang.ref.WeakReference<ImageView>> completedTargets=galleryPosterWaiters.remove(requestKey);
+                    if(result==null || completedTargets==null || generation!=nativeCatalogGeneration)return;
+                    for(java.lang.ref.WeakReference<ImageView> ref:completedTargets){
                         ImageView image=ref.get();
                         if(image!=null && image.getParent()!=null)image.setImageBitmap(result);
                     }
