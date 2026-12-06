@@ -568,7 +568,7 @@ methods = r'''
           "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/(^|\\.)(vgtrk\\.com|smotrim\\.ru)$/.test(h)?'ВГТРК':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер'))));" +
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
-          "return {index:i,provider:p,src:u,title:f.title||'',episodeCaption:p==='VK'?vkEpisodeCaption(f):'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
+          "return {index:i,provider:p,src:u,title:f.title||'',episodeCaption:(p==='VK'||p==='OK.ru'||p==='ВГТРК')?vkEpisodeCaption(f):'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         scanView.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (web != scanView || !java.util.Objects.equals(scanPage, scanView.getUrl()) ||
@@ -640,6 +640,10 @@ methods = r'''
                 LinearLayout vkRow = null;
                 int vkEpisodeNumber = 0;
                 int vkCaptionCount = 0;
+                int gridEpisodeNumber = 0;
+                int gridCaptionCount = 0;
+                int okEpisodeNumber = 0;
+                int vgtrkEpisodeNumber = 0;
                 for (int i = 0; i < frames.length(); i++) {
                     org.json.JSONObject frame = frames.optJSONObject(i);
                     if (frame == null) continue;
@@ -770,8 +774,13 @@ methods = r'''
                     String label = "VK".equalsIgnoreCase(provider) ? "VK " + (++vkEpisodeNumber) : ("OK.ru".equalsIgnoreCase(provider) ? "Ok.ru " + (i + 1) : ("ВГТРК".equals(provider) ? "ВГТРК " + (i + 1) : (frames.length() == 1 ? "СМОТРЕТЬ" : provider + " " + (i + 1))));
                     Button item = button(label, false);
                     item.setTextSize(13);
-                    if ("VK".equalsIgnoreCase(provider)) {
-                        if ((vkEpisodeNumber - 1) % vkColumns == 0) {
+                    final boolean vkGridItem = "VK".equalsIgnoreCase(provider);
+                    final boolean okGridItem = "OK.ru".equalsIgnoreCase(provider);
+                    final boolean vgtrkGridItem = "ВГТРК".equals(provider);
+                    if (vkGridItem || okGridItem || vgtrkGridItem) {
+                        final int providerEpisodeNumber = vkGridItem ? vkEpisodeNumber :
+                            (okGridItem ? ++okEpisodeNumber : ++vgtrkEpisodeNumber);
+                        if (gridEpisodeNumber++ % vkColumns == 0) {
                             vkRow = new LinearLayout(this);
                             vkRow.setOrientation(LinearLayout.HORIZONTAL);
                             vkRows.addView(vkRow, new LinearLayout.LayoutParams(-2, -2));
@@ -792,8 +801,11 @@ methods = r'''
                         item.setText(nativeVkTwoLineLabel(label, ""));
                         cell.addView(item, new LinearLayout.LayoutParams(-1, dp(52)));
                         String episodeCaption = frame.optString("episodeCaption", "").trim();
-                        if (episodeCaption.isEmpty()) episodeCaption = "Серия " + vkEpisodeNumber;
-                        else vkCaptionCount++;
+                        if (episodeCaption.isEmpty()) episodeCaption = "Серия " + providerEpisodeNumber;
+                        else {
+                            gridCaptionCount++;
+                            if (vkGridItem) vkCaptionCount++;
+                        }
                         TextView caption = text(episodeCaption, 12, 0xffc9c9c9, false);
                         caption.setGravity(Gravity.CENTER);
                         caption.setMaxLines(2);
@@ -821,23 +833,23 @@ methods = r'''
                         if ("OK.ru".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching) return;
                             item.setEnabled(false);
-                            item.setText(label + " · ПОДКЛЮЧЕНИЕ…");
+                            item.setText(nativeVkTwoLineLabel(label, "ПОДКЛЮЧЕНИЕ…"));
                             startNativeFrameSource(index, provider);
                             item.postDelayed(() -> {
                                 if (item.getParent() != null) {
                                     item.setEnabled(true);
-                                    item.setText(label);
+                                    item.setText(nativeVkTwoLineLabel(label, ""));
                                 }
                             }, 25000L);
                             return;
                         }
                         item.setEnabled(false);
-                        item.setText("ВГТРК".equals(provider) ? label + " · ПОДКЛЮЧЕНИЕ…" : "ПОДКЛЮЧЕНИЕ…");
+                        item.setText(vgtrkGridItem ? nativeVkTwoLineLabel(label, "ПОДКЛЮЧЕНИЕ…") : "ПОДКЛЮЧЕНИЕ…");
                         startNativeFrameSource(index, provider);
                         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
                             if (item.getParent() != null && !item.isEnabled()) {
                                 item.setEnabled(true);
-                                item.setText("ВГТРК".equals(provider) ? label + " · ПОВТОРИТЬ" : "ПОВТОРИТЬ");
+                                item.setText(vgtrkGridItem ? nativeVkTwoLineLabel(label, "ПОВТОРИТЬ") : "ПОВТОРИТЬ");
                             }
                         }, 30000L);
                     });
@@ -846,11 +858,15 @@ methods = r'''
                     horizontal.addView(buttons);
                     section.addView(horizontal);
                 }
-                if (vkEpisodeNumber > 0) {
+                if (gridEpisodeNumber > 0) {
                     vkHorizontal.addView(vkRows);
                     section.addView(vkHorizontal);
-                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_EPISODE_GRID columns="+vkColumns+
-                        " episodes="+vkEpisodeNumber+" labels="+vkCaptionCount);
+                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_PROVIDER_EPISODE_GRID columns="+vkColumns+
+                        " episodes="+gridEpisodeNumber+" labels="+gridCaptionCount+
+                        " vk="+vkEpisodeNumber+" ok="+okEpisodeNumber+" vgtrk="+vgtrkEpisodeNumber);
+                    if (vkEpisodeNumber > 0)
+                        android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_EPISODE_GRID columns="+vkColumns+
+                            " episodes="+vkEpisodeNumber+" labels="+vkCaptionCount);
                 }
                 for (int childIndex = container.getChildCount() - 1; childIndex >= 0; childIndex--) {
                     View existing = container.getChildAt(childIndex);
