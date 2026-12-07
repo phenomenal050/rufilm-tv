@@ -44,6 +44,9 @@ import java.util.Map;
 public class NativePlayerActivity extends Activity {
     public static final String EXTRA_REN_PUBLIC_MP4 = "rf_ren_public_mp4";
     private boolean renPublicMp4;
+    public static final String EXTRA_REN_SELECTION_TOKEN = "rf_ren_selection_token";
+    private String renSelectionToken = "";
+    private boolean renFirstFrame, renConnectedReported;
 
     // Deliberately limited to the public HTTPS MP4 format observed in the
     // official player; do not accept signed URLs or userinfo.
@@ -163,8 +166,13 @@ public class NativePlayerActivity extends Activity {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
 
         renPublicMp4 = getIntent().getBooleanExtra(EXTRA_REN_PUBLIC_MP4,false);
+        if (renPublicMp4) {
+            String token = getIntent().getStringExtra(EXTRA_REN_SELECTION_TOKEN);
+            renSelectionToken = token == null ? "" : token;
+        }
         String rawUrl = getIntent().getStringExtra(EXTRA_URL);
         if (renPublicMp4 && !isRenPublicMp4(rawUrl)) {
+            MainActivity.reportNativeRenButtonState(renSelectionToken,false);
             Toast.makeText(this,"РЕН ТВ: публичный MP4 не подтверждён",Toast.LENGTH_LONG).show();
             finish(); return;
         }
@@ -535,6 +543,10 @@ public class NativePlayerActivity extends Activity {
         android.util.Log.i("RuFilmTV", "Native handoff requested start position: " + requestedStartPositionMs + " ms");
         player.addListener(new Player.Listener() {
             @Override public void onRenderedFirstFrame() {
+                if (renPublicMp4) {
+                    renFirstFrame=true;
+                    reportRenConnectedIfReady();
+                }
                 if (vkAudioHandoff) {
                     vkFirstFrameRendered = true;
                     android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_FIRST_VIDEO_FRAME_RENDERED");
@@ -573,9 +585,11 @@ public class NativePlayerActivity extends Activity {
                 if (okAudioHandoff || vkAudioHandoff) logOkAudioOutput("suppression-changed");
             }
             @Override public void onIsPlayingChanged(boolean isPlaying) {
+                if (isPlaying && renPublicMp4) reportRenConnectedIfReady();
                 if (isPlaying && vkAudioHandoff) scheduleVkAudioCheck();
             }
             @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                if (renPublicMp4) MainActivity.reportNativeRenButtonState(renSelectionToken,false);
                 String detail = "Ошибка потока, код: " + error.errorCode;
                 Throwable cause = error.getCause();
                 while (cause != null) {
@@ -1387,9 +1401,18 @@ public class NativePlayerActivity extends Activity {
 
     @Override protected void onStop() { super.onStop(); releasePlayer(); }
     @Override protected void onDestroy() { releasePlayer(); super.onDestroy(); }
+    private void reportRenConnectedIfReady() {
+        if (!renPublicMp4 || renConnectedReported || !renFirstFrame ||
+                player == null || !player.isPlaying()) return;
+        renConnectedReported=true;
+        MainActivity.reportNativeRenButtonState(renSelectionToken,true);
+    }
+
     private void releasePlayer() {
         if (playerReleased) return;
         playerReleased = true;
+        if (renPublicMp4 && !renConnectedReported)
+            MainActivity.reportNativeRenButtonState(renSelectionToken,false);
         if (diagnosticSession != null) { diagnosticSession.close(); diagnosticSession = null; }
         syncHandler.removeCallbacksAndMessages(null);
         assistantHandler.removeCallbacksAndMessages(null);

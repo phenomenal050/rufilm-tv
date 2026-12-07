@@ -844,14 +844,21 @@ methods = r'''
                         caption.setPadding(dp(2), dp(3), dp(2), 0);
                         cell.addView(caption, new LinearLayout.LayoutParams(-1, dp(36)));
                     } else {
-                        item.setMinWidth(dp(120));
-                        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(46));
+                        final boolean renItem = "РЕН ТВ".equals(provider);
+                        item.setMinWidth(dp(renItem ? 150 : 120));
+                        if (renItem) {
+                            item.setSingleLine(false);
+                            item.setMaxLines(2);
+                            item.setGravity(Gravity.CENTER);
+                            item.setText(nativeVkTwoLineLabel(label, ""));
+                        }
+                        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(renItem ? 52 : 46));
                         bp.setMargins(0, 0, dp(8), 0);
                         buttons.addView(item, bp);
                     }
                     item.setOnClickListener(v -> {
                         if ("РЕН ТВ".equals(provider)) {
-                            showNativeRenOfficialEmbed(frameSource);
+                            showNativeRenOfficialEmbed(frameSource, item, label);
                             return;
                         }
                         if ("VK".equalsIgnoreCase(provider)) {
@@ -1829,13 +1836,53 @@ methods = r'''
         } catch (Exception ignored) { return false; }
     }
 
-    private void showNativeRenOfficialEmbed(String source) {
-        if (web == null || nativePlayerLaunching || isFinishing() || isDestroyed()) return;
+    private Button nativeRenStatusButton;
+    private String nativeRenStatusLabel = "";
+    private String nativeRenStatusToken = "";
+    private android.content.res.ColorStateList nativeRenOriginalTint, nativeRenOriginalTextColors;
+
+    private void setNativeRenButtonState(String token, int state) {
+        if (!token.equals(nativeRenStatusToken)) return;
+        Button item = nativeRenStatusButton;
+        if (item == null || !item.isAttachedToWindow()) return;
+        item.setEnabled(state != 1);
+        item.setText(nativeVkTwoLineLabel(nativeRenStatusLabel,
+            state == 1 ? "ПОДКЛЮЧЕНИЕ…" : state == 2 ? "ПОДКЛЮЧЕНО" : "НЕ ПОДКЛЮЧЕНО"));
+        item.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+            state == 1 ? 0xfff4c542 : state == 2 ? 0xff218838 : 0xffb32636));
+        item.setTextColor(state == 1 ? 0xff171717 : Color.WHITE);
+    }
+
+    public static void reportNativeRenButtonState(String token, boolean success) {
+        MainActivity a = rufilmActiveInstance;
+        if (a == null || token == null || token.isEmpty()) return;
+        a.runOnUiThread(() -> a.setNativeRenButtonState(token, success ? 2 : 3));
+    }
+
+    private void showNativeRenOfficialEmbed(String source, Button item, String label) {
+        if (web == null || nativePlayerLaunching || isFinishing() || isDestroyed() || !item.isEnabled()) return;
+        if (nativeRenStatusButton != item) {
+            if (nativeRenStatusButton != null && nativeRenStatusButton.isAttachedToWindow()) {
+                nativeRenStatusButton.setEnabled(true);
+                nativeRenStatusButton.setText(nativeVkTwoLineLabel(nativeRenStatusLabel, ""));
+                nativeRenStatusButton.setBackgroundTintList(nativeRenOriginalTint);
+                nativeRenStatusButton.setTextColor(nativeRenOriginalTextColors);
+            }
+            nativeRenOriginalTint = item.getBackgroundTintList();
+            nativeRenOriginalTextColors = item.getTextColors();
+        }
+        nativeRenStatusButton = item;
+        nativeRenStatusLabel = label;
+        final String renSelection = java.util.UUID.randomUUID().toString();
+        nativeRenStatusToken = renSelection;
+        setNativeRenButtonState(renSelection,1);
+        final boolean[] renHandoff = {false};
         RuFilmDiagnostics.playStage(this,"PLAY_FRAME_SOURCE","РЕН ТВ");
         String url;
         try { url = new java.net.URI(web.getUrl()).resolve(source).toString(); }
         catch (Exception e) { url = ""; }
         if (!isRenOfficialEmbed(url)) {
+            setNativeRenButtonState(renSelection,3);
             RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_INVALID","РЕН ТВ");
             Toast.makeText(this,"Официальный адрес плеера РЕН ТВ не подтверждён",Toast.LENGTH_LONG).show();
             return;
@@ -1971,6 +2018,7 @@ methods = r'''
                 if (!dialog.isShowing() || handedOff) return;
                 if (!fallbackShown && android.os.SystemClock.elapsedRealtime()-startedAt>=30000L) {
                     fallbackShown=true;
+                    setNativeRenButtonState(renSelection,3);
                     spinner.setVisibility(View.GONE);
                     status.setText("РЕН ТВ не запустился автоматически");
                     showOfficial.setVisibility(View.VISIBLE);
@@ -2002,13 +2050,19 @@ methods = r'''
                             handedOff = true;
                             Intent intent = new Intent(MainActivity.this,NativePlayerActivity.class);
                             intent.putExtra(NativePlayerActivity.EXTRA_REN_PUBLIC_MP4,true);
+                            intent.putExtra(NativePlayerActivity.EXTRA_REN_SELECTION_TOKEN,renSelection);
                             intent.putExtra(NativePlayerActivity.EXTRA_URL,candidate);
                             intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE,"video/mp4");
                             intent.putExtra(NativePlayerActivity.EXTRA_START_POSITION_MS,(long)(seconds*1000.0));
                             RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_DIRECT_MP4","РЕН ТВ");
-                            dialog.dismiss();
+                            renHandoff[0]=true;
+                            setNativeRenButtonState(renSelection,1);
                             startActivity(intent);
+                            dialog.dismiss();
                         } catch (Exception e) {
+                            renHandoff[0]=false;
+                            setNativeRenButtonState(renSelection,3);
+                            dialog.dismiss();
                             RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_DIRECT_FAILED","РЕН ТВ");
                         }
                     });
@@ -2017,6 +2071,7 @@ methods = r'''
         };
         dialog.setOnDismissListener(v -> {
             handler.removeCallbacks(sample);
+            if (!renHandoff[0]) setNativeRenButtonState(renSelection,3);
             RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_CLOSED","РЕН ТВ");
             official.stopLoading();
             playerArea.removeView(official);
