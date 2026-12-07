@@ -842,6 +842,10 @@ methods = r'''
                         buttons.addView(item, bp);
                     }
                     item.setOnClickListener(v -> {
+                        if ("РЕН ТВ".equals(provider)) {
+                            showNativeRenOfficialEmbed(frameSource);
+                            return;
+                        }
                         if ("VK".equalsIgnoreCase(provider)) {
                             if (nativePlayerLaunching || web == null) return;
                             startNativeVkFrame(index, frameSource);
@@ -1804,6 +1808,117 @@ methods = r'''
         });
     }
 
+    // Explicit diagnostic view of the selected official embed, not a Media3
+    // handoff or an automatic fallback. Do not inject playback or ad hooks.
+    private boolean isRenOfficialEmbed(String value) {
+        try {
+            java.net.URI u = new java.net.URI(value);
+            return "https".equalsIgnoreCase(u.getScheme()) &&
+                "ren.tv".equalsIgnoreCase(u.getHost()) &&
+                u.getRawUserInfo() == null && (u.getPort() == -1 || u.getPort() == 443) &&
+                u.getRawPath() != null && u.getRawPath().matches("/edition/embed/[0-9]+/?");
+        } catch (Exception ignored) { return false; }
+    }
+
+    private void showNativeRenOfficialEmbed(String source) {
+        if (web == null || nativePlayerLaunching || isFinishing() || isDestroyed()) return;
+        RuFilmDiagnostics.playStage(this,"PLAY_FRAME_SOURCE","РЕН ТВ");
+        String url;
+        try { url = new java.net.URI(web.getUrl()).resolve(source).toString(); }
+        catch (Exception e) { url = ""; }
+        if (!isRenOfficialEmbed(url)) {
+            RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_INVALID","РЕН ТВ");
+            Toast.makeText(this,"Официальный адрес плеера РЕН ТВ не подтверждён",Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        final android.app.Dialog dialog = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        final LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(Color.BLACK);
+        final Button close = new Button(this);
+        close.setText("Назад к передаче");
+        panel.addView(close,new LinearLayout.LayoutParams(-1,-2));
+        final WebView official = new WebView(this);
+        final android.webkit.WebSettings settings = official.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setSupportMultipleWindows(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        official.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest request) {
+                boolean blocked = request.isForMainFrame() && !isRenOfficialEmbed(request.getUrl().toString());
+                if (blocked) RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_NAVIGATION_BLOCKED","РЕН ТВ");
+                return blocked;
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v,String target) {
+                return !isRenOfficialEmbed(target);
+            }
+            @Override public void onPageStarted(WebView v,String target,Bitmap icon) {
+                RuFilmDiagnostics.pageEvent(MainActivity.this,"REN_EMBED_START",target);
+            }
+            @Override public void onPageFinished(WebView v,String target) {
+                RuFilmDiagnostics.pageEvent(MainActivity.this,"REN_EMBED_FINISH",target);
+            }
+            @Override public void onReceivedSslError(WebView v,android.webkit.SslErrorHandler handler,android.net.http.SslError error) {
+                RuFilmDiagnostics.sslEvent(MainActivity.this,error);
+                handler.cancel();
+            }
+            @Override public void onReceivedError(WebView v,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error) {
+                RuFilmDiagnostics.webEvent(MainActivity.this,"REN_EMBED_RESOURCE_ERROR",error.getErrorCode(),request.isForMainFrame());
+                super.onReceivedError(v,request,error);
+            }
+            @Override public void onReceivedHttpError(WebView v,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse response) {
+                RuFilmDiagnostics.webEvent(MainActivity.this,"REN_EMBED_HTTP_ERROR",response.getStatusCode(),request.isForMainFrame());
+                super.onReceivedHttpError(v,request,response);
+            }
+        });
+        official.setWebChromeClient(new android.webkit.WebChromeClient(){
+            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
+                RuFilmDiagnostics.consoleEvent(MainActivity.this,message);
+                return super.onConsoleMessage(message);
+            }
+        });
+        panel.addView(official,new LinearLayout.LayoutParams(-1,0,1f));
+        dialog.setContentView(panel);
+        close.setOnClickListener(v -> dialog.dismiss());
+        final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        final Runnable sample = new Runnable() {
+            private int remaining = 30;
+            @Override public void run() {
+                if (!dialog.isShowing() || remaining-- <= 0) return;
+                if (RuFilmDiagnostics.isRecording(MainActivity.this)) {
+                    // Read only standard HTMLMediaElement states; no media URLs,
+                    // private data, cross-origin frame access or player control.
+                    official.evaluateJavascript("(function(){var v=document.querySelector('video');return v?[v.readyState,v.networkState,v.paused?1:0,v.error?v.error.code:0]:[];})()",
+                        raw -> {
+                            if (dialog.isShowing()) RuFilmDiagnostics.renMediaState(MainActivity.this,raw);
+                        });
+                }
+                handler.postDelayed(this,2000L);
+            }
+        };
+        dialog.setOnDismissListener(v -> {
+            handler.removeCallbacks(sample);
+            RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_CLOSED","РЕН ТВ");
+            official.stopLoading();
+            panel.removeView(official);
+            official.destroy();
+        });
+        dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1,-1);
+        official.setFocusable(true);
+        official.setFocusableInTouchMode(true);
+        official.requestFocus();
+        RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_OPEN","РЕН ТВ");
+        official.loadUrl(url);
+        handler.postDelayed(sample,2000L);
+    }
+
     private void startNativeFrameSource(int frameIndex, String provider) {
         if (web == null || frameIndex < 0) return;
         if ("OK.ru".equalsIgnoreCase(provider)) {
@@ -1820,16 +1935,6 @@ methods = r'''
         }
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider(provider);
-        // A selected official player needs a laid-out WebView. Keep the
-        // existing detail card in front and leave the playback policy intact.
-        if ("РЕН ТВ".equals(provider) && nativeFilmDetailLayer != null &&
-                nativeFilmDetailLayer.getParent() != null &&
-                nativeFilmDetailLayer.getVisibility() == View.VISIBLE &&
-                web.getParent() == nativeFilmDetailLayer.getParent()) {
-            nativeFilmDetailLayer.bringToFront();
-            web.setVisibility(View.VISIBLE);
-            RuFilmDiagnostics.playStage(this,"PLAY_REN_WEBVIEW_VISIBLE",provider);
-        }
         armMxPlayIntent();
         final String js = "(function(idx){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
@@ -1840,11 +1945,6 @@ methods = r'''
           "return 'reloaded:'+idx+':autoplay';}catch(e){return 'error:'+String(e);}})("+frameIndex+")";
         web.evaluateJavascript(js, result -> {
             android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SELECTED provider=" + provider + " index=" + frameIndex + " result=" + result);
-            if ("РЕН ТВ".equals(provider)) {
-                RuFilmDiagnostics.playStage(this,
-                    result != null && result.contains("reloaded") ?
-                        "PLAY_REN_FRAME_RELOADED" : "PLAY_REN_FRAME_UNAVAILABLE", provider);
-            }
             if (result == null || !result.contains("reloaded")) {
                 mxPlayIntentUntil = 0L;
                 Toast.makeText(this, "Не удалось запустить выбранный плеер", Toast.LENGTH_LONG).show();

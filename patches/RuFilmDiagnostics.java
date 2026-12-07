@@ -119,6 +119,17 @@ public final class RuFilmDiagnostics {
         }
         record(c,event,"providerGroup="+group);
     }
+    static void renMediaState(Context c,String raw){
+        if(!isRecording(c))return;
+        try{
+            org.json.JSONArray a=new org.json.JSONArray(raw==null?"[]":raw);
+            if(a.length()==0){record(c,"REN_MEDIA_STATE","video=not_found");return;}
+            if(a.length()!=4)return;
+            int ready=a.getInt(0),network=a.getInt(1),paused=a.getInt(2),error=a.getInt(3);
+            if(ready<0||ready>4||network<0||network>3||paused<0||paused>1||error<0||error>4)return;
+            record(c,"REN_MEDIA_STATE","ready="+ready+" network="+network+" paused="+paused+" error="+error);
+        }catch(Exception ignored){}
+    }
     static void consoleEvent(Context c,android.webkit.ConsoleMessage message){
         if(!isRecording(c)||message==null)return;
         android.webkit.ConsoleMessage.MessageLevel level=message.messageLevel();

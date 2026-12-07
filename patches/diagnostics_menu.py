@@ -100,6 +100,13 @@ once('            @Override public void onPageStarted(WebView view,String url,Bi
 once('            @Override public void onPageFinished(WebView view,String url){',
      '            @Override public void onPageFinished(WebView view,String url){\n                RuFilmDiagnostics.pageEvent(MainActivity.this,"WEB_PAGE_FINISH",url);')
 import re
+# The explicit REN official embed has its own diagnostic callbacks. Leave
+# them alone and preserve the hooks on the existing application's WebView.
+def original_client_matches(pattern):
+    start=s.find("    private boolean isRenOfficialEmbed(String value) {")
+    end=s.find("    private void startNativeFrameSource(int frameIndex, String provider) {")
+    return [m for m in re.finditer(pattern,s) if not (0<=start<end and start<=m.start()<end)]
+
 # Prefer augmenting existing overrides, otherwise install standard callbacks in the main client.
 # Match qualified or imported argument types and capture the parameter names, not their values.
 for method, types, event, detail, fallback in [
@@ -114,7 +121,7 @@ for method, types, event, detail, fallback in [
      '                super.onReceivedHttpError(view,request,error);'),
 ]:
     pat=r'(\bvoid\s+'+method+r'\s*\(\s*'+r'\s*,\s*'.join(r'(?:[\w.]+\.)?'+t+r'\s+(\w+)' for t in types)+r'\s*\)\s*\{)'
-    matches=list(re.finditer(pat,s))
+    matches=original_client_matches(pat)
     if matches:
         for hit in reversed(matches):
             args=hit.groups()[1:]
@@ -151,12 +158,12 @@ for anchor, event in [
 
 # Record only severity and a fixed error category, never console text or source ID.
 console_pat=r'(\bboolean\s+onConsoleMessage\s*\(\s*(?:android\.webkit\.)?ConsoleMessage\s+(\w+)\s*\)\s*\{)'
-console_matches=list(re.finditer(console_pat,s))
+console_matches=original_client_matches(console_pat)
 if console_matches:
     for hit in reversed(console_matches):
         s=s[:hit.end()]+'\n                RuFilmDiagnostics.consoleEvent(MainActivity.this,'+hit.group(2)+');'+s[hit.end():]
 else:
-    chrome_matches=list(re.finditer(r'new\s+(?:android\.webkit\.)?WebChromeClient\s*\(\s*\)\s*\{',s))
+    chrome_matches=original_client_matches(r'new\s+(?:android\.webkit\.)?WebChromeClient\s*\(\s*\)\s*\{')
     if len(chrome_matches)==1:
         hit=chrome_matches[0]
         s=s[:hit.end()]+'''
