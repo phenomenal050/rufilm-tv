@@ -1833,6 +1833,20 @@ methods = r'''
             return;
         }
 
+        // Public REN embed examples use a fragment, not a query parameter.
+        // Preserve any unrelated fragment settings and all existing URL data.
+        int fragmentAt = url.indexOf('#');
+        String existingFragment = fragmentAt < 0 ? "" : url.substring(fragmentAt+1);
+        StringBuilder fragment = new StringBuilder();
+        for (String part : existingFragment.split(";")) {
+            if (part.isEmpty() || part.matches("(?i)autoplay=[01]")) continue;
+            if (fragment.length()>0) fragment.append(';');
+            fragment.append(part);
+        }
+        if (fragment.length()>0) fragment.append(';');
+        fragment.append("autoplay=1;");
+        final String autoplayUrl = (fragmentAt<0 ? url : url.substring(0,fragmentAt))+"#"+fragment.toString();
+
         final android.app.Dialog dialog = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         final LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -1922,18 +1936,17 @@ methods = r'''
         final Runnable sample = new Runnable() {
             private int remaining = 120;
             private boolean handedOff = false;
-            private boolean requestedPlay = false;
             private boolean fallbackShown = false;
-            private String lastRequestState = "";
             private final long startedAt = android.os.SystemClock.elapsedRealtime();
             @Override public void run() {
                 if (!dialog.isShowing() || handedOff) return;
-                if (!fallbackShown && android.os.SystemClock.elapsedRealtime()-startedAt>=12000L) {
+                if (!fallbackShown && android.os.SystemClock.elapsedRealtime()-startedAt>=30000L) {
                     fallbackShown=true;
                     spinner.setVisibility(View.GONE);
                     status.setText("РЕН ТВ не запустился автоматически");
                     showOfficial.setVisibility(View.VISIBLE);
-                    if (loading.getVisibility()==View.VISIBLE) showOfficial.requestFocus();
+                    // Keep the cancel button focused until the user explicitly
+                    // chooses to open the official controls.
                     RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_AUTO_TIMEOUT","РЕН ТВ");
                 }
                 if (remaining-- <= 0) return;
@@ -1941,21 +1954,8 @@ methods = r'''
                     handler.postDelayed(this,1000L);
                     return;
                 }
-                // Native Watch is the user's playback request. Use a normal
-                // player API or a native HTML5 control, not synthetic clicks,
-                // source replacement, or manipulation of access controls.
-                if (!requestedPlay && !fallbackShown) {
-                    official.evaluateJavascript("(function(){try{if(location.origin!=='https://ren.tv')return 'NOT_READY';if(typeof window.videojs==='function'&&typeof window.videojs.getPlayers==='function'){var ps=window.videojs.getPlayers();var ids=Object.keys(ps).filter(function(k){return !!ps[k]&&typeof ps[k].play==='function'&&typeof ps[k].paused==='function'&&typeof ps[k].readyState==='function'&&ps[k].readyState()>=1;});if(ids.length===1){var p=ps[ids[0]];if(!p.paused())return 'ALREADY_PLAYING';var result=p.play();if(result&&typeof result.catch==='function')result.catch(function(){});return 'VIDEOJS_REQUEST';}}var vs=document.querySelectorAll('video');if(vs.length!==1)return 'NO_SINGLE_VIDEO';var v=vs[0];if(!v.paused)return 'ALREADY_PLAYING';if(!v.controls)return 'CUSTOM_CONTROLS';if(v.mediaKeys||v.error)return 'UNAVAILABLE';if(v.readyState<1||!v.currentSrc)return 'NOT_READY';var u=new URL(v.currentSrc);if(u.protocol!=='https:'||u.hostname!=='vod2ren.cdnvideo.ru'||(u.port&&u.port!=='443')||u.username||u.password||u.search||u.hash||!/^\\/ren2\\/tertium\\/[0-9]{4}\\/[0-9]{2}\\/[0-9]{2}\\/[A-Za-z0-9_-]+[.]mp4$/.test(u.pathname))return 'UNAVAILABLE';var p2=v.play();if(p2&&typeof p2.catch==='function')p2.catch(function(){});return 'HTML5_REQUEST';}catch(e){return 'UNAVAILABLE';}})()",
-                        value -> {
-                            if (!dialog.isShowing() || handedOff || !isRenOfficialEmbed(official.getUrl())) return;
-                            String state = value==null ? "" : value.replace("\"","");
-                            if (!state.equals(lastRequestState) && state.matches("NOT_READY|NO_SINGLE_VIDEO|CUSTOM_CONTROLS|UNAVAILABLE|ALREADY_PLAYING|VIDEOJS_REQUEST|HTML5_REQUEST")) {
-                                lastRequestState=state;
-                                RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_AUTO_"+state,"РЕН ТВ");
-                            }
-                            if ("VIDEOJS_REQUEST".equals(state)||"HTML5_REQUEST".equals(state)||"ALREADY_PLAYING".equals(state)) requestedPlay=true;
-                        });
-                }
+                // The official embed handles the autoplay request itself.
+                // Do not guess a player API or simulate clicks.
                 // Observe only the top-level official HTMLMediaElement. Wait for
                 // actual playback; never generate a click, skip ads, request
                 // protected media or access cross-origin frame contents.
@@ -1997,7 +1997,8 @@ methods = r'''
         if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1,-1);
         close.requestFocus();
         RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_OPEN","РЕН ТВ");
-        official.loadUrl(url);
+        RuFilmDiagnostics.playStage(this,"PLAY_REN_AUTO_FRAGMENT_REQUEST","РЕН ТВ");
+        official.loadUrl(autoplayUrl);
         handler.postDelayed(sample,500L);
     }
 
