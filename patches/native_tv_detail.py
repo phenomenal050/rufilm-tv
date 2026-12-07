@@ -620,18 +620,10 @@ methods = r'''
                     }
                     return;
                 }
-                // A film with one Alloha embed does not require a season inventory.
-                // Preserve the existing season/episode chooser for serials.
-                String detailPath = Uri.parse(scanPage).getPath();
-                final boolean singleAllohaFilm = frames.length() == 1 &&
-                    detailPath != null && detailPath.startsWith("/films/") &&
-                    frames.optJSONObject(0) != null && frames.optJSONObject(0).optBoolean("alloha", false);
-                if (singleAllohaFilm)
-                    android.util.Log.i("RuFilmTV-DIAG","NATIVE_ALLOHA_SINGLE_FILM_BUTTON");
                 boolean seasonLoading = false;
                 for (int i = 0; i < frames.length(); i++) {
                     org.json.JSONObject f = frames.optJSONObject(i);
-                    if (singleAllohaFilm || f == null || !f.optBoolean("alloha", false)) continue;
+                    if (f == null || !f.optBoolean("alloha", false)) continue;
                     if (f.optBoolean("apiRequestNeeded", false)) {
                         requestNativeAllohaSeasonInventory(f.optString("src", ""), container);
                         return;
@@ -679,11 +671,11 @@ methods = r'''
                     if (frame == null) continue;
                     final int index = frame.optInt("index", -1);
                     if (index < 0) continue;
-                    String provider = singleAllohaFilm ? "AllohaTV" : frame.optString("provider", "Плеер");
+                    String provider = frame.optString("provider", "Плеер");
                     boolean alloha = frame.optBoolean("alloha", false);
                     int season = Math.max(1, frame.optInt("season", 1));
                     int episodeCount = Math.max(0, frame.optInt("episodeCount", 0));
-                    if (alloha && !singleAllohaFilm) {
+                    if (alloha) {
                         org.json.JSONArray seasons = frame.optJSONArray("seasons");
                         if (seasons == null || seasons.length() == 0) {
                             seasons = new org.json.JSONArray();
