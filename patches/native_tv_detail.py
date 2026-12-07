@@ -1808,8 +1808,9 @@ methods = r'''
         });
     }
 
-    // Explicit diagnostic view of the selected official embed, not a Media3
-    // handoff or an automatic fallback. Do not inject playback or ad hooks.
+    // Official embed uses its own ordinary user-initiated playback.
+    // A currently playing, public, unencrypted MP4 can be offered to Media3
+    // without forwarding browser credentials or modifying the source URL.
     private boolean isRenOfficialEmbed(String value) {
         try {
             java.net.URI u = new java.net.URI(value);
@@ -1888,17 +1889,41 @@ methods = r'''
         close.setOnClickListener(v -> dialog.dismiss());
         final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
         final Runnable sample = new Runnable() {
-            private int remaining = 30;
+            private int remaining = 120;
+            private boolean handedOff = false;
             @Override public void run() {
                 if (!dialog.isShowing() || remaining-- <= 0) return;
-                if (RuFilmDiagnostics.isRecording(MainActivity.this)) {
-                    // Read only standard HTMLMediaElement states; no media URLs,
-                    // private data, cross-origin frame access or player control.
-                    official.evaluateJavascript("(function(){var v=document.querySelector('video');return v?[v.readyState,v.networkState,v.paused?1:0,v.error?v.error.code:0]:[];})()",
-                        raw -> {
-                            if (dialog.isShowing()) RuFilmDiagnostics.renMediaState(MainActivity.this,raw);
-                        });
+                if (handedOff || !isRenOfficialEmbed(official.getUrl())) {
+                    handler.postDelayed(this,2000L);
+                    return;
                 }
+                // Observe only the top-level official HTMLMediaElement. Wait for
+                // actual playback; never generate a click, skip ads, request
+                // protected media or access cross-origin frame contents.
+                official.evaluateJavascript("(function(){var v=document.querySelector('video');if(!v)return {state:[]};var s=[v.readyState,v.networkState,v.paused?1:0,v.error?v.error.code:0];if(location.origin!=='https://ren.tv'||v.paused||v.ended||v.error||v.readyState<2||v.mediaKeys||!(v.currentTime>0.5))return {state:s};return {state:s,url:v.currentSrc||'',position:v.currentTime};})()",
+                    raw -> {
+                        if (!dialog.isShowing() || handedOff || !isRenOfficialEmbed(official.getUrl())) return;
+                        try {
+                            org.json.JSONObject data = new org.json.JSONObject(raw == null ? "{}" : raw);
+                            org.json.JSONArray state = data.optJSONArray("state");
+                            if (state != null) RuFilmDiagnostics.renMediaState(MainActivity.this,state.toString());
+                            String candidate = data.optString("url","");
+                            if (!NativePlayerActivity.isRenPublicMp4(candidate)) return;
+                            double seconds = data.optDouble("position",0.0);
+                            if (Double.isNaN(seconds) || Double.isInfinite(seconds) || seconds<0.5) return;
+                            handedOff = true;
+                            Intent intent = new Intent(MainActivity.this,NativePlayerActivity.class);
+                            intent.putExtra(NativePlayerActivity.EXTRA_REN_PUBLIC_MP4,true);
+                            intent.putExtra(NativePlayerActivity.EXTRA_URL,candidate);
+                            intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE,"video/mp4");
+                            intent.putExtra(NativePlayerActivity.EXTRA_START_POSITION_MS,(long)(seconds*1000.0));
+                            RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_DIRECT_MP4","РЕН ТВ");
+                            dialog.dismiss();
+                            startActivity(intent);
+                        } catch (Exception e) {
+                            RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_DIRECT_FAILED","РЕН ТВ");
+                        }
+                    });
                 handler.postDelayed(this,2000L);
             }
         };

@@ -44,6 +44,21 @@ import java.util.Map;
 public class NativePlayerActivity extends Activity {
     public static final String EXTRA_CODEC_TEST = "rf_codec_test";
     private boolean codecTest;
+    public static final String EXTRA_REN_PUBLIC_MP4 = "rf_ren_public_mp4";
+    private boolean renPublicMp4;
+
+    // Deliberately limited to the public HTTPS MP4 format observed in the
+    // official player; do not accept signed URLs or userinfo.
+    public static boolean isRenPublicMp4(String value) {
+        try {
+            java.net.URI u = new java.net.URI(value);
+            return "https".equalsIgnoreCase(u.getScheme()) &&
+                "vod2ren.cdnvideo.ru".equalsIgnoreCase(u.getHost()) &&
+                u.getRawUserInfo()==null && (u.getPort()==-1 || u.getPort()==443) &&
+                u.getRawQuery()==null && u.getRawFragment()==null &&
+                u.getRawPath()!=null && u.getRawPath().matches("/ren2/tertium/[0-9]{4}/[0-9]{2}/[0-9]{2}/[A-Za-z0-9_-]+[.]mp4");
+        } catch (Exception ignored) { return false; }
+    }
     private boolean codecTestFirstFrame;
     private boolean codecTestAudioAdvancing;
     private boolean codecTestReported;
@@ -153,11 +168,16 @@ public class NativePlayerActivity extends Activity {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
 
         codecTest = getIntent().getBooleanExtra(EXTRA_CODEC_TEST,false);
+        renPublicMp4 = !codecTest && getIntent().getBooleanExtra(EXTRA_REN_PUBLIC_MP4,false);
         String rawUrl = codecTest ? "asset:///rf-codec-test/test.mpd" : getIntent().getStringExtra(EXTRA_URL);
         if (codecTest) android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_START format=DASH expected=AV1+Opus");
+        if (renPublicMp4 && !isRenPublicMp4(rawUrl)) {
+            Toast.makeText(this,"РЕН ТВ: публичный MP4 не подтверждён",Toast.LENGTH_LONG).show();
+            finish(); return;
+        }
         currentMediaUrl = rawUrl;
-        String referer = getIntent().getStringExtra(EXTRA_REFERER);
-        String userAgent = getIntent().getStringExtra(EXTRA_USER_AGENT);
+        String referer = renPublicMp4 ? null : getIntent().getStringExtra(EXTRA_REFERER);
+        String userAgent = renPublicMp4 ? null : getIntent().getStringExtra(EXTRA_USER_AGENT);
         currentReferer = referer;
         currentUserAgent = userAgent;
         String audioHost = referer == null ? "" : Uri.parse(referer).getHost();
@@ -182,7 +202,7 @@ public class NativePlayerActivity extends Activity {
         Map<String, String> headers = new HashMap<>();
         try {
             Object supplied = getIntent().getSerializableExtra(EXTRA_HEADERS);
-            if (supplied instanceof Map) headers.putAll((Map<String, String>) supplied);
+            if (!renPublicMp4 && supplied instanceof Map) headers.putAll((Map<String, String>) supplied);
         } catch (Exception ignored) { }
         if (userAgent != null && !userAgent.trim().isEmpty()) headers.put("User-Agent", userAgent);
         if (referer != null && !referer.trim().isEmpty()) {
@@ -195,7 +215,7 @@ public class NativePlayerActivity extends Activity {
                 } catch (Exception ignored) { }
             }
         }
-        if (!codecTest) try {
+        if (!codecTest && !renPublicMp4) try {
             String cookie = CookieManager.getInstance().getCookie(rawUrl);
             if ((headers.get("Cookie") == null || headers.get("Cookie").isEmpty()) && cookie != null && !cookie.isEmpty())
                 headers.put("Cookie", cookie);
@@ -209,7 +229,7 @@ public class NativePlayerActivity extends Activity {
         currentHeaders.put("User-Agent", effectiveUa);
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
             .setUserAgent(effectiveUa)
-            .setAllowCrossProtocolRedirects(true)
+            .setAllowCrossProtocolRedirects(!renPublicMp4)
             .setConnectTimeoutMs(20000)
             .setReadTimeoutMs(45000)
             .setDefaultRequestProperties(headers);
@@ -479,7 +499,7 @@ public class NativePlayerActivity extends Activity {
         // Start in the familiar play/pause control; OK toggles playback immediately.
         if (playPauseButton != null) playPauseButton.requestFocus();
 
-        String audioRawUrl = getIntent().getStringExtra(EXTRA_AUDIO_URL);
+        String audioRawUrl = renPublicMp4 ? null : getIntent().getStringExtra(EXTRA_AUDIO_URL);
         if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
             if (!vkValidationToken.isEmpty()) {
                 ArrayList<String> videos = getIntent().getStringArrayListExtra(EXTRA_VK_VIDEO_VARIANTS);
@@ -515,7 +535,7 @@ public class NativePlayerActivity extends Activity {
             boolean vkManifest = adaptiveManifest && (audioHost.equals("vkvideo.ru") ||
                 audioHost.endsWith(".vkvideo.ru") || audioHost.equals("vk.com") ||
                 audioHost.endsWith(".vk.com") || audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru"));
-            String playbackUrl = codecTest ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
+            String playbackUrl = (codecTest || renPublicMp4) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
             MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
             String lower = rawUrl.toLowerCase(Locale.ROOT);
             if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);
@@ -684,8 +704,8 @@ public class NativePlayerActivity extends Activity {
         });
         if (!vkValidationToken.isEmpty()) player.setPlayWhenReady(false);
         player.prepare();
-        if (!codecTest) syncHandler.postDelayed(syncRunnable, 1200L);
-        else assistantHandler.postDelayed(() -> {
+        if (!codecTest && !renPublicMp4) syncHandler.postDelayed(syncRunnable, 1200L);
+        else if (codecTest) assistantHandler.postDelayed(() -> {
             if (playerReleased || codecTestReported) return;
             android.util.Log.w("RuFilmTV-DIAG","RF_CODEC_TEST_INCOMPLETE frame="+codecTestFirstFrame+
                 " audioAdvancing="+codecTestAudioAdvancing);
@@ -1408,10 +1428,10 @@ public class NativePlayerActivity extends Activity {
             long position = player.getCurrentPosition();
             if (playerView != null) playerView.setPlayer(null);
             player.release(); player = null;
-            if (!codecTest) {
+            if (!codecTest && !renPublicMp4) {
                 LocalStreamProxy.invalidateSession();
                 MainActivity.syncOriginalPlayback(position, false);
-            } else android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_CLOSE frame="+codecTestFirstFrame+
+            } else if (codecTest) android.util.Log.i("RuFilmTV-DIAG","RF_CODEC_TEST_CLOSE frame="+codecTestFirstFrame+
                 " audioAdvancing="+codecTestAudioAdvancing);
             if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PLAYER_RELEASED_ONCE");
         }
