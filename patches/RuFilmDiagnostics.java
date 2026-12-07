@@ -54,6 +54,12 @@ public final class RuFilmDiagnostics {
             String version="unknown";
             try{version=safe(c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName,40);}catch(Exception ignored){}
             record(c,"SESSION_START","version="+version+" sdk="+android.os.Build.VERSION.SDK_INT);
+            if(android.os.Build.VERSION.SDK_INT>=26){
+                try{
+                    android.content.pm.PackageInfo web=android.webkit.WebView.getCurrentWebViewPackage();
+                    if(web!=null)record(c,"WEBVIEW_VERSION","package="+safe(web.packageName,100)+" version="+safe(web.versionName,50));
+                }catch(Exception ignored){}
+            }
             return isRecording(c);
         }catch(Exception e){prefs(c).edit().putBoolean(ACTIVE,false).apply();return false;}
     }
@@ -90,6 +96,22 @@ public final class RuFilmDiagnostics {
     static void webEvent(Context c,String event,int code,boolean mainFrame){
         if(!isRecording(c))return;
         record(c,event,"code="+code+" mainFrame="+mainFrame);
+    }
+    static void sslEvent(Context c,android.net.http.SslError error){
+        if(!isRecording(c)||error==null)return;
+        int flags=0;
+        for(int i=0;i<=5;i++)if(error.hasError(i))flags|=1<<i;
+        record(c,"WEB_SSL_ERROR","code="+error.getPrimaryError()+" flags="+flags+" mainFrame=unknown");
+        try{
+            android.net.http.SslCertificate cert=error.getCertificate();
+            if(cert==null){record(c,"WEB_SSL_CERT","available=false");return;}
+            String issuer=cert.getIssuedBy()==null?"unknown":safe(cert.getIssuedBy().getOName(),100);
+            Date from=cert.getValidNotBeforeDate(), until=cert.getValidNotAfterDate();
+            SimpleDateFormat utc=new SimpleDateFormat("yyyy-MM-dd",Locale.US);
+            utc.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            record(c,"WEB_SSL_CERT","issuerOrg="+issuer+" validFrom="+(from==null?"unknown":utc.format(from))+
+                " validUntil="+(until==null?"unknown":utc.format(until)));
+        }catch(Exception ignored){record(c,"WEB_SSL_CERT","available=false");}
     }
     public static Session attach(Context c,ExoPlayer p){
         if(!isRecording(c))return null;

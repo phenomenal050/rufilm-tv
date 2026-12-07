@@ -120,5 +120,9 @@ for method, types, event, detail, fallback in [
         anchor='            @Override public void onPageStarted(WebView view,String url,Bitmap icon){'
         once(anchor,addition+anchor)
 
+# Replace the SSL diagnostic call with certificate metadata (no URL, no subject, no serial).
+s,n=re.subn(r'RuFilmDiagnostics\.webEvent\(MainActivity\.this,"WEB_SSL_ERROR",(\w+)\.getPrimaryError\(\),false\);',
+            r'RuFilmDiagnostics.sslEvent(MainActivity.this,\1);',s)
+if n<1: raise SystemExit("SSL diagnostics hook not found")
 p.write_text(s,encoding="utf-8")
 print("Opt-in diagnostics menu installed.")
