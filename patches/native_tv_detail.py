@@ -1886,7 +1886,36 @@ methods = r'''
                 return super.onConsoleMessage(message);
             }
         });
-        panel.addView(official,new LinearLayout.LayoutParams(-1,0,1f));
+        final FrameLayout playerArea = new FrameLayout(this);
+        playerArea.addView(official,new FrameLayout.LayoutParams(-1,-1));
+        official.setFocusable(false);
+        official.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        final LinearLayout loading = new LinearLayout(this);
+        loading.setOrientation(LinearLayout.VERTICAL);
+        loading.setGravity(android.view.Gravity.CENTER);
+        loading.setBackgroundColor(Color.BLACK);
+        loading.setPadding(dp(24),dp(24),dp(24),dp(24));
+        loading.setClickable(true);
+        final android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
+        loading.addView(spinner,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        final TextView status = text("Подключение РЕН ТВ…",18,Color.WHITE,true);
+        status.setGravity(android.view.Gravity.CENTER);
+        status.setPadding(0,dp(18),0,dp(16));
+        loading.addView(status,new LinearLayout.LayoutParams(-1,-2));
+        final Button showOfficial = new Button(this);
+        showOfficial.setText("Открыть официальный плеер");
+        showOfficial.setVisibility(View.GONE);
+        loading.addView(showOfficial,new LinearLayout.LayoutParams(-2,-2));
+        showOfficial.setOnClickListener(v -> {
+            loading.setVisibility(View.GONE);
+            official.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            official.setFocusable(true);
+            official.setFocusableInTouchMode(true);
+            official.requestFocus();
+            close.setText("Назад к передаче");
+        });
+        playerArea.addView(loading,new FrameLayout.LayoutParams(-1,-1));
+        panel.addView(playerArea,new LinearLayout.LayoutParams(-1,0,1f));
         dialog.setContentView(panel);
         close.setOnClickListener(v -> dialog.dismiss());
         final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -1894,25 +1923,37 @@ methods = r'''
             private int remaining = 120;
             private boolean handedOff = false;
             private boolean requestedPlay = false;
+            private boolean fallbackShown = false;
+            private String lastRequestState = "";
+            private final long startedAt = android.os.SystemClock.elapsedRealtime();
             @Override public void run() {
-                if (!dialog.isShowing() || remaining-- <= 0) return;
-                if (handedOff || !isRenOfficialEmbed(official.getUrl())) {
-                    handler.postDelayed(this,2000L);
+                if (!dialog.isShowing() || handedOff) return;
+                if (!fallbackShown && android.os.SystemClock.elapsedRealtime()-startedAt>=12000L) {
+                    fallbackShown=true;
+                    spinner.setVisibility(View.GONE);
+                    status.setText("РЕН ТВ не запустился автоматически");
+                    showOfficial.setVisibility(View.VISIBLE);
+                    if (loading.getVisibility()==View.VISIBLE) showOfficial.requestFocus();
+                    RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_AUTO_TIMEOUT","РЕН ТВ");
+                }
+                if (remaining-- <= 0) return;
+                if (!isRenOfficialEmbed(official.getUrl())) {
+                    handler.postDelayed(this,1000L);
                     return;
                 }
-                // After the user's native Watch click, request ordinary playback
-                // via the documented Video.js player API, if one unambiguous
-                // ready instance exists. Never click DOM controls, change the
-                // source, use the underlying video.play(), or skip ads.
-                if (!requestedPlay) {
-                    official.evaluateJavascript("(function(){try{if(location.origin!=='https://ren.tv'||typeof window.videojs!=='function'||typeof window.videojs.getPlayers!=='function')return 'not_ready';var ps=window.videojs.getPlayers();var ids=Object.keys(ps).filter(function(k){return !!ps[k]&&typeof ps[k].play==='function'&&typeof ps[k].paused==='function'&&typeof ps[k].readyState==='function'&&ps[k].readyState()>=1;});if(ids.length!==1)return 'not_ready';var p=ps[ids[0]];if(!p.paused())return 'already_playing';var result=p.play();if(result&&typeof result.catch==='function')result.catch(function(){});return 'requested';}catch(e){return 'unavailable';}})()",
+                // Native Watch is the user's playback request. Use a normal
+                // player API or a native HTML5 control, not synthetic clicks,
+                // source replacement, or manipulation of access controls.
+                if (!requestedPlay && !fallbackShown) {
+                    official.evaluateJavascript("(function(){try{if(location.origin!=='https://ren.tv')return 'NOT_READY';if(typeof window.videojs==='function'&&typeof window.videojs.getPlayers==='function'){var ps=window.videojs.getPlayers();var ids=Object.keys(ps).filter(function(k){return !!ps[k]&&typeof ps[k].play==='function'&&typeof ps[k].paused==='function'&&typeof ps[k].readyState==='function'&&ps[k].readyState()>=1;});if(ids.length===1){var p=ps[ids[0]];if(!p.paused())return 'ALREADY_PLAYING';var result=p.play();if(result&&typeof result.catch==='function')result.catch(function(){});return 'VIDEOJS_REQUEST';}}var vs=document.querySelectorAll('video');if(vs.length!==1)return 'NO_SINGLE_VIDEO';var v=vs[0];if(!v.paused)return 'ALREADY_PLAYING';if(!v.controls)return 'CUSTOM_CONTROLS';if(v.mediaKeys||v.error)return 'UNAVAILABLE';if(v.readyState<1||!v.currentSrc)return 'NOT_READY';var u=new URL(v.currentSrc);if(u.protocol!=='https:'||u.hostname!=='vod2ren.cdnvideo.ru'||(u.port&&u.port!=='443')||u.username||u.password||u.search||u.hash||!/^\\/ren2\\/tertium\\/[0-9]{4}\\/[0-9]{2}\\/[0-9]{2}\\/[A-Za-z0-9_-]+[.]mp4$/.test(u.pathname))return 'UNAVAILABLE';var p2=v.play();if(p2&&typeof p2.catch==='function')p2.catch(function(){});return 'HTML5_REQUEST';}catch(e){return 'UNAVAILABLE';}})()",
                         value -> {
                             if (!dialog.isShowing() || handedOff || !isRenOfficialEmbed(official.getUrl())) return;
-                            if ("\"requested\"".equals(value)||"\"already_playing\"".equals(value)||"\"unavailable\"".equals(value)) {
-                                requestedPlay = true;
-                                RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_API_REQUEST","РЕН ТВ");
-                                close.setText("Назад к передаче");
+                            String state = value==null ? "" : value.replace("\"","");
+                            if (!state.equals(lastRequestState) && state.matches("NOT_READY|NO_SINGLE_VIDEO|CUSTOM_CONTROLS|UNAVAILABLE|ALREADY_PLAYING|VIDEOJS_REQUEST|HTML5_REQUEST")) {
+                                lastRequestState=state;
+                                RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_AUTO_"+state,"РЕН ТВ");
                             }
+                            if ("VIDEOJS_REQUEST".equals(state)||"HTML5_REQUEST".equals(state)||"ALREADY_PLAYING".equals(state)) requestedPlay=true;
                         });
                 }
                 // Observe only the top-level official HTMLMediaElement. Wait for
@@ -1942,11 +1983,6 @@ methods = r'''
                             RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_DIRECT_FAILED","РЕН ТВ");
                         }
                     });
-                if (remaining==115 && !requestedPlay) {
-                    // If the provider requires interaction, leave its own
-                    // visible controls available instead of forcing playback.
-                    close.setText("Назад к передаче");
-                }
                 handler.postDelayed(this,1000L);
             }
         };
@@ -1954,14 +1990,12 @@ methods = r'''
             handler.removeCallbacks(sample);
             RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_CLOSED","РЕН ТВ");
             official.stopLoading();
-            panel.removeView(official);
+            playerArea.removeView(official);
             official.destroy();
         });
         dialog.show();
         if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1,-1);
-        official.setFocusable(true);
-        official.setFocusableInTouchMode(true);
-        official.requestFocus();
+        close.requestFocus();
         RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_OPEN","РЕН ТВ");
         official.loadUrl(url);
         handler.postDelayed(sample,500L);
