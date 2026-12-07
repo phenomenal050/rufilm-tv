@@ -87,6 +87,7 @@ public final class RuFilmDiagnostics {
         }catch(Exception e){prefs(c).edit().putBoolean(ACTIVE,false).apply();}
     }
     public static void activityOpened(Context c){record(c,"PLAYER_ACTIVITY_OPEN","");}
+    static void localTestOpened(Context c){record(c,"LOCAL_CODEC_TEST_OPEN","synthetic H264 High 1080p AAC mono 48kHz");}
     public static Session attach(Context c,ExoPlayer p){
         if(!isRecording(c))return null;
         return new Session(c.getApplicationContext(),p);

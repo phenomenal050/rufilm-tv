@@ -17,7 +17,7 @@ methods=r'''
         long bytes=RuFilmDiagnostics.size(this);
         String[] actions={active?"Остановить запись":"Начать новую запись",
             "Сохранить журнал в TXT","Поделиться журналом TXT","Очистить журнал",
-            "О журнале","Передать журнал на ПК"};
+            "О журнале","Передать журнал на ПК","Тест Media3 · H.264 / AAC"};
         galleryDialog().setTitle("Диагностика · "+(active?"идёт запись":"остановлена")+" · "+((bytes+1023)/1024)+" КБ")
             .setItems(actions,(dialog,which)->{
                 if(which==0){
@@ -39,12 +39,20 @@ methods=r'''
                             RuFilmDiagnostics.clear(this);
                             Toast.makeText(this,"Журнал очищен",Toast.LENGTH_SHORT).show();
                         }).setNegativeButton("Отмена",null).show();
-                }else if(which==5){
+                }else if(which==4){
                     galleryDialog().setTitle("О журнале")
                         .setMessage("Записываются только выбранные события воспроизведения: состояния Media3, параметры дорожек, декодеры, первый кадр, позиция и коды ошибок. URL, заголовки запросов, cookies, токены и системный Logcat не записываются. Журнал хранится на устройстве, не отправляется автоматически. Максимум 256 КБ. После воспроизведения ошибки остановите запись и сохраните или отправьте TXT.")
                         .setPositiveButton("Закрыть",null).show();
-                }else if(which==6)showDiagnosticLanTransfer();
+                }else if(which==5)showDiagnosticLanTransfer();
+                else if(which==6)showLocalCodecTest();
             }).setNegativeButton("Закрыть",null).show();
+    }
+
+    private void showLocalCodecTest(){
+        galleryDialog().setTitle("Локальный тест Media3")
+            .setMessage("Синтетическое видео 1080p, H.264 High, AAC Mono 48 кГц. 20 секунд, движущаяся тестовая таблица и тихий тон. Интернет не требуется. Проверьте изображение, звук и перемотку. Для журнала предварительно начните запись диагностики.")
+            .setPositiveButton("Запустить",(d,w)->startActivity(new android.content.Intent(this,LocalCodecTestActivity.class)))
+            .setNegativeButton("Отмена",null).show();
     }
 
     private void showDiagnosticLanTransfer(){
