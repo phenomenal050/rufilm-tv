@@ -1944,9 +1944,14 @@ methods = r'''
         });
         int loadingWidth = Math.min(dp(340),Math.max(dp(160),getResources().getDisplayMetrics().widthPixels-dp(48)));
         playerArea.addView(loading,new FrameLayout.LayoutParams(loadingWidth,-2,android.view.Gravity.CENTER));
+        // Keep the current detail screen visible during normal connection.
+        // Only reveal the native error/recovery panel if autoplay times out.
+        loading.setVisibility(View.INVISIBLE);
         loading.bringToFront();
         panel.addView(playerArea,new LinearLayout.LayoutParams(-1,0,1f));
         dialog.setContentView(panel);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(false);
         close.setOnClickListener(v -> dialog.dismiss());
         final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
         final Runnable sample = new Runnable() {
@@ -1961,8 +1966,8 @@ methods = r'''
                     spinner.setVisibility(View.GONE);
                     status.setText("РЕН ТВ не запустился автоматически");
                     showOfficial.setVisibility(View.VISIBLE);
-                    // Keep the cancel button focused until the user explicitly
-                    // chooses to open the official controls.
+                    loading.setVisibility(View.VISIBLE);
+                    close.requestFocus();
                     RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_AUTO_TIMEOUT","РЕН ТВ");
                 }
                 if (remaining-- <= 0) return;
@@ -2014,7 +2019,7 @@ methods = r'''
             connectionWindow.setLayout(-1,-1);
             connectionWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         }
-        close.requestFocus();
+        // Back cancels the transparent modal while the provider connects.
         RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_OPEN","РЕН ТВ");
         RuFilmDiagnostics.playStage(this,"PLAY_REN_AUTO_FRAGMENT_REQUEST","РЕН ТВ");
         official.loadUrl(autoplayUrl);
