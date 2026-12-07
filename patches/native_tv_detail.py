@@ -1848,12 +1848,18 @@ methods = r'''
         final String autoplayUrl = (fragmentAt<0 ? url : url.substring(0,fragmentAt))+"#"+fragment.toString();
 
         final android.app.Dialog dialog = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        final android.view.Window connectionWindow = dialog.getWindow();
+        if (connectionWindow != null) {
+            connectionWindow.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            connectionWindow.setFormat(android.graphics.PixelFormat.TRANSLUCENT);
+            connectionWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            connectionWindow.setDimAmount(0f);
+        }
         final LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.BLACK);
+        panel.setBackgroundColor(Color.TRANSPARENT);
         final Button close = new Button(this);
-        close.setText("Подключение РЕН ТВ · Отмена");
-        panel.addView(close,new LinearLayout.LayoutParams(-1,-2));
+        close.setText("Отмена");
         final WebView official = new WebView(this);
         final android.webkit.WebSettings settings = official.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -1911,8 +1917,8 @@ methods = r'''
         final LinearLayout loading = new LinearLayout(this);
         loading.setOrientation(LinearLayout.VERTICAL);
         loading.setGravity(android.view.Gravity.CENTER);
-        loading.setBackgroundColor(Color.BLACK);
-        loading.setPadding(dp(24),dp(24),dp(24),dp(24));
+        loading.setBackground(shape(0xef111418,16));
+        loading.setPadding(dp(20),dp(16),dp(20),dp(16));
         loading.setClickable(true);
         loading.setElevation(dp(16));
         final android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
@@ -1925,17 +1931,19 @@ methods = r'''
         showOfficial.setText("Открыть официальный плеер");
         showOfficial.setVisibility(View.GONE);
         loading.addView(showOfficial,new LinearLayout.LayoutParams(-2,-2));
+        loading.addView(close,new LinearLayout.LayoutParams(-2,-2));
         showOfficial.setOnClickListener(v -> {
             // Show the official controls only on a deliberate user request.
+            panel.setBackgroundColor(Color.BLACK);
             official.setAlpha(1f);
             loading.setVisibility(View.GONE);
             official.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
             official.setFocusable(true);
             official.setFocusableInTouchMode(true);
             official.requestFocus();
-            close.setText("Назад к передаче");
         });
-        playerArea.addView(loading,new FrameLayout.LayoutParams(-1,-1));
+        int loadingWidth = Math.min(dp(340),Math.max(dp(160),getResources().getDisplayMetrics().widthPixels-dp(48)));
+        playerArea.addView(loading,new FrameLayout.LayoutParams(loadingWidth,-2,android.view.Gravity.CENTER));
         loading.bringToFront();
         panel.addView(playerArea,new LinearLayout.LayoutParams(-1,0,1f));
         dialog.setContentView(panel);
@@ -2002,7 +2010,10 @@ methods = r'''
             official.destroy();
         });
         dialog.show();
-        if (dialog.getWindow() != null) dialog.getWindow().setLayout(-1,-1);
+        if (connectionWindow != null) {
+            connectionWindow.setLayout(-1,-1);
+            connectionWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
         close.requestFocus();
         RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_OPEN","РЕН ТВ");
         RuFilmDiagnostics.playStage(this,"PLAY_REN_AUTO_FRAGMENT_REQUEST","РЕН ТВ");
