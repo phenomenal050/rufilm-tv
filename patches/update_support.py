@@ -21,6 +21,8 @@ if "android.permission.REQUEST_INSTALL_PACKAGES" not in permissions:
     else:
         mx.append(node)
 
+if "android.permission.ACCESS_NETWORK_STATE" not in permissions:
+    mx.insert(0, ET.Element("uses-permission", {a + "name": "android.permission.ACCESS_NETWORK_STATE"}))
 app = mx.find("application")
 if app is None:
     raise SystemExit("application element not found")

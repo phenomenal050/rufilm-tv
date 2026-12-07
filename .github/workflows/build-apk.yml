@@ -104,6 +104,7 @@ jobs:
         run: |
           install -D patches/NativePlayerActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
           install -D patches/RuFilmDiagnostics.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/RuFilmDiagnostics.java
+          install -D patches/DiagnosticLanTransfer.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/DiagnosticLanTransfer.java
           install -D patches/rf_native_vk_player.xml rufilm-tv-2.9/app/src/main/res/layout/rf_native_vk_player.xml
           install -D patches/OkRuExtractor.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/OkRuExtractor.java
           install -D patches/LocalStreamProxy.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalStreamProxy.java

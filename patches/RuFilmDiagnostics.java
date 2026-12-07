@@ -196,6 +196,11 @@ public final class RuFilmDiagnostics {
         }
         return true;
     }
+    static synchronized byte[] snapshotForTransfer(Context c)throws IOException{
+        java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+        copy(c,out);
+        return out.toByteArray();
+    }
     private static synchronized void copy(Context c,OutputStream out)throws IOException{
         try(FileInputStream in=new FileInputStream(journal(c))){
             byte[] buffer=new byte[8192];
