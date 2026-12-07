@@ -1902,7 +1902,11 @@ methods = r'''
         });
         final FrameLayout playerArea = new FrameLayout(this);
         playerArea.addView(official,new FrameLayout.LayoutParams(-1,-1));
+        // Keep the official embed attached and measured exactly as in Build355.
+        // Hide its loading UI, rather than changing the playback mechanism.
+        official.setAlpha(0f);
         official.setFocusable(false);
+        official.setFocusableInTouchMode(false);
         official.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         final LinearLayout loading = new LinearLayout(this);
         loading.setOrientation(LinearLayout.VERTICAL);
@@ -1910,6 +1914,7 @@ methods = r'''
         loading.setBackgroundColor(Color.BLACK);
         loading.setPadding(dp(24),dp(24),dp(24),dp(24));
         loading.setClickable(true);
+        loading.setElevation(dp(16));
         final android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
         loading.addView(spinner,new LinearLayout.LayoutParams(dp(44),dp(44)));
         final TextView status = text("Подключение РЕН ТВ…",18,Color.WHITE,true);
@@ -1921,6 +1926,8 @@ methods = r'''
         showOfficial.setVisibility(View.GONE);
         loading.addView(showOfficial,new LinearLayout.LayoutParams(-2,-2));
         showOfficial.setOnClickListener(v -> {
+            // Show the official controls only on a deliberate user request.
+            official.setAlpha(1f);
             loading.setVisibility(View.GONE);
             official.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
             official.setFocusable(true);
@@ -1929,6 +1936,7 @@ methods = r'''
             close.setText("Назад к передаче");
         });
         playerArea.addView(loading,new FrameLayout.LayoutParams(-1,-1));
+        loading.bringToFront();
         panel.addView(playerArea,new LinearLayout.LayoutParams(-1,0,1f));
         dialog.setContentView(panel);
         close.setOnClickListener(v -> dialog.dismiss());
