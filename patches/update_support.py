@@ -48,6 +48,7 @@ xml_dir.mkdir(parents=True, exist_ok=True)
     '<?xml version="1.0" encoding="utf-8"?>\n'
     '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
     '    <cache-path name="updates" path="updates/" />\n'
+    '    <cache-path name="diagnostics" path="diagnostics/" />\n'
     '</paths>\n',
     encoding="utf-8",
 )

@@ -60,6 +60,7 @@ public class NativePlayerActivity extends Activity {
     public static final String EXTRA_VK_AUDIO_VARIANTS = "vk_audio_variants";
 
     private ExoPlayer player;
+    private RuFilmDiagnostics.Session diagnosticSession;
     private boolean fallbackToOriginalScheduled;
     private boolean okAudioHandoff;
     private boolean vkAudioHandoff;
@@ -139,6 +140,7 @@ public class NativePlayerActivity extends Activity {
     @SuppressWarnings("unchecked")
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        RuFilmDiagnostics.activityOpened(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(android.graphics.Color.BLACK);
         getWindow().setNavigationBarColor(android.graphics.Color.BLACK);
@@ -247,6 +249,7 @@ public class NativePlayerActivity extends Activity {
             .setMediaSourceFactory(mediaSourceFactory)
             .setTrackSelector(trackSelector)
             .build();
+        diagnosticSession = RuFilmDiagnostics.attach(this, player);
         if (okAudioHandoff) {
             player.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -1398,6 +1401,7 @@ public class NativePlayerActivity extends Activity {
     private void releasePlayer() {
         if (playerReleased) return;
         playerReleased = true;
+        if (diagnosticSession != null) { diagnosticSession.close(); diagnosticSession = null; }
         syncHandler.removeCallbacksAndMessages(null);
         assistantHandler.removeCallbacksAndMessages(null);
         if (player != null) {
