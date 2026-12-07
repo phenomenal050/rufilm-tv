@@ -25,9 +25,9 @@ jobs:
       - name: Recover exact verified APK from successful compilation
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16041110073" > "$RUNNER_TEMP/artifact.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16040137904" > "$RUNNER_TEMP/artifact.json"
           jq -e --arg sha "$SOURCE_SHA" '.expired == false and .workflow_run.head_sha == $sha and .workflow_run.id == 47775732360 and .name == "RuFilmTV-Native-4.3.123-APK"' "$RUNNER_TEMP/artifact.json"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16041110073/zip" > "$RUNNER_TEMP/build340.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16040137904/zip" > "$RUNNER_TEMP/build340.zip"
           mkdir -p "$RUNNER_TEMP/publish340"
           cd "$RUNNER_TEMP/publish340"
           unzip -p "$RUNNER_TEMP/build340.zip" app-debug.apk > "$APK"
