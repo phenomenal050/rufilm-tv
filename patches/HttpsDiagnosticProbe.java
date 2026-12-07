@@ -22,6 +22,7 @@ import javax.net.ssl.HttpsURLConnection;
 /** User-triggered HTTPS check of a public homepage only. Never changes trust policy. */
 final class HttpsDiagnosticProbe {
     private static final String HOME="https://ren.tv/";
+    private static final String CONTROL="https://example.com/";
     private final Activity activity;
     private final Context context;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -44,13 +45,16 @@ final class HttpsDiagnosticProbe {
         if(!closed&&status!=null)status.append("\n"+text);
     }
     private void open(){
-        note("HTTPS_PROBE_START","target=official_homepage standardTrust=true");
+        note("HTTPS_PROBE_START","target=official_homepage control=example_com standardTrust=true");
+        note("HTTPS_ENV","utcEpochMs="+System.currentTimeMillis()+" targetSdk="+context.getApplicationInfo().targetSdkVersion+
+            " autoTime="+android.provider.Settings.Global.getInt(context.getContentResolver(),android.provider.Settings.Global.AUTO_TIME,-1)+
+            " autoTimeZone="+android.provider.Settings.Global.getInt(context.getContentResolver(),android.provider.Settings.Global.AUTO_TIME_ZONE,-1));
         LinearLayout content=new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
         int pad=(int)(20*activity.getResources().getDisplayMetrics().density);
         content.setPadding(pad,pad,pad,pad);
         status=new TextView(activity);
-        status.setText("Проверка публичной главной страницы.\nAndroid HTTPS: проверяется…\nWebView: проверяется…");
+        status.setText("Проверка публичных страниц.\nAndroid HTTPS: проверяется…\nWebView: проверяется…\nКонтроль HTTPS: проверяется…");
         content.addView(status);
         web=new WebView(activity);
         content.addView(web,new LinearLayout.LayoutParams(1,1));
@@ -78,7 +82,15 @@ final class HttpsDiagnosticProbe {
             }
             @Override public void onReceivedSslError(WebView v,SslErrorHandler handler,SslError error){
                 handler.cancel();
-                if(!closed&&!webDone)RuFilmDiagnostics.sslEvent(context,error);
+                if(!closed&&!webDone){
+                    RuFilmDiagnostics.sslEvent(context,error);
+                    if(android.os.Build.VERSION.SDK_INT>=29){
+                        try{
+                            X509Certificate cert=error.getCertificate().getX509Certificate();
+                            if(cert!=null)describeCert("web_rejected_leaf",0,cert);
+                        }catch(Exception ignored){note("HTTPS_CERT","source=web_rejected_leaf available=false");}
+                    }
+                }
                 finishWeb("ssl_error",error.getPrimaryError());
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){
@@ -102,9 +114,6 @@ final class HttpsDiagnosticProbe {
         web.loadUrl(HOME);
     }
     private void checkClient(){
-        String result="unknown";
-        int code=-1;
-        HttpsURLConnection c=null;
         try{
             KeyStore store=KeyStore.getInstance("AndroidCAStore");
             store.load(null);
@@ -117,14 +126,29 @@ final class HttpsDiagnosticProbe {
                 if(cert instanceof X509Certificate){
                     roots++;
                     String subject=((X509Certificate)cert).getSubjectX500Principal().getName();
-                    if(subject.toLowerCase(Locale.ROOT).contains("globalsign"))globalSign++;
+                    if(subject.toLowerCase(Locale.ROOT).contains("globalsign")){
+                        globalSign++;
+                        describeCert("system_globalsign",globalSign,(X509Certificate)cert);
+                    }
                 }
             }
             note("HTTPS_SYSTEM_CA","systemCertificates="+roots+" globalSignNamed="+globalSign);
         }catch(Exception e){note("HTTPS_SYSTEM_CA","available=false");}
         if(closed)return;
+        checkEndpoint(HOME,"ren_home");
+        if(!closed)checkEndpoint(CONTROL,"control");
+        main.post(()->{
+            if(closed)return;
+            clientDone=true;
+            completeIfDone();
+        });
+    }
+    private void checkEndpoint(String endpoint,String label){
+        String result="unknown";
+        int code=-1;
+        HttpsURLConnection c=null;
         try{
-            c=(HttpsURLConnection)new URL(HOME).openConnection();
+            c=(HttpsURLConnection)new URL(endpoint).openConnection();
             connection=c;
             if(closed)return;
             c.setInstanceFollowRedirects(false);
@@ -135,15 +159,20 @@ final class HttpsDiagnosticProbe {
             code=c.getResponseCode();
             result="http_response";
             Certificate[] chain=c.getServerCertificates();
-            note("HTTPS_CLIENT_CHAIN","certificates="+chain.length);
+            note("HTTPS_CLIENT_CHAIN","target="+label+" certificates="+chain.length);
+            for(int i=0;i<Math.min(chain.length,12);i++)if(chain[i] instanceof X509Certificate)
+                describeCert(label,i,(X509Certificate)chain[i]);
         }catch(javax.net.ssl.SSLException e){
             result="ssl_error";
+            describeFailure(label,e);
         }catch(java.net.SocketTimeoutException e){
             result="timeout";
         }catch(java.io.IOException e){
             result="io_error";
+            describeFailure(label,e);
         }catch(Exception e){
             result="unavailable";
+            describeFailure(label,e);
         }finally{
             if(c!=null)c.disconnect();
             connection=null;
@@ -152,11 +181,57 @@ final class HttpsDiagnosticProbe {
         final int response=code;
         main.post(()->{
             if(closed)return;
-            clientDone=true;
-            note("HTTPS_CLIENT_RESULT","result="+outcome+" code="+response);
-            append("Android HTTPS: "+outcome+" ("+response+")");
-            completeIfDone();
+            note("HTTPS_CLIENT_RESULT","target="+label+" result="+outcome+" code="+response);
+            append((label.equals("control")?"Контроль HTTPS: ":"Android HTTPS: ")+outcome+" ("+response+")");
         });
+    }
+    private static String digest(byte[] data)throws Exception{
+        byte[] bytes=java.security.MessageDigest.getInstance("SHA-256").digest(data);
+        StringBuilder out=new StringBuilder(64);
+        for(byte b:bytes)out.append(String.format(Locale.ROOT,"%02x",b&255));
+        return out.toString();
+    }
+    private void describeCert(String source,int index,X509Certificate cert){
+        try{
+            String validity="valid";
+            try{cert.checkValidity();}catch(java.security.cert.CertificateExpiredException e){validity="expired";}
+            catch(java.security.cert.CertificateNotYetValidException e){validity="not_yet_valid";}
+            note("HTTPS_CERT","source="+source+" index="+index+" sha256="+digest(cert.getEncoded())+
+                " subjectDnHash="+digest(cert.getSubjectX500Principal().getEncoded())+
+                " issuerDnHash="+digest(cert.getIssuerX500Principal().getEncoded())+
+                " fromEpochMs="+cert.getNotBefore().getTime()+" untilEpochMs="+cert.getNotAfter().getTime()+
+                " validity="+validity+" ca="+(cert.getBasicConstraints()>=0));
+        }catch(Exception e){note("HTTPS_CERT","source="+source+" index="+index+" available=false");}
+    }
+    private void describeFailure(String target,Throwable failure){
+        Throwable cause=failure;
+        for(int depth=0;cause!=null&&depth<8;depth++){
+            String kind=cause.getClass().getSimpleName().replaceAll("[^A-Za-z0-9_]","_");
+            String message=cause.getMessage();
+            String normalized=message==null?"":message.toLowerCase(Locale.ROOT);
+            String category="unspecified";
+            if(normalized.contains("trust anchor"))category="trust_anchor";
+            else if(normalized.contains("certification path")||normalized.contains("certificate chain"))category="cert_path";
+            else if(normalized.contains("hostname")||normalized.contains("subject alternative"))category="hostname";
+            else if(normalized.contains("expired"))category="expired";
+            else if(normalized.contains("not yet valid"))category="not_yet_valid";
+            else if(normalized.contains("protocol"))category="protocol";
+            note("HTTPS_CLIENT_CAUSE","target="+target+" depth="+depth+" kind="+kind+" category="+category);
+            if(cause instanceof java.security.cert.CertPathValidatorException){
+                java.security.cert.CertPathValidatorException path=(java.security.cert.CertPathValidatorException)cause;
+                String reason=String.valueOf(path.getReason()).replaceAll("[^A-Za-z0-9_]","_");
+                note("HTTPS_PATH_REASON","target="+target+" reason="+reason+" index="+path.getIndex());
+                java.security.cert.CertPath certPath=path.getCertPath();
+                if(certPath!=null){
+                    java.util.List<? extends Certificate> chain=certPath.getCertificates();
+                    for(int i=0;i<Math.min(chain.size(),12);i++)if(chain.get(i) instanceof X509Certificate)
+                        describeCert(target+"_failed_path",i,(X509Certificate)chain.get(i));
+                }
+            }
+            Throwable next=cause.getCause();
+            if(next==cause)break;
+            cause=next;
+        }
     }
     private void finishWeb(String result,int code){
         if(closed||webDone)return;

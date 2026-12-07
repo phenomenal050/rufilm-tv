@@ -54,7 +54,7 @@ methods=r'''
             return;
         }
         galleryDialog().setTitle("Проверка HTTPS")
-            .setMessage("Проверка главной страницы ren.tv стандартным HTTPS-клиентом Android и отдельным WebView. Видео не запускается. Проверка сертификатов не отключается. Результаты сохраняются в локальный журнал.")
+            .setMessage("Проверка главной страницы ren.tv стандартным HTTPS-клиентом Android и отдельным WebView, контрольный HTTPS-запрос к example.com. Видео не запускается. Проверка сертификатов не отключается. Результаты сохраняются в локальный журнал.")
             .setPositiveButton("Проверить",(d,w)->HttpsDiagnosticProbe.show(this))
             .setNegativeButton("Отмена",null).show();
     }
