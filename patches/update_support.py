@@ -27,15 +27,6 @@ app = mx.find("application")
 if app is None:
     raise SystemExit("application element not found")
 
-activity_name = "tv.rufilm.app.LocalCodecTestActivity"
-if not any(x.get(a + "name") == activity_name for x in app.findall("activity")):
-    ET.SubElement(app, "activity", {
-        a + "name": activity_name,
-        a + "exported": "false",
-        a + "screenOrientation": "landscape",
-        a + "theme": "@android:style/Theme.Material.NoActionBar.Fullscreen",
-    })
-
 provider_name = "androidx.core.content.FileProvider"
 provider = next((x for x in app.findall("provider") if x.get(a + "name") == provider_name), None)
 if provider is None:

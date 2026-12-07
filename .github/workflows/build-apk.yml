@@ -104,7 +104,6 @@ jobs:
         run: |
           install -D patches/NativePlayerActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
           install -D patches/RuFilmDiagnostics.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/RuFilmDiagnostics.java
-          install -D patches/LocalCodecTestActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalCodecTestActivity.java
           install -D patches/DiagnosticLanTransfer.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/DiagnosticLanTransfer.java
           install -D patches/rf_native_vk_player.xml rufilm-tv-2.9/app/src/main/res/layout/rf_native_vk_player.xml
           install -D patches/OkRuExtractor.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/OkRuExtractor.java
@@ -249,17 +248,6 @@ jobs:
               if m:
                   assert "FAILED" not in line and (m.group(2) or m.group(1)) == "1.11.1", line
           PY
-      - name: Generate and verify original offline H264 AAC test clip
-        run: |
-          set -euo pipefail
-          command -v ffmpeg
-          command -v ffprobe
-          RAW="rufilm-tv-2.9/app/src/main/res/raw"
-          mkdir -p "$RAW"
-          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=1920x1080:rate=25' -f lavfi -i 'sine=frequency=440:sample_rate=48000' -t 20 -c:v libx264 -profile:v high -level:v 4.0 -pix_fmt yuv420p -preset fast -crf 26 -c:a aac -profile:a aac_low -ac 1 -ar 48000 -b:a 64k -af 'volume=0.2' -movflags +faststart "$RAW/rf_codec_test.mp4"
-          ffprobe -v error -show_streams -of json "$RAW/rf_codec_test.mp4" > "$RUNNER_TEMP/rf-codec-test.json"
-          jq -e 'any(.streams[]; .codec_name=="h264" and .profile=="High" and .width==1920 and .height==1080) and any(.streams[]; .codec_name=="aac" and .channels==1 and .sample_rate=="48000")' "$RUNNER_TEMP/rf-codec-test.json"
-          test "$(wc -c < "$RAW/rf_codec_test.mp4")" -lt 12000000
       - name: Build APK with persistent signing key
         working-directory: rufilm-tv-2.9
         run: gradle --no-daemon assembleDebug

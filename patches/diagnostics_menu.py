@@ -17,7 +17,7 @@ methods=r'''
         long bytes=RuFilmDiagnostics.size(this);
         String[] actions={active?"Остановить запись":"Начать новую запись",
             "Сохранить журнал в TXT","Поделиться журналом TXT","Очистить журнал",
-            "О журнале","Передать журнал на ПК","Тест Media3 · H.264 / AAC"};
+            "О журнале","Передать журнал на ПК"};
         galleryDialog().setTitle("Диагностика · "+(active?"идёт запись":"остановлена")+" · "+((bytes+1023)/1024)+" КБ")
             .setItems(actions,(dialog,which)->{
                 if(which==0){
@@ -41,18 +41,10 @@ methods=r'''
                         }).setNegativeButton("Отмена",null).show();
                 }else if(which==4){
                     galleryDialog().setTitle("О журнале")
-                        .setMessage("Записываются только выбранные события воспроизведения: состояния Media3, параметры дорожек, декодеры, первый кадр, позиция и коды ошибок. URL, заголовки запросов, cookies, токены и системный Logcat не записываются. Журнал хранится на устройстве, не отправляется автоматически. Максимум 256 КБ. После воспроизведения ошибки остановите запись и сохраните или отправьте TXT.")
+                        .setMessage("Записываются события WebView (загрузка и коды ошибок) и Media3: состояния, параметры дорожек, декодеры, первый кадр, позиция и коды ошибок. URL, заголовки запросов, cookies, токены и системный Logcat не записываются. Журнал хранится на устройстве, не отправляется автоматически. Максимум 256 КБ. После воспроизведения ошибки остановите запись и сохраните или отправьте TXT.")
                         .setPositiveButton("Закрыть",null).show();
                 }else if(which==5)showDiagnosticLanTransfer();
-                else if(which==6)showLocalCodecTest();
             }).setNegativeButton("Закрыть",null).show();
-    }
-
-    private void showLocalCodecTest(){
-        galleryDialog().setTitle("Локальный тест Media3")
-            .setMessage("Синтетическое видео 1080p, H.264 High, AAC Mono 48 кГц. 20 секунд, движущаяся тестовая таблица и тихий тон. Интернет не требуется. Проверьте изображение, звук и перемотку. Для журнала предварительно начните запись диагностики.")
-            .setPositiveButton("Запустить",(d,w)->startActivity(new android.content.Intent(this,LocalCodecTestActivity.class)))
-            .setNegativeButton("Отмена",null).show();
     }
 
     private void showDiagnosticLanTransfer(){
@@ -89,5 +81,44 @@ methods=r'''
 
 '''
 once('    private AlertDialog.Builder galleryDialog(){',methods+'    private AlertDialog.Builder galleryDialog(){')
+
+# Record only numeric status codes and lifecycle; never URLs, request headers or content.
+once('            @Override public void onPageStarted(WebView view,String url,Bitmap icon){',
+     '            @Override public void onPageStarted(WebView view,String url,Bitmap icon){\n                RuFilmDiagnostics.webEvent(MainActivity.this,"WEB_PAGE_START",0,false);')
+once('            @Override public void onPageFinished(WebView view,String url){',
+     '            @Override public void onPageFinished(WebView view,String url){\n                RuFilmDiagnostics.webEvent(MainActivity.this,"WEB_PAGE_FINISH",0,false);')
+import re
+# Prefer augmenting existing overrides, otherwise install standard callbacks in the main client.
+# Match qualified or imported argument types and capture the parameter names, not their values.
+for method, types, event, detail, fallback in [
+    ("onReceivedSslError", ("WebView", "SslErrorHandler", "SslError"), "WEB_SSL_ERROR",
+     "{2}.getPrimaryError(),false",
+     '                handler.cancel();'),
+    ("onReceivedError", ("WebView", "WebResourceRequest", "WebResourceError"), "WEB_RESOURCE_ERROR",
+     "{2}.getErrorCode(),{1}.isForMainFrame()",
+     '                super.onReceivedError(view,request,error);'),
+    ("onReceivedHttpError", ("WebView", "WebResourceRequest", "WebResourceResponse"), "WEB_HTTP_ERROR",
+     "{2}.getStatusCode(),{1}.isForMainFrame()",
+     '                super.onReceivedHttpError(view,request,error);'),
+]:
+    pat=r'(\bvoid\s+'+method+r'\s*\(\s*'+r'\s*,\s*'.join(r'(?:[\w.]+\.)?'+t+r'\s+(\w+)' for t in types)+r'\s*\)\s*\{)'
+    matches=list(re.finditer(pat,s))
+    if matches:
+        for hit in reversed(matches):
+            args=hit.groups()[1:]
+            line='\n                RuFilmDiagnostics.webEvent(MainActivity.this,"'+event+'",'+detail.format(*args)+');'
+            s=s[:hit.end()]+line+s[hit.end():]
+    else:
+        # The SSL default explicitly cancels, never proceeds on invalid certificates.
+        signatures={
+            "onReceivedSslError":"android.webkit.WebView view,android.webkit.SslErrorHandler handler,android.net.http.SslError error",
+            "onReceivedError":"android.webkit.WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error",
+            "onReceivedHttpError":"android.webkit.WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse error",
+        }
+        addition='            @Override public void '+method+'('+signatures[method]+'){\n'
+        addition+='                RuFilmDiagnostics.webEvent(MainActivity.this,"'+event+'",'+detail.format("view","handler" if method=="onReceivedSslError" else "request","error")+');\n'+fallback+'\n            }\n'
+        anchor='            @Override public void onPageStarted(WebView view,String url,Bitmap icon){'
+        once(anchor,addition+anchor)
+
 p.write_text(s,encoding="utf-8")
 print("Opt-in diagnostics menu installed.")
