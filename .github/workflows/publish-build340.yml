@@ -1,0 +1,78 @@
+name: Publish verified Build340 artifact
+on:
+  push:
+    branches: ['experiment/media3-1.11.1']
+    paths: ['.github/workflows/publish-build340.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-build340
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/experiment/media3-1.11.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: 08093aab87448c63f3c53926355db5fecf112fa5
+      APK_SHA: 0cad4d5dbab36f5f4862629a960705b4f5f31fea1de1803a8df1b5055c74e48f
+      APK: RuFilmTV-Media3-340.apk
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover exact verified APK from successful compilation
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16041110073" > "$RUNNER_TEMP/artifact.json"
+          jq -e --arg sha "$SOURCE_SHA" '.expired == false and .workflow_run.head_sha == $sha and .workflow_run.id == 47775732360 and .name == "RuFilmTV-Native-4.3.123-APK"' "$RUNNER_TEMP/artifact.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16041110073/zip" > "$RUNNER_TEMP/build340.zip"
+          mkdir -p "$RUNNER_TEMP/publish340"
+          cd "$RUNNER_TEMP/publish340"
+          unzip -p "$RUNNER_TEMP/build340.zip" app-debug.apk > "$APK"
+          printf '%s  %s\n' "$APK_SHA" "$APK" > "$APK.sha256"
+          sha256sum -c "$APK.sha256"
+          test "$(wc -c < "$APK")" -eq 9863459
+      - name: Publish verified prereleases
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/publish340"
+          for TAG in media3-1111-340 native-v4.3.123-340; do
+            for attempt in 1 2 3 4; do
+              if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/release.json" 2>/dev/null; then
+                break
+              fi
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "RuFilmTV Native 4.3.123 (build 340)" --notes "Verified Build340 diagnostic LAN transfer." --prerelease || true
+              sleep 3
+            done
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
+            jq -e --arg target "$SOURCE_SHA" --arg tag "$TAG" '.target_commitish == $target and .tag_name == $tag and .prerelease == true and .draft == false' "$RUNNER_TEMP/release.json"
+            for NAME in "$APK" "$APK.sha256"; do
+              if ! jq -e --arg name "$NAME" 'any(.assets[]; .name == $name)' "$RUNNER_TEMP/release.json" >/dev/null; then
+                gh release upload "$TAG" "$NAME" --repo "$GITHUB_REPOSITORY"
+              fi
+            done
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
+            jq -e --arg apk "$APK" --arg digest "sha256:$APK_SHA" --arg target "$SOURCE_SHA" '.target_commitish == $target and .prerelease == true and .draft == false and any(.assets[]; .name == $apk and .digest == $digest and .size == 9863459)' "$RUNNER_TEMP/release.json"
+          done
+          cp "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/test-channel.json"
+      - name: Update test channel only after verification
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/experiment/native-tv:refs/remotes/origin/experiment/native-tv
+          git worktree add --detach "$RUNNER_TEMP/pointer340" refs/remotes/origin/experiment/native-tv
+          cd "$RUNNER_TEMP/pointer340"
+          CURRENT_TAG="$(jq -er .tag_name release-metadata/test-channel.json)"
+          CURRENT_CODE="${CURRENT_TAG##*-}"
+          [[ "$CURRENT_CODE" =~ ^[0-9]+$ ]]
+          if (( CURRENT_CODE >= 340 )); then
+            echo "Test channel already at Build340 or newer."
+            exit 0
+          fi
+          cp "$RUNNER_TEMP/test-channel.json" release-metadata/test-channel.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release-metadata/test-channel.json
+          git commit -m "Publish verified Build340 to test updater"
+          git push origin HEAD:experiment/native-tv
