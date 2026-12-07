@@ -1816,7 +1816,7 @@ methods = r'''
             return "https".equalsIgnoreCase(u.getScheme()) &&
                 "ren.tv".equalsIgnoreCase(u.getHost()) &&
                 u.getRawUserInfo() == null && (u.getPort() == -1 || u.getPort() == 443) &&
-                u.getRawPath() != null && u.getRawPath().matches("/edition/embed/[0-9]+/?");
+                u.getRawPath() != null && u.getRawPath().matches("/(?:player/)?edition/embed/[0-9]+/?");
         } catch (Exception ignored) { return false; }
     }
 
