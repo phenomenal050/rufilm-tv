@@ -41,7 +41,7 @@ methods=r'''
                         }).setNegativeButton("Отмена",null).show();
                 }else if(which==4){
                     galleryDialog().setTitle("О журнале")
-                        .setMessage("Записываются события WebView (загрузка и коды ошибок) и Media3: состояния, параметры дорожек, декодеры, первый кадр, позиция и коды ошибок. URL, заголовки запросов, cookies, токены и системный Logcat не записываются. Журнал хранится на устройстве, не отправляется автоматически. Максимум 256 КБ. После воспроизведения ошибки остановите запись и сохраните или отправьте TXT.")
+                        .setMessage("Записываются этапы запуска, категории ошибок WebView и Media3: состояния, параметры дорожек, декодеры, первый кадр, позиция и коды ошибок. URL, заголовки запросов, cookies, токены и системный Logcat не записываются. Журнал хранится на устройстве, не отправляется автоматически. Максимум 256 КБ. После воспроизведения ошибки остановите запись и сохраните или отправьте TXT.")
                         .setPositiveButton("Закрыть",null).show();
                 }else if(which==5)showDiagnosticLanTransfer();
                 else if(which==6)showHttpsProbe();
@@ -96,9 +96,9 @@ once('    private AlertDialog.Builder galleryDialog(){',methods+'    private Ale
 
 # Record only numeric status codes and lifecycle; never URLs, request headers or content.
 once('            @Override public void onPageStarted(WebView view,String url,Bitmap icon){',
-     '            @Override public void onPageStarted(WebView view,String url,Bitmap icon){\n                RuFilmDiagnostics.webEvent(MainActivity.this,"WEB_PAGE_START",0,false);')
+     '            @Override public void onPageStarted(WebView view,String url,Bitmap icon){\n                RuFilmDiagnostics.pageEvent(MainActivity.this,"WEB_PAGE_START",url);')
 once('            @Override public void onPageFinished(WebView view,String url){',
-     '            @Override public void onPageFinished(WebView view,String url){\n                RuFilmDiagnostics.webEvent(MainActivity.this,"WEB_PAGE_FINISH",0,false);')
+     '            @Override public void onPageFinished(WebView view,String url){\n                RuFilmDiagnostics.pageEvent(MainActivity.this,"WEB_PAGE_FINISH",url);')
 import re
 # Prefer augmenting existing overrides, otherwise install standard callbacks in the main client.
 # Match qualified or imported argument types and capture the parameter names, not their values.
@@ -136,5 +136,37 @@ for method, types, event, detail, fallback in [
 s,n=re.subn(r'RuFilmDiagnostics\.webEvent\(MainActivity\.this,"WEB_SSL_ERROR",(\w+)\.getPrimaryError\(\),false\);',
             r'RuFilmDiagnostics.sslEvent(MainActivity.this,\1);',s)
 if n<1: raise SystemExit("SSL diagnostics hook not found")
+# Observe existing playback UI entry points, without modifying their decisions.
+for anchor, event in [
+    ("    private void startNativeFilmSource(int elementIndex) {", "PLAY_FILM_SOURCE"),
+    ("    private void startNativeFrameSource(int frameIndex, String provider) {", "PLAY_FRAME_SOURCE"),
+    ("    private void offerMxPlayer(long positionMs) {", "PLAY_NATIVE_OFFER"),
+    ("    private boolean launchCapturedMedia() {", "PLAY_NATIVE_ATTEMPT"),
+]:
+    if s.count(anchor)==1:
+        detail = "provider" if event=="PLAY_FRAME_SOURCE" else "null"
+        once(anchor,anchor+'\n        RuFilmDiagnostics.playStage(MainActivity.this,"'+event+'",'+detail+');')
+    else:
+        raise SystemExit("Playback diagnostics anchor missing or ambiguous: "+event)
+
+# Record only severity and a fixed error category, never console text or source ID.
+console_pat=r'(\bboolean\s+onConsoleMessage\s*\(\s*(?:android\.webkit\.)?ConsoleMessage\s+(\w+)\s*\)\s*\{)'
+console_matches=list(re.finditer(console_pat,s))
+if console_matches:
+    for hit in reversed(console_matches):
+        s=s[:hit.end()]+'\n                RuFilmDiagnostics.consoleEvent(MainActivity.this,'+hit.group(2)+');'+s[hit.end():]
+else:
+    chrome_matches=list(re.finditer(r'new\s+(?:android\.webkit\.)?WebChromeClient\s*\(\s*\)\s*\{',s))
+    if len(chrome_matches)==1:
+        hit=chrome_matches[0]
+        s=s[:hit.end()]+'''
+            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage message){
+                RuFilmDiagnostics.consoleEvent(MainActivity.this,message);
+                return super.onConsoleMessage(message);
+            }
+'''+s[hit.end():]
+    else:
+        print("Console callback not installed: WebChromeClient anchor unavailable or ambiguous")
+
 p.write_text(s,encoding="utf-8")
 print("Opt-in diagnostics menu installed.")

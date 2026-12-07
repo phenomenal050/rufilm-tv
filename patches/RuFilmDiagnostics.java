@@ -97,6 +97,43 @@ public final class RuFilmDiagnostics {
         if(!isRecording(c))return;
         record(c,event,"code="+code+" mainFrame="+mainFrame);
     }
+    private static String pageGroup(String url){
+        try{
+            String host=Uri.parse(url).getHost();
+            if("ren.tv".equalsIgnoreCase(host))return "ren_home";
+            if(host!=null&&host.toLowerCase(Locale.ROOT).endsWith(".ren.tv"))return "ren_subdomain";
+        }catch(Exception ignored){}
+        return "other";
+    }
+    static void pageEvent(Context c,String event,String url){
+        if(!isRecording(c))return;
+        record(c,event,"pageGroup="+pageGroup(url)+" mainFrame=true");
+    }
+    static void playStage(Context c,String event,String provider){
+        if(!isRecording(c))return;
+        String group="other";
+        if(provider!=null){
+            String n=provider.trim().toLowerCase(Locale.ROOT);
+            if(n.equals("рен тв")||n.equals("рен-тв")||n.equals("ren tv")||n.equals("ren.tv")||n.equals("рентв"))group="ren";
+            else if(n.equals("vk")||n.equals("ok.ru")||n.equals("alloha")||n.equals("вгтрк"))group="known_other";
+        }
+        record(c,event,"providerGroup="+group);
+    }
+    static void consoleEvent(Context c,android.webkit.ConsoleMessage message){
+        if(!isRecording(c)||message==null)return;
+        android.webkit.ConsoleMessage.MessageLevel level=message.messageLevel();
+        if(level!=android.webkit.ConsoleMessage.MessageLevel.ERROR&&level!=android.webkit.ConsoleMessage.MessageLevel.WARNING)return;
+        String raw=message.message();
+        String msg=raw==null?"":raw.toLowerCase(Locale.ROOT);
+        String kind="other";
+        if(msg.contains("uncaught")||msg.contains("referenceerror")||msg.contains("typeerror")||msg.contains("syntaxerror"))kind="javascript";
+        else if(msg.contains("content security policy"))kind="content_security_policy";
+        else if(msg.contains("cross-origin")||msg.contains("cors"))kind="cross_origin";
+        else if(msg.contains("notallowederror")||msg.contains("autoplay"))kind="autoplay_policy";
+        else if(msg.contains("notsupportederror")||msg.contains("media_err_src_not_supported"))kind="unsupported_media";
+        else if(msg.contains("failed to load resource")||msg.contains("net::err_"))kind="resource";
+        record(c,"WEB_CONSOLE","level="+level.name()+" category="+kind+" sourceGroup="+pageGroup(message.sourceId()));
+    }
     static void sslEvent(Context c,android.net.http.SslError error){
         if(!isRecording(c)||error==null)return;
         int flags=0;
