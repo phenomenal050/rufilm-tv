@@ -577,7 +577,7 @@ methods = r'''
           "var seasons=window.__rfNativeApiSeasons||window.__rfNativeSeasonInventory||seasonList;" +
           "function vkEpisodeCaption(f){try{var n=f;for(var depth=0;n&&n!==root&&depth<5;depth++,n=n.parentNode){var p=n.previousSibling;for(var k=0;p&&k<12;k++,p=p.previousSibling){if(p.nodeType===1&&(p.tagName==='IFRAME'||p.querySelector('iframe')))return '';if(p.nodeType!==1&&p.nodeType!==3)continue;var t=(p.textContent||'').replace(/\\s+/g,' ').trim();if(!t)continue;if(t.length<=100&&/^(?:\\d{1,4}\\s*(?:серия|эпизод)|(?:серия|эпизод)\\s*\\d{1,4})(?:\\s*[:—–-]\\s*.+)?$/i.test(t))return t;return '';}}}catch(e){}return '';}" +
           "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';function vk(f){if(!f)return null;var vals=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src')];for(var j=0;j<vals.length;j++){try{if(!vals[j])continue;var u=new URL(vals[j],location.href);if(u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'&&u.searchParams.get('oid')&&u.searchParams.get('id'))return u;}catch(e){}}return null;}var vku=vk(f);if(vku)u=vku.href;if(!vku&&(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden'))return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
-          "var p=/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/(^|\\.)(vgtrk\\.com|smotrim\\.ru)$/.test(h)?'ВГТРК':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер'))));" +
+          "var p=h==='ren.tv'?'РЕН ТВ':/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/(^|\\.)(vgtrk\\.com|smotrim\\.ru)$/.test(h)?'ВГТРК':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер'))));" +
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',episodeCaption:(p==='VK'||p==='OK.ru'||p==='ВГТРК')?vkEpisodeCaption(f):'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
@@ -1820,6 +1820,16 @@ methods = r'''
         }
         clearCapturedMediaForNativeSelection();
         setNativeSelectedProvider(provider);
+        // A selected official player needs a laid-out WebView. Keep the
+        // existing detail card in front and leave the playback policy intact.
+        if ("РЕН ТВ".equals(provider) && nativeFilmDetailLayer != null &&
+                nativeFilmDetailLayer.getParent() != null &&
+                nativeFilmDetailLayer.getVisibility() == View.VISIBLE &&
+                web.getParent() == nativeFilmDetailLayer.getParent()) {
+            nativeFilmDetailLayer.bringToFront();
+            web.setVisibility(View.VISIBLE);
+            RuFilmDiagnostics.playStage(this,"PLAY_REN_WEBVIEW_VISIBLE",provider);
+        }
         armMxPlayIntent();
         final String js = "(function(idx){try{" +
           "var root=document.querySelector('main')||document.querySelector('article')||document.body;" +
@@ -1830,6 +1840,11 @@ methods = r'''
           "return 'reloaded:'+idx+':autoplay';}catch(e){return 'error:'+String(e);}})("+frameIndex+")";
         web.evaluateJavascript(js, result -> {
             android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SELECTED provider=" + provider + " index=" + frameIndex + " result=" + result);
+            if ("РЕН ТВ".equals(provider)) {
+                RuFilmDiagnostics.playStage(this,
+                    result != null && result.contains("reloaded") ?
+                        "PLAY_REN_FRAME_RELOADED" : "PLAY_REN_FRAME_UNAVAILABLE", provider);
+            }
             if (result == null || !result.contains("reloaded")) {
                 mxPlayIntentUntil = 0L;
                 Toast.makeText(this, "Не удалось запустить выбранный плеер", Toast.LENGTH_LONG).show();
