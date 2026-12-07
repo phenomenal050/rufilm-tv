@@ -17,7 +17,7 @@ methods=r'''
         long bytes=RuFilmDiagnostics.size(this);
         String[] actions={active?"Остановить запись":"Начать новую запись",
             "Сохранить журнал в TXT","Поделиться журналом TXT","Очистить журнал",
-            "О журнале","Передать журнал на ПК"};
+            "О журнале","Передать журнал на ПК","Проверка HTTPS"};
         galleryDialog().setTitle("Диагностика · "+(active?"идёт запись":"остановлена")+" · "+((bytes+1023)/1024)+" КБ")
             .setItems(actions,(dialog,which)->{
                 if(which==0){
@@ -44,7 +44,19 @@ methods=r'''
                         .setMessage("Записываются события WebView (загрузка и коды ошибок) и Media3: состояния, параметры дорожек, декодеры, первый кадр, позиция и коды ошибок. URL, заголовки запросов, cookies, токены и системный Logcat не записываются. Журнал хранится на устройстве, не отправляется автоматически. Максимум 256 КБ. После воспроизведения ошибки остановите запись и сохраните или отправьте TXT.")
                         .setPositiveButton("Закрыть",null).show();
                 }else if(which==5)showDiagnosticLanTransfer();
+                else if(which==6)showHttpsProbe();
             }).setNegativeButton("Закрыть",null).show();
+    }
+
+    private void showHttpsProbe(){
+        if(!RuFilmDiagnostics.isRecording(this)){
+            Toast.makeText(this,"Сначала начните запись диагностики",Toast.LENGTH_LONG).show();
+            return;
+        }
+        galleryDialog().setTitle("Проверка HTTPS")
+            .setMessage("Проверка главной страницы ren.tv стандартным HTTPS-клиентом Android и отдельным WebView. Видео не запускается. Проверка сертификатов не отключается. Результаты сохраняются в локальный журнал.")
+            .setPositiveButton("Проверить",(d,w)->HttpsDiagnosticProbe.show(this))
+            .setNegativeButton("Отмена",null).show();
     }
 
     private void showDiagnosticLanTransfer(){

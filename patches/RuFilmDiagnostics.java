@@ -113,6 +113,9 @@ public final class RuFilmDiagnostics {
                 " validUntil="+(until==null?"unknown":utc.format(until)));
         }catch(Exception ignored){record(c,"WEB_SSL_CERT","available=false");}
     }
+    static void tlsProbeEvent(Context c,String event,String detail){
+        record(c,event,detail);
+    }
     public static Session attach(Context c,ExoPlayer p){
         if(!isRecording(c))return null;
         return new Session(c.getApplicationContext(),p);
