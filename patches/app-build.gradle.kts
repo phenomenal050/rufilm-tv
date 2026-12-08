@@ -11,18 +11,23 @@ val hasStableSigning = !stableKeystorePath.isNullOrBlank() &&
 
 android {
     namespace = "tv.rufilm.app"
-    compileSdk = 35
+    compileSdk = 36
 
     lint {
         disable += "ExpiredTargetSdkVersion"
     }
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     defaultConfig {
-        applicationId = "tv.rufilm.webexperiment"
-        minSdk = 23
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+        applicationId = "tv.rufilm.geckoexperiment"
+        minSdk = 26
         targetSdk = 28
-        versionCode = 376
-        versionName = "4.0.3-web376"
+        versionCode = 377
+        versionName = "4.0.4-gecko377"
     }
 
     if (hasStableSigning) {
@@ -48,6 +53,7 @@ android {
 }
 
 dependencies {
+    implementation("org.mozilla.geckoview:geckoview:161.0.20261130185826")
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.webkit:webkit:1.12.1")
