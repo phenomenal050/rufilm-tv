@@ -637,6 +637,7 @@ public class NativePlayerActivity extends Activity {
                 if (!okAudioHandoff && !vkAudioHandoff && !renPublicMp4 && vkValidationToken.isEmpty()
                         && isServerRequestRejected(error)) {
                     serverRequestRejected = true;
+                    MainActivity.markNativeServerRejected();
                     fallbackToOriginalScheduled = true;
                     syncHandler.removeCallbacksAndMessages(null);
                     assistantHandler.removeCallbacksAndMessages(null);

@@ -431,5 +431,50 @@ s = s.replace(pause_anchor, 'if (web != null) web.onPause();', 1)
 if 'if (web != null) web.onResume();' not in s:
     raise SystemExit("Build368 paired WebView resume missing")
 
+# Build371: explicit foreground/focus transitions and no implicit player resume
+# following a terminal server rejection. No request identity or policy changes.
+import re
+resume=re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)',s)
+pause=re.search(r'((?:public|protected)\s+void\s+onPause\s*\(\s*\)\s*\{)',s)
+if not resume or not pause: raise SystemExit("Build371 lifecycle anchor missing")
+once('    private boolean nativeServerRejectedOnReturn = false;', '''    private boolean nativeServerRejectedOnReturn = false;
+    private boolean nativeUiForeground = false;
+    private boolean nativeRestoreWebFocus = false;
+    private int nativeLifecycleEpoch = 0;''')
+resume=re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)',s)
+s=s[:resume.end()]+'''
+        nativeUiForeground = true;
+        nativeLifecycleEpoch++;
+        final int nativeResumeEpoch = nativeLifecycleEpoch;
+        final boolean nativeResumeDenied = nativeServerRejectedOnReturn;
+        if (nativeRestoreWebFocus && web != null && web.isShown()) web.requestFocus();
+        nativeRestoreWebFocus = false;
+        android.util.Log.i("RuFilmTV-DIAG", "WEBVIEW371_FOREGROUND denied="+nativeResumeDenied);
+'''+s[resume.end():]
+pause=re.search(r'((?:public|protected)\s+void\s+onPause\s*\(\s*\)\s*\{)',s)
+s=s[:pause.end()]+'''
+        nativeUiForeground = false;
+        nativeLifecycleEpoch++;
+        nativeRestoreWebFocus = web != null && web.hasFocus();
+        if (nativeRestoreWebFocus) web.clearFocus();
+        android.util.Log.i("RuFilmTV-DIAG", "WEBVIEW371_BACKGROUND");
+'''+s[pause.end():]
+once('        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());','''        if (!nativeResumeDenied) syncOriginalPlayback(0L, false);
+        else android.util.Log.i("RuFilmTV-DIAG", "MAIN_SERVER_DENIAL automaticResume=false");
+        nativeServerRejectedOnReturn = false;
+        applyAudioSyncOffset(getAudioSyncOffsetMs());''')
+once('''        if (returningFromNativePlayer && web != null && !"VK".equalsIgnoreCase(nativeSelectedProvider)) {
+            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);
+            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);
+        }''','''        if (!nativeResumeDenied && returningFromNativePlayer && web != null && !"VK".equalsIgnoreCase(nativeSelectedProvider)) {
+            web.postDelayed(() -> {
+                if (nativeUiForeground && nativeLifecycleEpoch == nativeResumeEpoch && !nativePlayerLaunching)
+                    syncOriginalPlayback(0L, false);
+            }, 350L);
+            web.postDelayed(() -> {
+                if (nativeUiForeground && nativeLifecycleEpoch == nativeResumeEpoch && !nativePlayerLaunching)
+                    syncOriginalPlayback(0L, false);
+            }, 1100L);
+        }''')
 p.write_text(s,encoding="utf-8")
 print("Opt-in diagnostics menu installed; thread and diagnostic-scope guards passed.")

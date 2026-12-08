@@ -373,7 +373,7 @@ jobs:
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           mkdir -p "$RUNNER_TEMP/native-error-release"
-          cp "$APK" "$RUNNER_TEMP/native-error-release/RuFilmTV-Native-Build370.apk"
+          cp "$APK" "$RUNNER_TEMP/native-error-release/RuFilmTV-Native-Build371.apk"
           cd "$RUNNER_TEMP/native-error-release"
-          sha256sum RuFilmTV-Native-Build370.apk > RuFilmTV-Native-Build370.apk.sha256
-          gh release create native-error-build370 RuFilmTV-Native-Build370.apk RuFilmTV-Native-Build370.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Native Build370 server-error handling" --notes "Stops generic Media3 attempts on 401/403/429; no bypass or request changes. Reduces sensitive diagnostic logging. No update channel promotion. Playback compatibility not verified." --prerelease
+          sha256sum RuFilmTV-Native-Build371.apk > RuFilmTV-Native-Build371.apk.sha256
+          gh release create native-error-build371 RuFilmTV-Native-Build371.apk RuFilmTV-Native-Build371.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Native Build371 server-error handling" --notes "Adds explicit WebView foreground/focus lifecycle and suppresses automatic resume after a server rejection. No bypass or request changes. Reduces sensitive diagnostic logging. No update channel promotion. Playback compatibility not verified." --prerelease

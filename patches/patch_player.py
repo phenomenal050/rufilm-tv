@@ -1151,11 +1151,23 @@ bridge_fields = '''
             } catch (Exception e) { return "{}"; }
         }
     }
+    private boolean nativeServerRejectedOnReturn = false;
+    public static void markNativeServerRejected() {
+        MainActivity a = rufilmActiveInstance;
+        if (a == null || a.isFinishing() || a.isDestroyed()) return;
+        a.runOnUiThread(() -> {
+            a.nativeServerRejectedOnReturn = true;
+            if (a.web != null) a.web.stopLoading();
+            android.util.Log.w("RuFilmTV-DIAG", "MAIN_SERVER_DENIAL pending=true");
+        });
+    }
     public static void syncOriginalPlayback(long positionMs, boolean nativeActive) {
         MainActivity a = rufilmActiveInstance;
         if (a == null || a.web == null) return;
         final long syncPositionMs = positionMs;
         a.runOnUiThread(() -> {
+            if (a.isFinishing() || a.isDestroyed() || a.web == null ||
+                    a.nativeServerRejectedOnReturn) return;
             if ("OK.ru".equalsIgnoreCase(a.nativeSelectedProvider) &&
                     !a.nativeOkDashSelectionToken.isEmpty() &&
                     java.util.Objects.equals(a.nativeOkDashSelectionPage, a.web.getUrl())) {
