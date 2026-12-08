@@ -29,6 +29,10 @@ public final class MainActivity extends Activity {
     private LinearLayout main;
     private EditText address;
     private View fullscreen;
+    private WebView popup;
+    private android.app.Dialog popupDialog;
+    private int priorSystemUi;
+    private boolean priorKeepScreenOn;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private void event(String s) { Log.i(TAG, s); }
@@ -85,6 +89,80 @@ public final class MainActivity extends Activity {
             web.loadDataWithBaseURL(null,out.toString("UTF-8"),"text/html","UTF-8",null);
         }catch(java.io.IOException e){event("LOCAL_ASSET_ERROR");Toast.makeText(this,"Нет контрольного файла",Toast.LENGTH_LONG).show();}
     }
+    private boolean allowedHttps(Uri uri) {
+        return uri != null && "https".equalsIgnoreCase(uri.getScheme())
+                && uri.getHost() != null && uri.getUserInfo() == null;
+    }
+    private void configureWebView(WebView view, boolean multipleWindows) {
+        WebSettings settings = view.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setSupportMultipleWindows(multipleWindows);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(true);
+        if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
+    }
+    private void closePopup() {
+        WebView old = popup;
+        android.app.Dialog dialog = popupDialog;
+        popup = null; popupDialog = null;
+        if (dialog != null) { dialog.setOnDismissListener(null); dialog.dismiss(); }
+        if (old != null) {
+            old.stopLoading();
+            if (old.getParent() instanceof ViewGroup) ((ViewGroup) old.getParent()).removeView(old);
+            old.destroy();
+            event("WINDOW_CLOSE" + context());
+        }
+    }
+    private boolean openUserWindow(WebView source, boolean userGesture, android.os.Message resultMsg) {
+        if (!userGesture || source != web || popup != null || fullscreen != null || resultMsg == null ||
+                !(resultMsg.obj instanceof WebView.WebViewTransport)) {
+            event("WINDOW_DECLINED" + context()); return false;
+        }
+        popup = new WebView(this);
+        configureWebView(popup, false);
+        popup.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !allowedHttps(request.getUrl());
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return !allowedHttps(Uri.parse(url));
+            }
+            @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.cancel(); event("WINDOW_SSL_ERROR" + context());
+            }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                closePopup(); return true;
+            }
+        });
+        popup.setWebChromeClient(new WebChromeClient() {
+            @Override public void onCloseWindow(WebView window) { closePopup(); }
+        });
+        popupDialog = new android.app.Dialog(this);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        Button close = new Button(this);
+        close.setText("Закрыть окно");
+        close.setOnClickListener(v -> closePopup());
+        layout.addView(close, new LinearLayout.LayoutParams(-1,-2));
+        layout.addView(popup, new LinearLayout.LayoutParams(-1,0,1));
+        popupDialog.setContentView(layout);
+        popupDialog.setOnDismissListener(d -> closePopup());
+        popupDialog.show();
+        if (popupDialog.getWindow() != null) popupDialog.getWindow().setLayout(-1,-1);
+        ((WebView.WebViewTransport) resultMsg.obj).setWebView(popup);
+        resultMsg.sendToTarget();
+        event("WINDOW_OPEN_USER_GESTURE" + context());
+        return true;
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
@@ -99,7 +177,7 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        TextView title=new TextView(this); title.setText("WebView Test 1.2 · независимая диагностика");
+        TextView title=new TextView(this); title.setText("WebView Test 1.3 · браузерная совместимость");
         title.setTextSize(18); title.setPadding(dp(10),dp(8),dp(10),dp(4)); main.addView(title);
         LinearLayout bar = new LinearLayout(this);
         Button mp4 = new Button(this); mp4.setText("MP4");
@@ -113,22 +191,16 @@ public final class MainActivity extends Activity {
         Button open=new Button(this); open.setText("Открыть");
         input.addView(address,new LinearLayout.LayoutParams(0,-2,1)); input.addView(open,new LinearLayout.LayoutParams(-2,-2)); main.addView(input);
         web=new WebView(this); main.addView(web,new LinearLayout.LayoutParams(-1,0,1));
-        WebSettings settings=web.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setMediaPlaybackRequiresUserGesture(true);
-        settings.setSupportMultipleWindows(false);
+        configureWebView(web, true);
         WebView.setWebContentsDebuggingEnabled(false);
-        if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
+        event("BROWSER_CONFIG hardware="+web.isHardwareAccelerated()+" layer="+web.getLayerType()+" multiWindow=true viewport=true");
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){
-                if (!"https".equalsIgnoreCase(request.getUrl().getScheme())) { event("NAVIGATION_BLOCKED_NON_HTTPS"); return true; }
+                if (!allowedHttps(request.getUrl())) { event("NAVIGATION_BLOCKED_NON_HTTPS"); return true; }
                 return false;
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return !"https".equalsIgnoreCase(Uri.parse(url).getScheme());
+                return !allowedHttps(Uri.parse(url));
             }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
                 pageSeq++;
@@ -139,6 +211,7 @@ public final class MainActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail) {
                 event("RENDER_GONE crashed="+detail.didCrash()+context());
                 closeFullscreen();
+                closePopup();
                 if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);
                 if(web==view)web=null;
                 view.destroy();
@@ -169,10 +242,21 @@ public final class MainActivity extends Activity {
                 if(m.messageLevel()==ConsoleMessage.MessageLevel.ERROR||m.messageLevel()==ConsoleMessage.MessageLevel.WARNING||kind.startsWith("public_mp4_"))event("CONSOLE level="+m.messageLevel()+" category="+kind+context());
                 return true;
             }
+            @Override public boolean onCreateWindow(WebView source, boolean dialog, boolean userGesture, android.os.Message resultMsg) {
+                return openUserWindow(source, userGesture, resultMsg);
+            }
             @Override public void onShowCustomView(View view, CustomViewCallback cb){
-                if(fullscreen!=null){cb.onCustomViewHidden();return;}
-                fullscreen=view; fullscreenCallback=cb; main.setVisibility(View.GONE);
-                root.addView(view,new FrameLayout.LayoutParams(-1,-1)); event("FULLSCREEN_ENTER");
+                if(fullscreen!=null || view.getParent()!=null){cb.onCustomViewHidden();return;}
+                fullscreen=view; fullscreenCallback=cb;
+                View decor=getWindow().getDecorView();
+                priorSystemUi=decor.getSystemUiVisibility();
+                priorKeepScreenOn=(getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)!=0;
+                getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                decor.setSystemUiVisibility(priorSystemUi | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                fullscreen.setBackgroundColor(Color.BLACK);
+                root.addView(view,new FrameLayout.LayoutParams(-1,-1));
+                view.setFocusableInTouchMode(true); view.requestFocus();
+                event("FULLSCREEN_ENTER"+context());
             }
             @Override public void onHideCustomView(){closeFullscreen();}
         });
@@ -197,12 +281,15 @@ public final class MainActivity extends Activity {
     }
     private void closeFullscreen(){
         if(fullscreen==null)return;
-        root.removeView(fullscreen);fullscreen=null;main.setVisibility(View.VISIBLE);
+        root.removeView(fullscreen);fullscreen=null;
+        getWindow().getDecorView().setSystemUiVisibility(priorSystemUi);
+        if(!priorKeepScreenOn)getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(web!=null)web.requestFocus();
         WebChromeClient.CustomViewCallback cb=fullscreenCallback;fullscreenCallback=null;
         if(cb!=null)cb.onCustomViewHidden();event("FULLSCREEN_EXIT");
     }
-    @Override public void onBackPressed(){if(fullscreen!=null)closeFullscreen();else if(web.canGoBack())web.goBack();else super.onBackPressed();}
-    @Override protected void onPause(){if(web!=null)web.onPause();event("ACTIVITY_PAUSE"+context());super.onPause();}
-    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();event("ACTIVITY_RESUME"+context());}
-    @Override protected void onDestroy(){closeFullscreen();if(web!=null){web.stopLoading();((ViewGroup)web.getParent()).removeView(web);web.destroy();web=null;}event("STOP");super.onDestroy();}
+    @Override public void onBackPressed(){if(fullscreen!=null)closeFullscreen();else if(popup!=null)closePopup();else if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
+    @Override protected void onPause(){if(web!=null)web.onPause();if(popup!=null)popup.onPause();event("ACTIVITY_PAUSE"+context());super.onPause();}
+    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();if(popup!=null)popup.onResume();event("ACTIVITY_RESUME"+context());}
+    @Override protected void onDestroy(){closeFullscreen();closePopup();if(web!=null){web.stopLoading();((ViewGroup)web.getParent()).removeView(web);web.destroy();web=null;}event("STOP");super.onDestroy();}
 }

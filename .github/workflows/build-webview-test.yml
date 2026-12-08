@@ -35,16 +35,16 @@ jobs:
       - name: Verify and package
         run: |
           mkdir -p dist
-          cp webview-test/app/build/outputs/apk/debug/app-debug.apk dist/WebView-Test-1.2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify dist/WebView-Test-1.2.apk
+          cp webview-test/app/build/outputs/apk/debug/app-debug.apk dist/WebView-Test-1.3.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify dist/WebView-Test-1.3.apk
           cd dist
-          sha256sum WebView-Test-1.2.apk > WebView-Test-1.2.apk.sha256
+          sha256sum WebView-Test-1.3.apk > WebView-Test-1.3.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: WebView-Test-1.2
+          name: WebView-Test-1.3
           path: dist/
       - name: Publish standalone test prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create webview-test-v1.2 dist/* --target "$GITHUB_SHA" --title "WebView Test 1.2 (diagnostics only)" --notes "Separate debug-signed diagnostic app. No RuFilmTV update channel changes." --prerelease
+          gh release create webview-test-v1.3 dist/* --target "$GITHUB_SHA" --title "WebView Test 1.3 (browser compatibility)" --notes "Separate debug-signed diagnostic app. No RuFilmTV update channel changes." --prerelease
