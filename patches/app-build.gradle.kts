@@ -53,7 +53,7 @@ android {
 }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview:161.0.20261130185826")
+    implementation("org.mozilla.geckoview:geckoview:150.0.20260511200624")
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.webkit:webkit:1.12.1")
