@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'experiment/native-browser-architecture', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -54,7 +54,7 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Align Android Gradle plugin for compileSdk 36 (isolated Media3 experiment)
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1'
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/native-browser-architecture'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -127,6 +127,8 @@ jobs:
           python3 patches/gallery_luxe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_luxe_refine.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/diagnostics_menu.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          install -D patches/BrowserActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/BrowserActivity.java
+          python3 patches/install_browser_activity.py
       - name: Remove obsolete offline codec diagnostic assets
         run: rm -rf rufilm-tv-2.9/app/src/main/assets/rf-codec-test
       - name: Prepare pinned independent Opus decoder
@@ -233,7 +235,7 @@ jobs:
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "APK_ARTIFACT_NAME=RuFilmTV-Native-$VERSION_NAME-APK" >> "$GITHUB_ENV"
       - name: Verify resolved Media3 runtime dependencies
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1'
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/native-browser-architecture'
         working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
@@ -268,7 +270,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish Native test build to the in-app updater
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1' && github.ref != 'refs/heads/experiment/native-browser-architecture'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -364,3 +366,16 @@ jobs:
           git add release-metadata/test-channel.json
           git commit -m "Publish verified Media3 build ${APP_VERSION_CODE} to test updater"
           git push origin HEAD:experiment/native-tv
+
+      - name: Publish isolated in-app browser experiment (no updater changes)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/native-browser-architecture'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
+          mkdir -p "$RUNNER_TEMP/browser-release"
+          cp "$APK" "$RUNNER_TEMP/browser-release/RuFilmTV-Native-Browser-Build369.apk"
+          cd "$RUNNER_TEMP/browser-release"
+          sha256sum RuFilmTV-Native-Browser-Build369.apk > RuFilmTV-Native-Browser-Build369.apk.sha256
+          gh release create native-browser-build369 RuFilmTV-Native-Browser-Build369.apk RuFilmTV-Native-Browser-Build369.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Native browser experiment Build369" --notes "Separate opt-in browser screen for authorized HTTPS sources, standard security policies. Existing providers and updater pointer unchanged. Playback compatibility not verified." --prerelease

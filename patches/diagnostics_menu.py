@@ -8,8 +8,8 @@ def once(a,b):
     global s
     if s.count(a)!=1: raise SystemExit("Diagnostics anchor missing or ambiguous: "+a[:100])
     s=s.replace(a,b,1)
-once('"Во весь экран Media3", "Оформление приложения"};', '"Во весь экран Media3", "Оформление приложения", "Диагностика"};')
-once('            else if (which == 7) showLauncherAppearance();','            else if (which == 7) showLauncherAppearance();\n            else if (which == 8) showLocalDiagnostics();')
+once('"Во весь экран Media3", "Оформление приложения"};', '"Во весь экран Media3", "Оформление приложения", "Диагностика", "Встроенный браузер"};')
+once('            else if (which == 7) showLauncherAppearance();','            else if (which == 7) showLauncherAppearance();\n            else if (which == 8) showLocalDiagnostics();\n            else if (which == 9) startActivity(new android.content.Intent(this, BrowserActivity.class));')
 once('        AppUpdateManager.onActivityResult(this, requestCode, resultCode);','        if (RuFilmDiagnostics.handleExportResult(this, requestCode, resultCode, data)) return;\n        AppUpdateManager.onActivityResult(this, requestCode, resultCode);')
 methods=r'''
     private void showLocalDiagnostics() {
