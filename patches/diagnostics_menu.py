@@ -17,7 +17,7 @@ methods=r'''
         long bytes=RuFilmDiagnostics.size(this);
         String[] actions={active?"Остановить запись":"Начать новую запись",
             "Сохранить журнал в TXT","Поделиться журналом TXT","Очистить журнал",
-            "О журнале","Передать журнал на ПК","Проверка HTTPS"};
+            "О журнале","Передать журнал на ПК","Проверка HTTPS","Стандартный User-Agent (тест)"};
         galleryDialog().setTitle("Диагностика · "+(active?"идёт запись":"остановлена")+" · "+((bytes+1023)/1024)+" КБ")
             .setItems(actions,(dialog,which)->{
                 if(which==0){
@@ -45,7 +45,27 @@ methods=r'''
                         .setPositiveButton("Закрыть",null).show();
                 }else if(which==5)showDiagnosticLanTransfer();
                 else if(which==6)showHttpsProbe();
+                else if(which==7)showStandardWebViewAgentTest();
             }).setNegativeButton("Закрыть",null).show();
+    }
+
+    private void showStandardWebViewAgentTest(){
+        if(web==null || nativePlayerLaunching || isFinishing() || isDestroyed()) return;
+        galleryDialog().setTitle("Стандартный User-Agent WebView")
+            .setMessage("На текущий сеанс вернуть штатный User-Agent Android WebView и обновить страницу. Другие настройки, проверка сертификатов, cookies и фильтры не меняются. После полного перезапуска приложения тест завершается.")
+            .setPositiveButton("Проверить",(dialog,which)->{
+                if(web==null || nativePlayerLaunching || isFinishing() || isDestroyed()) return;
+                try{
+                    web.getSettings().setUserAgentString(null);
+                    cachedWebViewUserAgent=web.getSettings().getUserAgentString();
+                    RuFilmDiagnostics.playStage(MainActivity.this,"WEBVIEW_STANDARD_UA_APPLIED",null);
+                    android.util.Log.i("RuFilmTV-DIAG","WEBVIEW_STANDARD_UA_APPLIED");
+                    Toast.makeText(this,"Стандартный User-Agent установлен. Откройте страницу заново.",Toast.LENGTH_LONG).show();
+                }catch(Exception e){
+                    RuFilmDiagnostics.playStage(MainActivity.this,"WEBVIEW_STANDARD_UA_FAILED",null);
+                    Toast.makeText(this,"Не удалось применить стандартный User-Agent",Toast.LENGTH_LONG).show();
+                }
+            }).setNegativeButton("Отмена",null).show();
     }
 
     private void showHttpsProbe(){
@@ -88,6 +108,12 @@ methods=r'''
 
     private void startLocalDiagnostics(){
         boolean success=RuFilmDiagnostics.start(this);
+        if(success && web!=null){
+            try{
+                boolean standard=android.webkit.WebSettings.getDefaultUserAgent(this).equals(web.getSettings().getUserAgentString());
+                RuFilmDiagnostics.playStage(this,standard?"WEBVIEW_UA_STANDARD":"WEBVIEW_UA_CUSTOM",null);
+            }catch(Exception ignored){}
+        }
         Toast.makeText(this,success?"Запись начата. Воспроизведите ошибку и вернитесь в диагностику.":"Не удалось начать запись",Toast.LENGTH_LONG).show();
     }
 
