@@ -130,6 +130,7 @@ jobs:
           grep -F 'refreshButton=button("↻",false)' "$SRC"
           grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
           grep -F 'WebEngineCheck.show(MainActivity.this, web)' "$SRC"
+          python3 patches/web_original_only.py "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
@@ -168,8 +169,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/web374"
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/web374/RuFilmTV-WebView-Build374.apk"
-          cd "$RUNNER_TEMP/web374"
-          sha256sum RuFilmTV-WebView-Build374.apk > RuFilmTV-WebView-Build374.apk.sha256
-          gh release create webview-build374 RuFilmTV-WebView-Build374.apk RuFilmTV-WebView-Build374.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 WebView experiment 374" --notes "Separate application ID; original 4.0.0 interface; offline WebView capability check; no provider network or access policy changes; no native interface changes. Not promoted to update channel. Playback not verified." --prerelease
+          mkdir -p "$RUNNER_TEMP/web375"
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/web375/RuFilmTV-WebView-Build375.apk"
+          cd "$RUNNER_TEMP/web375"
+          sha256sum RuFilmTV-WebView-Build375.apk > RuFilmTV-WebView-Build375.apk.sha256
+          gh release create webview-build375 RuFilmTV-WebView-Build375.apk RuFilmTV-WebView-Build375.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 WebView experiment 375" --notes "Original WebView-only experiment: disable media capture registration and callbacks, prevent Media3 handoff, disable remote inspection, add aggregate HTTP/resource error diagnostics without URLs or headers. No changes to server access, identity, TLS or CORS policy. Not promoted to update channel. Playback not verified." --prerelease

@@ -21,8 +21,8 @@ android {
         applicationId = "tv.rufilm.webexperiment"
         minSdk = 23
         targetSdk = 28
-        versionCode = 374
-        versionName = "4.0.1-web374"
+        versionCode = 375
+        versionName = "4.0.2-web375"
     }
 
     if (hasStableSigning) {
