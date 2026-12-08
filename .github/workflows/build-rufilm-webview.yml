@@ -1,0 +1,46 @@
+name: Build RuFilmTV WebView
+on:
+  push:
+    branches: ['experiment/rufilm-webview']
+    paths:
+      - 'rufilm-webview/**'
+      - '.github/workflows/build-rufilm-webview.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.ref == 'refs/heads/experiment/rufilm-webview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build independent APK
+        working-directory: rufilm-webview
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK and digest
+        run: |
+          mkdir -p dist
+          cp rufilm-webview/app/build/outputs/apk/debug/app-debug.apk dist/RuFilmTV-WebView-1.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify dist/RuFilmTV-WebView-1.0.apk
+          cd dist
+          sha256sum RuFilmTV-WebView-1.0.apk > RuFilmTV-WebView-1.0.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuFilmTV-WebView-1.0
+          path: dist/
+      - name: Publish independent prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create rufilm-webview-v1.0 dist/* --target "$GITHUB_SHA" --title "RuFilmTV WebView 1.0" --notes "Independent debug-signed WebView experiment. Native and stable update channels unchanged." --prerelease
