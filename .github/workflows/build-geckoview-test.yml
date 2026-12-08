@@ -1,0 +1,58 @@
+name: Build RuFilm Gecko Test
+on:
+  push:
+    branches: ['experiment/geckoview-test']
+    paths:
+      - 'geckoview-test/**'
+      - '.github/workflows/build-geckoview-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.ref == 'refs/heads/experiment/geckoview-test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build both independent ABI APKs
+        working-directory: geckoview-test
+        run: gradle --no-daemon :app:assembleArm32Debug :app:assembleArm64Debug
+      - name: Verify signature and native ABI separation
+        run: |
+          mkdir -p dist
+          cp geckoview-test/app/build/outputs/apk/arm32/debug/app-arm32-debug.apk dist/RuFilm-Gecko-Test-1.0-arm32.apk
+          cp geckoview-test/app/build/outputs/apk/arm64/debug/app-arm64-debug.apk dist/RuFilm-Gecko-Test-1.0-arm64.apk
+          for file in dist/*.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$file"
+          done
+          python - <<'PY'
+          import zipfile, pathlib
+          for tag,abi in [('arm32','armeabi-v7a'),('arm64','arm64-v8a')]:
+              p=pathlib.Path(f'dist/RuFilm-Gecko-Test-1.0-{tag}.apk')
+              with zipfile.ZipFile(p) as z:
+                  abis={n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}
+                  assert abis=={abi},(p,abis)
+              print(p,p.stat().st_size,abis)
+          PY
+          cd dist
+          sha256sum *.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuFilm-Gecko-Test-1.0
+          path: dist/
+      - name: Publish independent prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create geckoview-test-v1.0 dist/* --target "$GITHUB_SHA" --title "RuFilm Gecko Test 1.0" --notes "Separate ARM32 and ARM64 APKs. No change to existing update channels." --prerelease
