@@ -21,10 +21,10 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-37 build-tools;36.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.13'
+          gradle-version: '9.4.1'
       - name: Build both independent ABI APKs
         working-directory: geckoview-test
         run: gradle --no-daemon :app:assembleArm32Debug :app:assembleArm64Debug
@@ -34,7 +34,7 @@ jobs:
           cp geckoview-test/app/build/outputs/apk/arm32/debug/app-arm32-debug.apk dist/RuFilm-Gecko-Test-1.0-arm32.apk
           cp geckoview-test/app/build/outputs/apk/arm64/debug/app-arm64-debug.apk dist/RuFilm-Gecko-Test-1.0-arm64.apk
           for file in dist/*.apk; do
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$file"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$file"
           done
           python - <<'PY'
           import zipfile, pathlib
