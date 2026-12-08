@@ -1,7 +1,7 @@
-plugins { id 'com.android.application' version '8.13.2' }
+plugins { id 'com.android.application' version '9.2.1' }
 android {
     namespace 'tv.rufilm.geckotest'
-    compileSdk 36
+    compileSdk 37
     defaultConfig {
         applicationId 'tv.rufilm.geckotest'
         minSdk 26
