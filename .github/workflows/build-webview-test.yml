@@ -24,22 +24,27 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Generate and verify original local H264 AAC test
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          bash webview-test/generate-av-test.sh
       - name: Build independent diagnostic APK
         working-directory: webview-test
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify and package
         run: |
           mkdir -p dist
-          cp webview-test/app/build/outputs/apk/debug/app-debug.apk dist/WebView-Test-1.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify dist/WebView-Test-1.0.apk
+          cp webview-test/app/build/outputs/apk/debug/app-debug.apk dist/WebView-Test-1.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify dist/WebView-Test-1.1.apk
           cd dist
-          sha256sum WebView-Test-1.0.apk > WebView-Test-1.0.apk.sha256
+          sha256sum WebView-Test-1.1.apk > WebView-Test-1.1.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: WebView-Test-1.0
+          name: WebView-Test-1.1
           path: dist/
       - name: Publish standalone test prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create webview-test-v1.0 dist/* --target "$GITHUB_SHA" --title "WebView Test 1.0 (diagnostics only)" --notes "Separate debug-signed diagnostic app. No RuFilmTV update channel changes." --prerelease
+          gh release create webview-test-v1.1 dist/* --target "$GITHUB_SHA" --title "WebView Test 1.1 (diagnostics only)" --notes "Separate debug-signed diagnostic app. No RuFilmTV update channel changes." --prerelease

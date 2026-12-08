@@ -14,6 +14,10 @@ import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.*;
 import java.util.Locale;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import android.media.AudioManager;
+import android.media.MediaCodecList;
 
 public final class MainActivity extends Activity {
     private static final String TAG = "WVTest";
@@ -25,8 +29,33 @@ public final class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private void event(String s) { Log.i(TAG, s); }
+    private void audioSnapshot(String reason) {
+        AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);
+        if(am==null)return;
+        event("AUDIO_SYSTEM reason="+reason+" mediaVolume="+am.getStreamVolume(AudioManager.STREAM_MUSIC)+"/"+am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)+" muted="+am.isStreamMute(AudioManager.STREAM_MUSIC)+" systemMusicActive="+am.isMusicActive());
+    }
+    private void listAacDecoders() {
+        try {
+            int count=0;
+            for(android.media.MediaCodecInfo info:new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()){
+                if(info.isEncoder())continue;
+                for(String type:info.getSupportedTypes())if("audio/mp4a-latm".equalsIgnoreCase(type)){event("AAC_DECODER_AVAILABLE name="+info.getName());count++;break;}
+            }
+            event("AAC_DECODER_COUNT "+count);
+        }catch(RuntimeException e){event("AAC_DECODER_QUERY_ERROR");}
+    }
+    private void openLocalAv() {
+        event("CONTROL_LOCAL_AV");
+        audioSnapshot("open");listAacDecoders();
+        try(InputStream in=getAssets().open("av-control.html");ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] b=new byte[8192];int n;
+            while((n=in.read(b))!=-1)out.write(b,0,n);
+            web.loadDataWithBaseURL(null,out.toString("UTF-8"),"text/html","UTF-8",null);
+        }catch(java.io.IOException e){event("LOCAL_ASSET_ERROR");Toast.makeText(this,"Нет контрольного файла",Toast.LENGTH_LONG).show();}
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         root = new FrameLayout(this);
         main = new LinearLayout(this); main.setOrientation(LinearLayout.VERTICAL);
         root.addView(main, new FrameLayout.LayoutParams(-1,-1));
@@ -38,13 +67,14 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        TextView title=new TextView(this); title.setText("WebView Test 1.0 · независимая диагностика");
+        TextView title=new TextView(this); title.setText("WebView Test 1.1 · независимая диагностика");
         title.setTextSize(18); title.setPadding(dp(10),dp(8),dp(10),dp(4)); main.addView(title);
         LinearLayout bar = new LinearLayout(this);
         Button mp4 = new Button(this); mp4.setText("MP4");
         Button hls = new Button(this); hls.setText("HLS.js");
         Button back = new Button(this); back.setText("Назад");
         bar.addView(mp4,new LinearLayout.LayoutParams(0,-2,1)); bar.addView(hls,new LinearLayout.LayoutParams(0,-2,1)); bar.addView(back,new LinearLayout.LayoutParams(0,-2,1)); main.addView(bar);
+        Button av = new Button(this); av.setText("Локальный MP4 + AAC (звук)"); main.addView(av); av.setOnClickListener(v->openLocalAv());
         LinearLayout input = new LinearLayout(this);
         address=new EditText(this); address.setSingleLine(true); address.setHint("HTTPS-адрес разрешённого тестового сайта");
         address.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
@@ -90,6 +120,7 @@ public final class MainActivity extends Activity {
                 else if(raw.contains("notallowederror")||raw.contains("autoplay"))kind="autoplay_policy";
                 else if(raw.contains("failed to load resource")||raw.contains("net::err_"))kind="resource";
                 else if(raw.equals("public_mp4_playing")||raw.equals("public_mp4_error"))kind=raw;
+                if(raw.matches("local_av_(playing|paused|ended|error|advancing|muted|unmuted|volume_zero|volume_nonzero)")){event("LOCAL_AV_EVENT "+raw);audioSnapshot(raw);return true;}
                 if(m.messageLevel()==ConsoleMessage.MessageLevel.ERROR||m.messageLevel()==ConsoleMessage.MessageLevel.WARNING||kind.startsWith("public_mp4_"))event("CONSOLE level="+m.messageLevel()+" category="+kind);
                 return true;
             }
@@ -114,6 +145,7 @@ public final class MainActivity extends Activity {
             if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null){Toast.makeText(this,"Введите HTTPS-адрес",Toast.LENGTH_SHORT).show();return;}
             event("AUTHORIZED_PAGE_OPEN");web.loadUrl(value);web.requestFocus();
         });
+        audioSnapshot("start");
         mp4.requestFocus();
     }
     private void closeFullscreen(){
