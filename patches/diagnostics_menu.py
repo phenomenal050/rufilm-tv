@@ -17,7 +17,7 @@ methods=r'''
         long bytes=RuFilmDiagnostics.size(this);
         String[] actions={active?"Остановить запись":"Начать новую запись",
             "Сохранить журнал в TXT","Поделиться журналом TXT","Очистить журнал",
-            "О журнале","Передать журнал на ПК","Проверка HTTPS","Стандартный User-Agent (тест)"};
+            "О журнале","Передать журнал на ПК","Проверка HTTPS","Стандартный User-Agent (тест)","Чистый WebView (тест)"};
         galleryDialog().setTitle("Диагностика · "+(active?"идёт запись":"остановлена")+" · "+((bytes+1023)/1024)+" КБ")
             .setItems(actions,(dialog,which)->{
                 if(which==0){
@@ -46,7 +46,99 @@ methods=r'''
                 }else if(which==5)showDiagnosticLanTransfer();
                 else if(which==6)showHttpsProbe();
                 else if(which==7)showStandardWebViewAgentTest();
+                else if(which==8)showCleanWebViewTest();
             }).setNegativeButton("Закрыть",null).show();
+    }
+
+    private void showCleanWebViewTest(){
+        if(isFinishing() || isDestroyed()) return;
+        if(!RuFilmDiagnostics.isRecording(this)){
+            Toast.makeText(this,"Сначала начните запись диагностики",Toast.LENGTH_LONG).show();
+            return;
+        }
+        final android.widget.EditText address=new android.widget.EditText(this);
+        address.setSingleLine(true);
+        address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        address.setHint("https://...");
+        galleryDialog().setTitle("Чистый WebView")
+            .setMessage("Контрольный ролик MDN или разрешённая HTTPS-страница. Отдельный WebView без перехвата ресурсов, пользовательских скриптов и передачи в Media3. Общие cookies и кэш приложения сохраняются. Запустите видео вручную.")
+            .setView(address)
+            .setPositiveButton("Открыть страницу",(di,w)->{
+                String value=address.getText().toString().trim();
+                android.net.Uri uri=android.net.Uri.parse(value);
+                if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null){
+                    Toast.makeText(this,"Нужна HTTPS-страница без учётных данных в адресе",Toast.LENGTH_LONG).show();
+                    return;
+                }
+                openCleanWebViewTest(value);
+            })
+            .setNeutralButton("Контрольный MP4",(di,w)->openCleanWebViewTest(null))
+            .setNegativeButton("Отмена",null).show();
+    }
+
+    private void openCleanWebViewTest(String address){
+        if(isFinishing()||isDestroyed())return;
+        final android.webkit.WebView probe=new android.webkit.WebView(this);
+        android.webkit.WebSettings settings=probe.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        probe.setFocusable(true);
+        probe.setFocusableInTouchMode(true);
+        final android.app.Dialog panel=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);
+        android.widget.LinearLayout content=new android.widget.LinearLayout(this);
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.widget.Button close=new android.widget.Button(this);
+        close.setText("Закрыть тест");
+        close.setOnClickListener(v->panel.dismiss());
+        content.addView(close,new android.widget.LinearLayout.LayoutParams(-1,-2));
+        content.addView(probe,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+        panel.setContentView(content);
+        probe.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request){
+                return !"https".equalsIgnoreCase(request.getUrl().getScheme());
+            }
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,String url){
+                return !"https".equalsIgnoreCase(android.net.Uri.parse(url).getScheme());
+            }
+            @Override public void onPageFinished(android.webkit.WebView view,String url){
+                RuFilmDiagnostics.pageEvent(MainActivity.this,"CLEAN_WEBVIEW_PAGE_FINISH",url);
+            }
+            @Override public void onReceivedHttpError(android.webkit.WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse response){
+                RuFilmDiagnostics.webEvent(MainActivity.this,"CLEAN_WEBVIEW_HTTP_ERROR",response.getStatusCode(),request.isForMainFrame());
+                super.onReceivedHttpError(view,request,response);
+            }
+            @Override public void onReceivedError(android.webkit.WebView view,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error){
+                RuFilmDiagnostics.webEvent(MainActivity.this,"CLEAN_WEBVIEW_RESOURCE_ERROR",error.getErrorCode(),request.isForMainFrame());
+                super.onReceivedError(view,request,error);
+            }
+            @Override public void onReceivedSslError(android.webkit.WebView view,android.webkit.SslErrorHandler handler,android.net.http.SslError error){
+                RuFilmDiagnostics.webEvent(MainActivity.this,"CLEAN_WEBVIEW_SSL_ERROR",error.getPrimaryError(),false);
+                handler.cancel();
+            }
+        });
+        probe.setWebChromeClient(new android.webkit.WebChromeClient(){
+            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage message){
+                RuFilmDiagnostics.consoleEvent(MainActivity.this,message);
+                return true;
+            }
+        });
+        panel.setOnDismissListener(di->{
+            probe.stopLoading();
+            probe.onPause();
+            content.removeView(probe);
+            probe.destroy();
+            RuFilmDiagnostics.playStage(MainActivity.this,"CLEAN_WEBVIEW_CLOSE",null);
+        });
+        panel.show();
+        RuFilmDiagnostics.playStage(this,address==null?"CLEAN_WEBVIEW_CONTROL_OPEN":"CLEAN_WEBVIEW_PAGE_OPEN",null);
+        if(address==null){
+            probe.loadDataWithBaseURL(null,"<!doctype html><html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='background:#151515;color:white;font-family:sans-serif'><h2>MDN MP4</h2><p>Нажмите Play. Контрольный ролик.</p><video controls playsinline preload='metadata' style='width:95%;max-height:70vh' src='https://mdn.github.io/shared-assets/videos/flower.mp4'></video></body></html>","text/html","UTF-8",null);
+        }else probe.loadUrl(address);
+        probe.requestFocus();
     }
 
     private void showStandardWebViewAgentTest(){
