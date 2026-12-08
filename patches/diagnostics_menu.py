@@ -177,6 +177,9 @@ methods=r'''
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,String url){
                 return !"https".equalsIgnoreCase(android.net.Uri.parse(url).getScheme());
             }
+            @Override public void onPageStarted(android.webkit.WebView view,String url,android.graphics.Bitmap icon){
+                RuFilmDiagnostics.pageEvent(MainActivity.this,"CLEAN_WEBVIEW_PAGE_START",url);
+            }
             @Override public void onPageFinished(android.webkit.WebView view,String url){
                 RuFilmDiagnostics.pageEvent(MainActivity.this,"CLEAN_WEBVIEW_PAGE_FINISH",url);
             }
@@ -203,7 +206,7 @@ methods=r'''
                         RuFilmDiagnostics.playStage(MainActivity.this,value,null);
                     }
                 }
-                RuFilmDiagnostics.consoleEvent(MainActivity.this,message);
+                RuFilmDiagnostics.cleanConsoleEvent(MainActivity.this,message);
                 return true;
             }
         });
@@ -306,7 +309,12 @@ import re
 def original_client_matches(pattern):
     start=s.find("    private boolean isRenOfficialEmbed(String value) {")
     end=s.find("    private void startNativeFrameSource(int frameIndex, String provider) {")
-    return [m for m in re.finditer(pattern,s) if not (0<=start<end and start<=m.start()<end)]
+    clean_start=s.find("    private void openCleanWebViewTest(String address,boolean hlsControl){")
+    clean_end=s.find("    private void showStandardWebViewAgentTest(){")
+    if not (0<=clean_start<clean_end): raise SystemExit("Clean WebView diagnostic scope missing")
+    return [m for m in re.finditer(pattern,s)
+            if not (0<=start<end and start<=m.start()<end)
+            and not (clean_start<=m.start()<clean_end)]
 
 # Prefer augmenting existing overrides, otherwise install standard callbacks in the main client.
 # Match qualified or imported argument types and capture the parameter names, not their values.
@@ -376,5 +384,18 @@ else:
     else:
         print("Console callback not installed: WebChromeClient anchor unavailable or ambiguous")
 
+# Regression check: the shared main WebView page-state helper must not
+# touch the WebView instance from a resource callback.
+helper=re.search(r'private void resetCapturedMediaForPageIfNeeded\s*\(\s*\)\s*\{(.*?)(?=\n    private )',s,re.S)
+if helper is None or re.search(r'\bweb\s*\.\s*(?:getUrl|getSettings)\s*\(',helper.group(1)):
+    raise SystemExit("WebView page-state helper thread regression")
+if "String page = cachedWebViewUrl;" not in helper.group(1):
+    raise SystemExit("Expected UI-thread page snapshot missing")
+# Do not mix main-window diagnostic records into the separate test view.
+clean_start=s.index("    private void openCleanWebViewTest(String address,boolean hlsControl){")
+clean_end=s.index("    private void showStandardWebViewAgentTest(){")
+clean=s[clean_start:clean_end]
+if any(x in clean for x in ['"WEB_HTTP_ERROR"', '"WEB_RESOURCE_ERROR"', 'RuFilmDiagnostics.consoleEvent(', 'RuFilmDiagnostics.sslEvent(']):
+    raise SystemExit("Duplicate main WebView diagnostic hooks in control view")
 p.write_text(s,encoding="utf-8")
-print("Opt-in diagnostics menu installed.")
+print("Opt-in diagnostics menu installed; thread and diagnostic-scope guards passed.")

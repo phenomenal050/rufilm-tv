@@ -131,6 +131,12 @@ public final class RuFilmDiagnostics {
         }catch(Exception ignored){}
     }
     static void consoleEvent(Context c,android.webkit.ConsoleMessage message){
+        consoleEventInternal(c,message,"WEB_CONSOLE");
+    }
+    static void cleanConsoleEvent(Context c,android.webkit.ConsoleMessage message){
+        consoleEventInternal(c,message,"CLEAN_WEBVIEW_CONSOLE");
+    }
+    private static void consoleEventInternal(Context c,android.webkit.ConsoleMessage message,String event){
         if(!isRecording(c)||message==null)return;
         android.webkit.ConsoleMessage.MessageLevel level=message.messageLevel();
         if(level!=android.webkit.ConsoleMessage.MessageLevel.ERROR&&level!=android.webkit.ConsoleMessage.MessageLevel.WARNING)return;
@@ -143,7 +149,7 @@ public final class RuFilmDiagnostics {
         else if(msg.contains("notallowederror")||msg.contains("autoplay"))kind="autoplay_policy";
         else if(msg.contains("notsupportederror")||msg.contains("media_err_src_not_supported"))kind="unsupported_media";
         else if(msg.contains("failed to load resource")||msg.contains("net::err_"))kind="resource";
-        record(c,"WEB_CONSOLE","level="+level.name()+" category="+kind+" sourceGroup="+pageGroup(message.sourceId()));
+        record(c,event,"level="+level.name()+" category="+kind+" sourceGroup="+pageGroup(message.sourceId()));
     }
     static void sslEvent(Context c,android.net.http.SslError error){
         if(!isRecording(c)||error==null)return;
