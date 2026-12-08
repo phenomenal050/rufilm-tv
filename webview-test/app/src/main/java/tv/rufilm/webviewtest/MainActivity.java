@@ -22,6 +22,31 @@ import android.media.MediaCodecList;
 public final class MainActivity extends Activity {
     private static final String TAG = "WVTest";
     private WebView web;
+    private volatile boolean privacyFilterEnabled = true;
+    private final java.util.concurrent.atomic.AtomicInteger filterCount = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.Set<String> BANNER_HOSTS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "pagead2.googlesyndication.com", "tpc.googlesyndication.com", "adservice.google.com"));
+    private static final java.util.Set<String> ANALYTICS_HOSTS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "www.google-analytics.com", "ssl.google-analytics.com", "analytics.google.com", "region1.google-analytics.com"));
+    private WebResourceResponse filterOrdinaryAds(WebResourceRequest request) {
+        if (!privacyFilterEnabled || request.isForMainFrame() || !"GET".equals(request.getMethod())) return null;
+        Uri uri=request.getUrl();
+        if (!allowedHttps(uri)) return null;
+        String host=uri.getHost().toLowerCase(Locale.ROOT);
+        String category=BANNER_HOSTS.contains(host) ? "banner" : ANALYTICS_HOSTS.contains(host) ? "analytics" : null;
+        if (category == null) return null;
+        String path=uri.getPath();
+        if (path == null) return null;
+        // Limit to clearly identifiable static banner images and conventional analytics collection.
+        String lower=path.toLowerCase(Locale.ROOT);
+        boolean image=lower.endsWith(".png")||lower.endsWith(".jpg")||lower.endsWith(".jpeg")||lower.endsWith(".gif")||lower.endsWith(".webp");
+        boolean collection=lower.equals("/collect")||lower.equals("/g/collect")||lower.equals("/j/collect");
+        if (!(("banner".equals(category)&&image)||("analytics".equals(category)&&collection))) return null;
+        int n=filterCount.incrementAndGet();
+        if(n<=20||n%25==0)event("PRIVACY_FILTER category="+category+" count="+n);
+        return new WebResourceResponse("text/plain","UTF-8",403,"Blocked by local privacy preference",
+                java.util.Collections.emptyMap(),new java.io.ByteArrayInputStream(new byte[0]));
+    }
     private long lastActionAt = -1000, attemptStartedAt;
     private int attempt, pageSeq;
     private Uri pageOrigin;
@@ -130,6 +155,7 @@ public final class MainActivity extends Activity {
         popup = new WebView(this);
         configureWebView(popup, false);
         popup.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {return filterOrdinaryAds(request);}
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !allowedHttps(request.getUrl());
             }
@@ -177,13 +203,18 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        TextView title=new TextView(this); title.setText("WebView Test 1.3 · браузерная совместимость");
+        TextView title=new TextView(this); title.setText("WebView Test 1.4 · браузерная совместимость");
         title.setTextSize(18); title.setPadding(dp(10),dp(8),dp(10),dp(4)); main.addView(title);
         LinearLayout bar = new LinearLayout(this);
         Button mp4 = new Button(this); mp4.setText("MP4");
         Button hls = new Button(this); hls.setText("HLS.js");
         Button back = new Button(this); back.setText("Назад");
         bar.addView(mp4,new LinearLayout.LayoutParams(0,-2,1)); bar.addView(hls,new LinearLayout.LayoutParams(0,-2,1)); bar.addView(back,new LinearLayout.LayoutParams(0,-2,1)); main.addView(bar);
+        CheckBox privacy=new CheckBox(this); privacy.setText("Фильтр баннеров и аналитики");
+        privacyFilterEnabled=getPreferences(MODE_PRIVATE).getBoolean("privacyFilter",true);
+        privacy.setChecked(privacyFilterEnabled); main.addView(privacy);
+        privacy.setOnCheckedChangeListener((button,enabled)->{privacyFilterEnabled=enabled; getPreferences(MODE_PRIVATE).edit().putBoolean("privacyFilter",enabled).apply(); event("PRIVACY_FILTER_ENABLED="+enabled); if(web!=null&&web.getUrl()!=null)web.reload();});
+        event("PRIVACY_FILTER_ENABLED="+privacyFilterEnabled);
         Button av = new Button(this); av.setText("Локальный MP4 + AAC (звук)"); main.addView(av); av.setOnClickListener(v->openLocalAv());
         LinearLayout input = new LinearLayout(this);
         address=new EditText(this); address.setSingleLine(true); address.setHint("HTTPS-адрес разрешённого тестового сайта");
@@ -195,6 +226,7 @@ public final class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(false);
         event("BROWSER_CONFIG hardware="+web.isHardwareAccelerated()+" layer="+web.getLayerType()+" multiWindow=true viewport=true");
         web.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {return filterOrdinaryAds(request);}
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){
                 if (!allowedHttps(request.getUrl())) { event("NAVIGATION_BLOCKED_NON_HTTPS"); return true; }
                 return false;
