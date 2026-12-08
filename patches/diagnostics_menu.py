@@ -397,5 +397,39 @@ clean_end=s.index("    private void showStandardWebViewAgentTest(){")
 clean=s[clean_start:clean_end]
 if any(x in clean for x in ['"WEB_HTTP_ERROR"', '"WEB_RESOURCE_ERROR"', 'RuFilmDiagnostics.consoleEvent(', 'RuFilmDiagnostics.sslEvent(']):
     raise SystemExit("Duplicate main WebView diagnostic hooks in control view")
+
+# Build368: standard WebView lifecycle and storage/rendering configuration.
+# Keep network requests, TLS, access policies, cookies, UA and Media3 unchanged.
+init_anchor = 'web=new WebView(this);web.setBackgroundColor(bg);'
+if s.count(init_anchor) != 1:
+    raise SystemExit("Build368 main WebView initialization anchor missing/ambiguous")
+s = s.replace(init_anchor, init_anchor + r"""
+        web.getSettings().setDatabaseEnabled(true);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            web.setRendererPriorityPolicy(android.webkit.WebView.RENDERER_PRIORITY_IMPORTANT, true);
+        }
+        web.addOnAttachStateChangeListener(new android.view.View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(android.view.View v) {
+                final android.webkit.WebView attached = (android.webkit.WebView) v;
+                attached.post(() -> {
+                    if (!attached.isAttachedToWindow()) return;
+                    android.util.Log.i("RuFilmTV-DIAG", "WEBVIEW368_ATTACHED hardware="
+                        + attached.isHardwareAccelerated() + " layer=" + attached.getLayerType()
+                        + " database=" + attached.getSettings().getDatabaseEnabled()
+                        + " domStorage=" + attached.getSettings().getDomStorageEnabled());
+                });
+            }
+            @Override public void onViewDetachedFromWindow(android.view.View v) {
+                android.util.Log.i("RuFilmTV-DIAG", "WEBVIEW368_DETACHED");
+            }
+        });
+""", 1)
+pause_anchor = 'if (nativePlayerLaunching && web != null) web.onPause();'
+if s.count(pause_anchor) != 1:
+    raise SystemExit("Build368 main WebView pause anchor missing/ambiguous")
+s = s.replace(pause_anchor, 'if (web != null) web.onPause();', 1)
+if 'if (web != null) web.onResume();' not in s:
+    raise SystemExit("Build368 paired WebView resume missing")
+
 p.write_text(s,encoding="utf-8")
 print("Opt-in diagnostics menu installed; thread and diagnostic-scope guards passed.")
