@@ -4,7 +4,7 @@ name: Build RuFilmTV APK
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/stable400-capture-isolation383']
+    branches: ['experiment/stable400-observer-isolation384']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -171,13 +171,13 @@ jobs:
           if-no-files-found: error
 
       - name: Publish isolated WebView lifecycle experiment
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/stable400-capture-isolation383'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/stable400-observer-isolation384'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/web383"
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/web383/RuFilmTV-Stable-Web-Build383.apk"
-          cd "$RUNNER_TEMP/web383"
-          sha256sum RuFilmTV-Stable-Web-Build383.apk > RuFilmTV-Stable-Web-Build383.apk.sha256
-          gh release create stable-web-build383 RuFilmTV-Stable-Web-Build383.apk RuFilmTV-Stable-Web-Build383.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.1 WebView capture isolation experiment 383" --notes "Build382 baseline and same applicationId for in-place comparison without clearing app data. Disable legacy capture registration, request/bridge collection and native launch/sync. Retain existing DOM observer and interface event listeners. Status-only HTTP diagnostics; remote WebView debugging disabled. No GeckoView, no channel promotion, manual updates. Original playback not verified." --prerelease
+          mkdir -p "$RUNNER_TEMP/web384"
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/web384/RuFilmTV-Stable-Web-Build384.apk"
+          cd "$RUNNER_TEMP/web384"
+          sha256sum RuFilmTV-Stable-Web-Build384.apk > RuFilmTV-Stable-Web-Build384.apk.sha256
+          gh release create stable-web-build384 RuFilmTV-Stable-Web-Build384.apk RuFilmTV-Stable-Web-Build384.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.3 WebView observer isolation experiment 384" --notes "Build383 baseline and unchanged applicationId. Remove two remaining automatic installMxOffer invocations, retaining navigation observer and all existing capture/launch guards. No access-policy changes. Status-only diagnostics, no GeckoView, no channel promotion, manual updates. Original playback not verified." --prerelease
