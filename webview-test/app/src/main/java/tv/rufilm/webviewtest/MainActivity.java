@@ -22,6 +22,9 @@ import android.media.MediaCodecList;
 public final class MainActivity extends Activity {
     private static final String TAG = "WVTest";
     private WebView web;
+    private long lastActionAt = -1000, attemptStartedAt;
+    private int attempt, pageSeq;
+    private Uri pageOrigin;
     private FrameLayout root;
     private LinearLayout main;
     private EditText address;
@@ -29,6 +32,34 @@ public final class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private void event(String s) { Log.i(TAG, s); }
+    private boolean beginAction(String kind) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastActionAt < 800) {
+            event("DUPLICATE_ACTION_IGNORED kind=" + kind + " attempt=" + attempt);
+            return false;
+        }
+        lastActionAt = now;
+        attemptStartedAt = now;
+        attempt++;
+        pageSeq = 0;
+        pageOrigin = null;
+        event("ACTION kind=" + kind + " attempt=" + attempt);
+        return true;
+    }
+    private String context() {
+        return " attempt=" + attempt + " currentPage=" + pageSeq +
+                " elapsedMs=" + Math.max(0, android.os.SystemClock.elapsedRealtime() - attemptStartedAt);
+    }
+    private int effectivePort(Uri uri) {
+        int port = uri.getPort();
+        return port != -1 ? port : "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+    private String originRelation(Uri uri) {
+        if (pageOrigin == null || uri == null || uri.getHost() == null || pageOrigin.getHost() == null) return "unknown";
+        return pageOrigin.getHost().equalsIgnoreCase(uri.getHost()) &&
+            java.util.Objects.equals(pageOrigin.getScheme(), uri.getScheme()) &&
+            effectivePort(pageOrigin) == effectivePort(uri) ? "same_origin" : "cross_origin";
+    }
     private void audioSnapshot(String reason) {
         AudioManager am=(AudioManager)getSystemService(AUDIO_SERVICE);
         if(am==null)return;
@@ -45,6 +76,7 @@ public final class MainActivity extends Activity {
         }catch(RuntimeException e){event("AAC_DECODER_QUERY_ERROR");}
     }
     private void openLocalAv() {
+        if (!beginAction("LOCAL_AV")) return;
         event("CONTROL_LOCAL_AV");
         audioSnapshot("open");listAacDecoders();
         try(InputStream in=getAssets().open("av-control.html");ByteArrayOutputStream out=new ByteArrayOutputStream()){
@@ -67,7 +99,7 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        TextView title=new TextView(this); title.setText("WebView Test 1.1 · независимая диагностика");
+        TextView title=new TextView(this); title.setText("WebView Test 1.2 · независимая диагностика");
         title.setTextSize(18); title.setPadding(dp(10),dp(8),dp(10),dp(4)); main.addView(title);
         LinearLayout bar = new LinearLayout(this);
         Button mp4 = new Button(this); mp4.setText("MP4");
@@ -98,16 +130,29 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return !"https".equalsIgnoreCase(Uri.parse(url).getScheme());
             }
-            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){event("PAGE_START");}
-            @Override public void onPageFinished(WebView view,String url){event("PAGE_FINISH");}
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
+                pageSeq++;
+                pageOrigin = url == null ? null : Uri.parse(url);
+                event("PAGE_START"+context());
+            }
+            @Override public void onPageFinished(WebView view,String url){event("PAGE_FINISH"+context());}
+            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail) {
+                event("RENDER_GONE crashed="+detail.didCrash()+context());
+                closeFullscreen();
+                if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);
+                if(web==view)web=null;
+                view.destroy();
+                finish();
+                return true;
+            }
             @Override public void onReceivedHttpError(WebView view,WebResourceRequest req,WebResourceResponse response){
-                event("HTTP_ERROR code="+response.getStatusCode()+" mainFrame="+req.isForMainFrame());
+                event("HTTP_ERROR code="+response.getStatusCode()+" mainFrame="+req.isForMainFrame()+" relation="+originRelation(req.getUrl())+context());
             }
             @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){
-                event("RESOURCE_ERROR code="+error.getErrorCode()+" mainFrame="+req.isForMainFrame());
+                event("RESOURCE_ERROR code="+error.getErrorCode()+" mainFrame="+req.isForMainFrame()+" relation="+originRelation(req.getUrl())+context());
             }
             @Override public void onReceivedSslError(WebView view,SslErrorHandler handler,SslError error){
-                event("SSL_ERROR code="+error.getPrimaryError()); handler.cancel();
+                event("SSL_ERROR code="+error.getPrimaryError()+context()); handler.cancel();
             }
         });
         web.setWebChromeClient(new WebChromeClient(){
@@ -121,7 +166,7 @@ public final class MainActivity extends Activity {
                 else if(raw.contains("failed to load resource")||raw.contains("net::err_"))kind="resource";
                 else if(raw.equals("public_mp4_playing")||raw.equals("public_mp4_error"))kind=raw;
                 if(raw.matches("local_av_(playing|paused|ended|error|advancing|muted|unmuted|volume_zero|volume_nonzero)")){event("LOCAL_AV_EVENT "+raw);audioSnapshot(raw);return true;}
-                if(m.messageLevel()==ConsoleMessage.MessageLevel.ERROR||m.messageLevel()==ConsoleMessage.MessageLevel.WARNING||kind.startsWith("public_mp4_"))event("CONSOLE level="+m.messageLevel()+" category="+kind);
+                if(m.messageLevel()==ConsoleMessage.MessageLevel.ERROR||m.messageLevel()==ConsoleMessage.MessageLevel.WARNING||kind.startsWith("public_mp4_"))event("CONSOLE level="+m.messageLevel()+" category="+kind+context());
                 return true;
             }
             @Override public void onShowCustomView(View view, CustomViewCallback cb){
@@ -134,15 +179,17 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=26){PackageInfo p=WebView.getCurrentWebViewPackage();event("START sdk="+Build.VERSION.SDK_INT+" target="+getApplicationInfo().targetSdkVersion+" webview="+(p==null?"unknown":p.versionName));}
         else event("START sdk="+Build.VERSION.SDK_INT);
         mp4.setOnClickListener(v->{
+            if (!beginAction("MP4")) return;
             event("CONTROL_MP4");
             web.loadDataWithBaseURL(null,"<!doctype html><html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='background:#111;color:white'><h2>Public MP4 control</h2><video controls playsinline width='100%' src='https://mdn.github.io/shared-assets/videos/flower.mp4' onplaying=\"console.log('public_mp4_playing')\" onerror=\"console.log('public_mp4_error')\"></video></body></html>","text/html","UTF-8",null);
         });
-        hls.setOnClickListener(v->{event("CONTROL_HLSJS");web.loadUrl("https://hlsjs.video-dev.org/demo/");});
+        hls.setOnClickListener(v->{if(!beginAction("HLSJS"))return;event("CONTROL_HLSJS");web.loadUrl("https://hlsjs.video-dev.org/demo/");});
         back.setOnClickListener(v->{if(fullscreen!=null)closeFullscreen();else if(web.canGoBack())web.goBack();});
         open.setOnClickListener(v->{
             String value=address.getText().toString().trim();
             Uri uri=Uri.parse(value);
             if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null){Toast.makeText(this,"Введите HTTPS-адрес",Toast.LENGTH_SHORT).show();return;}
+            if (!beginAction("AUTHORIZED_HTTPS")) return;
             event("AUTHORIZED_PAGE_OPEN");web.loadUrl(value);web.requestFocus();
         });
         audioSnapshot("start");
@@ -155,5 +202,7 @@ public final class MainActivity extends Activity {
         if(cb!=null)cb.onCustomViewHidden();event("FULLSCREEN_EXIT");
     }
     @Override public void onBackPressed(){if(fullscreen!=null)closeFullscreen();else if(web.canGoBack())web.goBack();else super.onBackPressed();}
+    @Override protected void onPause(){if(web!=null)web.onPause();event("ACTIVITY_PAUSE"+context());super.onPause();}
+    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();event("ACTIVITY_RESUME"+context());}
     @Override protected void onDestroy(){closeFullscreen();if(web!=null){web.stopLoading();((ViewGroup)web.getParent()).removeView(web);web.destroy();web=null;}event("STOP");super.onDestroy();}
 }
