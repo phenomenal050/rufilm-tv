@@ -23,11 +23,11 @@ android {
     }
     defaultConfig {
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
-        applicationId = "tv.rufilm.geckoexperiment"
+        applicationId = "tv.rufilm.weblite"
         minSdk = 26
         targetSdk = 28
-        versionCode = 377
-        versionName = "4.0.4-gecko377"
+        versionCode = 379
+        versionName = "4.0.6-web379"
     }
 
     if (hasStableSigning) {
@@ -53,7 +53,6 @@ android {
 }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview:150.0.20260511200624")
     implementation("androidx.annotation:annotation:1.9.1")
     implementation("androidx.core:core:1.15.0")
     implementation("androidx.webkit:webkit:1.12.1")

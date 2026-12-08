@@ -1415,7 +1415,7 @@ once("    private void showPlayerDialog() {",
 
     private void showAppMenu() {
         String[] items = {"Чистый", "Цвет", "Фильтры",
-                "Синхронизация звука", "Проверить обновления", "Обновить списки рекламы", "Возможности WebView", "GeckoView · контроль"};
+                "Синхронизация звука", "Проверить обновления", "Обновить списки рекламы", "Возможности WebView"};
         new AlertDialog.Builder(this).setTitle("Ещё").setItems(items, (dialog, which) -> {
             if (which == 0) { if (cleanButton != null) cleanButton.performClick(); }
             else if (which == 1) { if (themeButton != null) themeButton.performClick(); }
@@ -1424,7 +1424,6 @@ once("    private void showPlayerDialog() {",
             else if (which == 4) AppUpdateManager.check(MainActivity.this);
             else if (which == 5) updateFilterLists();
             else if (which == 6) WebEngineCheck.show(MainActivity.this, web);
-            else if (which == 7) GeckoEngineCheck.show(MainActivity.this);
         }).show();
     }
 
