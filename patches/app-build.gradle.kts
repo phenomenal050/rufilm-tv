@@ -11,18 +11,23 @@ val hasStableSigning = !stableKeystorePath.isNullOrBlank() &&
 
 android {
     namespace = "tv.rufilm.app"
-    compileSdk = 35
+    compileSdk = 36
 
     lint {
         disable += "ExpiredTargetSdkVersion"
     }
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     defaultConfig {
-        applicationId = "tv.rufilm.app"
-        minSdk = 23
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+        applicationId = "tv.rufilm.stableweb381"
+        minSdk = 26
         targetSdk = 28
-        versionCode = 193
-        versionName = "4.0.0"
+        versionCode = 381
+        versionName = "4.0.1-stableweb381"
     }
 
     if (hasStableSigning) {
