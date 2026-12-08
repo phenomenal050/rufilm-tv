@@ -4,7 +4,7 @@ name: Build RuFilmTV APK
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/stable400-web382']
+    branches: ['experiment/stable400-capture-isolation383']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -129,6 +129,7 @@ jobs:
           grep -F 'refreshButton=button("↻",false)' "$SRC"
           grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
           python3 patches/web_lifecycle382.py "$SRC"
+          python3 patches/web_capture_isolation383.py "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
@@ -170,13 +171,13 @@ jobs:
           if-no-files-found: error
 
       - name: Publish isolated WebView lifecycle experiment
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/stable400-web382'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/stable400-capture-isolation383'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/web382"
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/web382/RuFilmTV-Stable-Web-Build382.apk"
-          cd "$RUNNER_TEMP/web382"
-          sha256sum RuFilmTV-Stable-Web-Build382.apk > RuFilmTV-Stable-Web-Build382.apk.sha256
-          gh release create stable-web-build382 RuFilmTV-Stable-Web-Build382.apk RuFilmTV-Stable-Web-Build382.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.1 WebView lifecycle experiment 382" --notes "Stable 4.0.0 baseline; only DOM null-safety and WebView onPause changes from Build377. Existing player code unchanged. Isolated package; manual updates; no channel promotion. No GeckoView. Runtime playback not verified." --prerelease
+          mkdir -p "$RUNNER_TEMP/web383"
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/web383/RuFilmTV-Stable-Web-Build383.apk"
+          cd "$RUNNER_TEMP/web383"
+          sha256sum RuFilmTV-Stable-Web-Build383.apk > RuFilmTV-Stable-Web-Build383.apk.sha256
+          gh release create stable-web-build383 RuFilmTV-Stable-Web-Build383.apk RuFilmTV-Stable-Web-Build383.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.1 WebView capture isolation experiment 383" --notes "Build382 baseline and same applicationId for in-place comparison without clearing app data. Disable legacy capture registration, request/bridge collection and native launch/sync. Retain existing DOM observer and interface event listeners. Status-only HTTP diagnostics; remote WebView debugging disabled. No GeckoView, no channel promotion, manual updates. Original playback not verified." --prerelease
