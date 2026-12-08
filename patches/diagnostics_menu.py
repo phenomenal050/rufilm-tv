@@ -17,7 +17,7 @@ methods=r'''
         long bytes=RuFilmDiagnostics.size(this);
         String[] actions={active?"Остановить запись":"Начать новую запись",
             "Сохранить журнал в TXT","Поделиться журналом TXT","Очистить журнал",
-            "О журнале","Передать журнал на ПК","Проверка HTTPS","Стандартный User-Agent (тест)","Чистый WebView (тест)","Контрольный HLS (тест)"};
+            "О журнале","Передать журнал на ПК","Проверка HTTPS","Стандартный User-Agent (тест)","Чистый WebView (тест)","Контрольный HLS (тест)","Локальная сеть · контроль 372"};
         galleryDialog().setTitle("Диагностика · "+(active?"идёт запись":"остановлена")+" · "+((bytes+1023)/1024)+" КБ")
             .setItems(actions,(dialog,which)->{
                 if(which==0){
@@ -48,6 +48,7 @@ methods=r'''
                 else if(which==7)showStandardWebViewAgentTest();
                 else if(which==8)showCleanWebViewTest();
                 else if(which==9)showHlsControl();
+                else if(which==10)LocalNetworkProbe.show(this,web==null?null:web.getSettings().getUserAgentString());
             }).setNegativeButton("Закрыть",null).show();
     }
 

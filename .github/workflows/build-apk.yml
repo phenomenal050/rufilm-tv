@@ -126,6 +126,7 @@ jobs:
           python3 patches/native_vk_readiness.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_luxe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_luxe_refine.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          install -D patches/LocalNetworkProbe.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalNetworkProbe.java
           python3 patches/diagnostics_menu.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
       - name: Remove obsolete offline codec diagnostic assets
         run: rm -rf rufilm-tv-2.9/app/src/main/assets/rf-codec-test
@@ -373,7 +374,7 @@ jobs:
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           mkdir -p "$RUNNER_TEMP/native-error-release"
-          cp "$APK" "$RUNNER_TEMP/native-error-release/RuFilmTV-Native-Build371.apk"
+          cp "$APK" "$RUNNER_TEMP/native-error-release/RuFilmTV-Native-Build372.apk"
           cd "$RUNNER_TEMP/native-error-release"
-          sha256sum RuFilmTV-Native-Build371.apk > RuFilmTV-Native-Build371.apk.sha256
-          gh release create native-error-build371 RuFilmTV-Native-Build371.apk RuFilmTV-Native-Build371.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Native Build371 server-error handling" --notes "Adds explicit WebView foreground/focus lifecycle and suppresses automatic resume after a server rejection. No bypass or request changes. Reduces sensitive diagnostic logging. No update channel promotion. Playback compatibility not verified." --prerelease
+          sha256sum RuFilmTV-Native-Build372.apk > RuFilmTV-Native-Build372.apk.sha256
+          gh release create native-error-build372 RuFilmTV-Native-Build372.apk RuFilmTV-Native-Build372.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Native Build372 server-error handling" --notes "Local-only synthetic HTTP fixture for WebView and the existing generic Media3 error policy; counts requests and checks standard UA locally. No provider request changes. No TLS policy changes. No update channel promotion. Playback compatibility not verified." --prerelease

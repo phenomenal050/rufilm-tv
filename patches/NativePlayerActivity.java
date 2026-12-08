@@ -138,6 +138,20 @@ public class NativePlayerActivity extends Activity {
     private long requestedStartPositionMs = 0L;
     private boolean startPositionApplied = false;
     private boolean serverRequestRejected = false;
+    static androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy newGenericLoadPolicy() {
+        return new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
+                @Override public long getRetryDelayMsFor(androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo info) {
+                    if (isServerRequestRejected(info.exception)) return C.TIME_UNSET;
+                    return super.getRetryDelayMsFor(info);
+                }
+                @Override public androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackSelection getFallbackSelectionFor(
+                    androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackOptions options,
+                    androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo info) {
+                    if (isServerRequestRejected(info.exception)) return null;
+                    return super.getFallbackSelectionFor(options,info);
+                }
+            };
+    }
     private static boolean isServerRequestRejected(Throwable cause) {
         for (int i=0; cause!=null && i<16; i++,cause=cause.getCause()) {
             if (cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
@@ -247,18 +261,7 @@ public class NativePlayerActivity extends Activity {
         DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(
             new DefaultDataSource.Factory(this, httpFactory));
         if (!okAudioHandoff && !vkAudioHandoff && !renPublicMp4 && vkValidationToken.isEmpty()) {
-            mediaSourceFactory.setLoadErrorHandlingPolicy(new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
-                @Override public long getRetryDelayMsFor(androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo info) {
-                    if (isServerRequestRejected(info.exception)) return C.TIME_UNSET;
-                    return super.getRetryDelayMsFor(info);
-                }
-                @Override public androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackSelection getFallbackSelectionFor(
-                    androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackOptions options,
-                    androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo info) {
-                    if (isServerRequestRejected(info.exception)) return null;
-                    return super.getFallbackSelectionFor(options,info);
-                }
-            });
+            mediaSourceFactory.setLoadErrorHandlingPolicy(newGenericLoadPolicy());
         }
         trackSelector = new DefaultTrackSelector(this);
         trackSelector.setParameters(trackSelector.buildUponParameters()
