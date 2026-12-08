@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'experiment/native-error-handling', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -54,7 +54,7 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Align Android Gradle plugin for compileSdk 36 (isolated Media3 experiment)
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1'
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/native-error-handling'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -233,7 +233,7 @@ jobs:
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "APK_ARTIFACT_NAME=RuFilmTV-Native-$VERSION_NAME-APK" >> "$GITHUB_ENV"
       - name: Verify resolved Media3 runtime dependencies
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1'
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/native-error-handling'
         working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
@@ -268,7 +268,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish Native test build to the in-app updater
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1' && github.ref != 'refs/heads/experiment/native-error-handling'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -364,3 +364,16 @@ jobs:
           git add release-metadata/test-channel.json
           git commit -m "Publish verified Media3 build ${APP_VERSION_CODE} to test updater"
           git push origin HEAD:experiment/native-tv
+
+      - name: Publish isolated native server-error handling experiment
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/native-error-handling'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
+          mkdir -p "$RUNNER_TEMP/native-error-release"
+          cp "$APK" "$RUNNER_TEMP/native-error-release/RuFilmTV-Native-Build370.apk"
+          cd "$RUNNER_TEMP/native-error-release"
+          sha256sum RuFilmTV-Native-Build370.apk > RuFilmTV-Native-Build370.apk.sha256
+          gh release create native-error-build370 RuFilmTV-Native-Build370.apk RuFilmTV-Native-Build370.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Native Build370 server-error handling" --notes "Stops generic Media3 attempts on 401/403/429; no bypass or request changes. Reduces sensitive diagnostic logging. No update channel promotion. Playback compatibility not verified." --prerelease

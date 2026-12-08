@@ -137,6 +137,16 @@ public class NativePlayerActivity extends Activity {
     private long captureBaselineForSelection = 0L;
     private long requestedStartPositionMs = 0L;
     private boolean startPositionApplied = false;
+    private boolean serverRequestRejected = false;
+    private static boolean isServerRequestRejected(Throwable cause) {
+        for (int i=0; cause!=null && i<16; i++,cause=cause.getCause()) {
+            if (cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                int code=((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)cause).responseCode;
+                return code==401 || code==403 || code==429;
+            }
+        }
+        return false;
+    }
     private final android.os.Handler syncHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable syncRunnable = new Runnable() { public void run() { if (player != null && !isFinishing()) { MainActivity.syncOriginalPlayback(player.getCurrentPosition(), true); syncHandler.postDelayed(this, 650L); } } };
 
@@ -236,6 +246,20 @@ public class NativePlayerActivity extends Activity {
             .setDefaultRequestProperties(headers);
         DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(
             new DefaultDataSource.Factory(this, httpFactory));
+        if (!okAudioHandoff && !vkAudioHandoff && !renPublicMp4 && vkValidationToken.isEmpty()) {
+            mediaSourceFactory.setLoadErrorHandlingPolicy(new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
+                @Override public long getRetryDelayMsFor(androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo info) {
+                    if (isServerRequestRejected(info.exception)) return C.TIME_UNSET;
+                    return super.getRetryDelayMsFor(info);
+                }
+                @Override public androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackSelection getFallbackSelectionFor(
+                    androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackOptions options,
+                    androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo info) {
+                    if (isServerRequestRejected(info.exception)) return null;
+                    return super.getFallbackSelectionFor(options,info);
+                }
+            });
+        }
         trackSelector = new DefaultTrackSelector(this);
         trackSelector.setParameters(trackSelector.buildUponParameters()
             .setTunnelingEnabled(false)
@@ -608,6 +632,24 @@ public class NativePlayerActivity extends Activity {
                 while (root.getCause() != null) root = root.getCause();
                 android.util.Log.e("RuFilmTV-DIAG", "Media3 playback failed code=" + error.errorCode +
                     " errorClass=" + root.getClass().getName());
+                // A server denial is terminal for this generic playback attempt.
+                // Do not automatically return to the original player or keep syncing it.
+                if (!okAudioHandoff && !vkAudioHandoff && !renPublicMp4 && vkValidationToken.isEmpty()
+                        && isServerRequestRejected(error)) {
+                    serverRequestRejected = true;
+                    fallbackToOriginalScheduled = true;
+                    syncHandler.removeCallbacksAndMessages(null);
+                    assistantHandler.removeCallbacksAndMessages(null);
+                    releasePlayer();
+                    android.util.Log.w("RuFilmTV-DIAG", "NATIVE_SERVER_REJECTED terminal=true");
+                    new android.app.AlertDialog.Builder(NativePlayerActivity.this)
+                        .setTitle("Воспроизведение остановлено")
+                        .setMessage(detail + ". Сервер отклонил запрос или ограничил его частоту. Автоматическая повторная попытка отменена.")
+                        .setCancelable(false)
+                        .setPositiveButton("Назад", (dialog, which) -> finish())
+                        .show();
+                    return;
+                }
                 if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE &&
                         vkAudioHandoff && !vkValidationToken.isEmpty() &&
                         !vkFirstFrameRendered && !vkRangeRecoveryAttempted &&
@@ -1422,7 +1464,7 @@ public class NativePlayerActivity extends Activity {
             player.release(); player = null;
             if (!renPublicMp4) {
                 LocalStreamProxy.invalidateSession();
-                MainActivity.syncOriginalPlayback(position, false);
+                if (!serverRequestRejected) MainActivity.syncOriginalPlayback(position, false);
             }
             if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PLAYER_RELEASED_ONCE");
         }

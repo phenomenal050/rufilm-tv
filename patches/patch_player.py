@@ -965,7 +965,7 @@ once('''        @JavascriptInterface public boolean isNativeEnabled() { return "
             MainActivity.this.captureMxMedia(url, referer, userAgent);
         }
         @JavascriptInterface public void originalPlayerStopped(String frameUrl, int mediaCount) {
-            android.util.Log.i("RuFilmTV", "Original player stop acknowledged; media=" + mediaCount + ", frame=" + frameUrl);
+            android.util.Log.i("RuFilmTV", "Original player stop acknowledged; media=" + mediaCount);
         }''', "bridge method")
 
 
@@ -1945,12 +1945,11 @@ if not proxy_source.exists():
 # Safe playback diagnostics: record capture source, URL host/path and header presence only.
 once('''        if (okChunk) {
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");''',
-     '''        String capturePath = request.getUrl().getPath();
-        String captureHost = request.getUrl().getHost();
+     '''        String captureHost = request.getUrl().getHost();
         String refererHost = "none";
         try { if (referer != null) refererHost = Uri.parse(referer).getHost(); } catch (Exception ignored) {}
         android.util.Log.i("RuFilmTV-DIAG", "Media capture source=WEBVIEW_REQUEST url=" +
-            captureHost + (capturePath == null ? "" : capturePath) + " refererHost=" + refererHost +
+            captureHost + " refererHost=" + refererHost +
             " headers[cookie=" + safeHeaders.containsKey("Cookie") +
             ",auth=" + safeHeaders.containsKey("Authorization") +
             ",origin=" + safeHeaders.containsKey("Origin") +
@@ -1962,12 +1961,11 @@ once('''        if (okChunk) {
 once('''        if (okChunk) {
             Uri u=Uri.parse(rawUrl);
             String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");''',
-     '''        String jsPath = Uri.parse(rawUrl).getPath();
-        String jsHost = Uri.parse(rawUrl).getHost();
+     '''        String jsHost = Uri.parse(rawUrl).getHost();
         String jsRefererHost = "none";
         try { if (referer != null) jsRefererHost = Uri.parse(referer).getHost(); } catch (Exception ignored) {}
         android.util.Log.i("RuFilmTV-DIAG", "Media capture source=JAVASCRIPT url=" +
-            jsHost + (jsPath == null ? "" : jsPath) + " refererHost=" + jsRefererHost +
+            jsHost + " refererHost=" + jsRefererHost +
             " headers[cookie=" + headers.containsKey("Cookie") +
             ",origin=" + headers.containsKey("Origin") +
             ",referer=" + headers.containsKey("Referer") +

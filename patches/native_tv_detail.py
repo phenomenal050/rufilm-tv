@@ -495,7 +495,7 @@ methods = r'''
             try {
                 Object decoded = new org.json.JSONTokener(raw == null ? "{}" : raw).nextValue();
                 String payload = decoded instanceof String ? (String) decoded : String.valueOf(decoded);
-                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_DETAIL_DOM " + payload);
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_DETAIL_DOM chars=" + payload.length());
             } catch (Exception e) {
                 android.util.Log.w("RuFilmTV-DIAG", "NATIVE_DETAIL_DOM parse failed", e);
             }
@@ -589,7 +589,7 @@ methods = r'''
                 " jsMs="+(android.os.SystemClock.elapsedRealtime()-scanStart)+
                 " resultChars="+(raw==null?0:raw.length()));
             final long chooserStart = android.os.SystemClock.elapsedRealtime();
-            if (attempt == 0) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SCAN_RESULT " + (raw == null ? "null" : raw));
+            if (attempt == 0) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_FRAME_SCAN_RESULT chars=" + (raw == null ? 0 : raw.length()));
             if (container.getParent() == null) {
                 if (attempt < 20) {
                     container.postDelayed(() -> loadNativePlayerFrameButtons(container, attempt + 1), 150L);
