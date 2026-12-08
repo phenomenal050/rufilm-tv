@@ -24,7 +24,7 @@ guard(r'private\s+void\s+captureMediaRequest\s*\(WebResourceRequest request\)\s*
 guard(r'@JavascriptInterface\s+public\s+void\s+captureMxMedia\s*\(String url, String referer, String userAgent\)\s*\{',"return;")
 guard(r'private\s+boolean\s+launchCapturedMedia\s*\(\)\s*\{',"return false;")
 guard(r'private\s+void\s+startMedia3FromFullscreenButton\s*\(\)\s*\{',
-      'Toast.makeText(this,"В тесте доступен только оригинальный веб-плеер",Toast.LENGTH_SHORT).show(); return;')
+      'new android.app.AlertDialog.Builder(this).setTitle("Media3 · контроль").setMessage("Контрольный ролик Big Buck Bunny. Сначала остановите видео на текущей странице. Исходный поток не передаётся.").setNegativeButton("Отмена",null).setPositiveButton("Открыть",(d,i)->startActivity(new android.content.Intent(this,Media3ControlActivity.class))).show(); return;')
 # Defense in depth: remove path/header data from dormant legacy capture diagnostics.
 s,n=re.subn(r'android\.util\.Log\.i\("RuFilmTV-DIAG", "Media capture source=[\s\S]*? \+ "\]"\);',
             'android.util.Log.i("RuFilmTV-DIAG", "WEB375_LEGACY_CAPTURE_DISABLED");',s)
@@ -60,5 +60,7 @@ s=s.replace("(document.head||document.documentElement).appendChild(st);",
 once("if (nativePlayerLaunching && web != null) web.onPause();","if (web != null) web.onPause();")
 # Do not expose full URL or exception details in the generic diagnostic tags.
 s=s.replace("WEB375_HTTP","WEB376_HTTP").replace("WEB375_RESOURCE","WEB376_RESOURCE").replace("WEB375_SSL","WEB376_SSL")
+once('videoFullscreenButton=button("⛶",true);','videoFullscreenButton=button("M3",true);')
+once('videoFullscreenButton.setContentDescription("Открыть видео на весь экран");','videoFullscreenButton.setContentDescription("Media3: контрольное видео");')
 p.write_text(s,encoding="utf-8")
 print("WEB375 original-only capture guards and status-only diagnostics installed.")

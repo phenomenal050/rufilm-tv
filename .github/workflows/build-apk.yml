@@ -4,7 +4,7 @@ name: Build RuFilmTV APK
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/webview-gecko']
+    branches: ['experiment/media3control378-media3-control']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -77,6 +77,7 @@ jobs:
           install -D patches/LocalStreamProxy.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalStreamProxy.java
           install -D patches/AppUpdateManager.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java
           install -D patches/app-build.gradle.kts rufilm-tv-2.9/app/build.gradle.kts
+          install -D patches/Media3ControlActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/Media3ControlActivity.java
           install -D patches/GeckoEngineCheck.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/GeckoEngineCheck.java
           install -D patches/WebEngineCheck.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/WebEngineCheck.java
           python3 patches/patch_player.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
@@ -132,6 +133,14 @@ jobs:
           grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
           grep -F 'WebEngineCheck.show(MainActivity.this, web)' "$SRC"
           python3 patches/web_original_only.py "$SRC"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("rufilm-tv-2.9/app/src/main/AndroidManifest.xml")
+          s=p.read_text()
+          assert s.count("</application>")==1
+          s=s.replace("</application>",'<activity android:name="tv.rufilm.app.Media3ControlActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />\n    </application>')
+          p.write_text(s)
+          PY
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
@@ -177,7 +186,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.geckoexperiment' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.media3control' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           python3 - "$APK" <<'PY'
           import sys,zipfile
@@ -194,13 +203,13 @@ jobs:
           if-no-files-found: error
 
       - name: Publish isolated WebView experiment
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/webview-gecko'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/media3control378-media3-control'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gecko377"
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/gecko377/RuFilmTV-Gecko-Build377.apk"
-          cd "$RUNNER_TEMP/gecko377"
-          sha256sum RuFilmTV-Gecko-Build377.apk > RuFilmTV-Gecko-Build377.apk.sha256
-          gh release create gecko-build377 RuFilmTV-Gecko-Build377.apk RuFilmTV-Gecko-Build377.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 WebView Gecko experiment 377" --notes "Embedded GeckoView compatibility screen on fixed public MDN test media. Original app WebView unchanged. No provider requests in Gecko test, no change to access rules. Separate package; no channel promotion. Runtime compatibility not verified." --prerelease
+          mkdir -p "$RUNNER_TEMP/media3control378"
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/media3control378/RuFilmTV-Media3-Control-Build378.apk"
+          cd "$RUNNER_TEMP/media3control378"
+          sha256sum RuFilmTV-Media3-Control-Build378.apk > RuFilmTV-Media3-Control-Build378.apk.sha256
+          gh release create media3-control-build378 RuFilmTV-Media3-Control-Build378.apk RuFilmTV-Media3-Control-Build378.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 WebView Media3 control 378" --notes "Build377 base with manual Media3 control button for a fixed public Big Buck Bunny sample. No provider stream capture, no provider access changes. WebView configuration unchanged. Separate package; no channel promotion. Playback not verified." --prerelease

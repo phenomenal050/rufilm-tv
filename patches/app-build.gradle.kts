@@ -23,11 +23,11 @@ android {
     }
     defaultConfig {
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
-        applicationId = "tv.rufilm.geckoexperiment"
+        applicationId = "tv.rufilm.media3control"
         minSdk = 26
         targetSdk = 28
-        versionCode = 377
-        versionName = "4.0.4-gecko377"
+        versionCode = 378
+        versionName = "4.0.5-media3control378"
     }
 
     if (hasStableSigning) {
