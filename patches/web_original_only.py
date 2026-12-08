@@ -24,7 +24,7 @@ guard(r'private\s+void\s+captureMediaRequest\s*\(WebResourceRequest request\)\s*
 guard(r'@JavascriptInterface\s+public\s+void\s+captureMxMedia\s*\(String url, String referer, String userAgent\)\s*\{',"return;")
 guard(r'private\s+boolean\s+launchCapturedMedia\s*\(\)\s*\{',"return false;")
 guard(r'private\s+void\s+startMedia3FromFullscreenButton\s*\(\)\s*\{',
-      'Toast.makeText(this,"В тесте доступен только оригинальный веб-плеер",Toast.LENGTH_SHORT).show(); return;')
+      'PublicMediaHandoff.open(this,web); return;')
 # Defense in depth: remove path/header data from dormant legacy capture diagnostics.
 s,n=re.subn(r'android\.util\.Log\.i\("RuFilmTV-DIAG", "Media capture source=[\s\S]*? \+ "\]"\);',
             'android.util.Log.i("RuFilmTV-DIAG", "WEB375_LEGACY_CAPTURE_DISABLED");',s)

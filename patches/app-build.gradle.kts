@@ -23,11 +23,11 @@ android {
     }
     defaultConfig {
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
-        applicationId = "tv.rufilm.weblite"
+        applicationId = "tv.rufilm.webmedia3"
         minSdk = 26
         targetSdk = 28
-        versionCode = 379
-        versionName = "4.0.6-web379"
+        versionCode = 380
+        versionName = "4.0.7-web380"
     }
 
     if (hasStableSigning) {
