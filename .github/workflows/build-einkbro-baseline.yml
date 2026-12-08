@@ -1,7 +1,7 @@
-name: Build RuFilmTV EinkBro experiment 385
+name: Build RuFilmTV EinkBro experiment 386
 on:
   push:
-    branches: ['experiment/einkbro-rufilm385']
+    branches: ['experiment/einkbro-rufilm386']
     paths:
       - '.github/workflows/build-einkbro-baseline.yml'
       - 'einkbro-baseline/**'
@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: github.ref == 'refs/heads/experiment/einkbro-rufilm385'
+    if: github.ref == 'refs/heads/experiment/einkbro-rufilm386'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -37,10 +37,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "031095d018ec9c6e8de333885341496bcdacb5b0"
-          python3 ../einkbro-baseline/brand385.py .
+          python3 ../einkbro-baseline/brand386.py .
+          python3 ../einkbro-baseline/ui386.py .
           git add app
-          git diff --cached --name-only | tee "$RUNNER_TEMP/changed385.txt"
-          if grep -E '\.(kt|java)$' "$RUNNER_TEMP/changed385.txt"; then exit 1; fi
+          git diff --cached --name-only | tee "$RUNNER_TEMP/changed386.txt"
+          if grep -E '/(EBWebView|NinjaWebViewClient|EBWebChromeClient|FullscreenDelegate)\.kt$' "$RUNNER_TEMP/changed386.txt"; then exit 1; fi
           keytool -genkeypair -keystore "$RUNNER_TEMP/baseline.jks" -storepass android -keypass android -alias baseline -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Independent Diagnostic Build"
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleReleaseAlt -PbuildAbis=armeabi-v7a,arm64-v8a -Pandroid.injected.signing.store.file="$RUNNER_TEMP/baseline.jks" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=baseline -Pandroid.injected.signing.key.password=android
@@ -49,31 +50,33 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp upstream/app/build/outputs/apk/releaseAlt/app-armeabi-v7a-releaseAlt.apk dist/RuFilmTV-EinkBro-Build385-arm32.apk
-          cp upstream/app/build/outputs/apk/releaseAlt/app-arm64-v8a-releaseAlt.apk dist/RuFilmTV-EinkBro-Build385-arm64.apk
+          cp upstream/app/build/outputs/apk/releaseAlt/app-armeabi-v7a-releaseAlt.apk dist/RuFilmTV-EinkBro-Build386-arm32.apk
+          cp upstream/app/build/outputs/apk/releaseAlt/app-arm64-v8a-releaseAlt.apk dist/RuFilmTV-EinkBro-Build386-arm64.apk
           for apk in dist/*.apk; do
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
-            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "^package: name='info.plateaukao.einkbro.rufilm385'"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "^package: name='info.plateaukao.einkbro.rufilm386'"
           done
           python3 - <<'PY'
           import pathlib, zipfile
           for label, abi in [('arm32','armeabi-v7a'),('arm64','arm64-v8a')]:
-              p=pathlib.Path(f'dist/RuFilmTV-EinkBro-Build385-{label}.apk')
+              p=pathlib.Path(f'dist/RuFilmTV-EinkBro-Build386-{label}.apk')
               with zipfile.ZipFile(p) as z:
                   found={n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}
                   assert found=={abi}, (p,found)
               print(p, p.stat().st_size)
           PY
-          git -C upstream archive --format=zip --prefix=einkbro-16.7.1/ -o "$GITHUB_WORKSPACE/dist/RuFilmTV-EinkBro-Build385-corresponding-source.zip" "$(git -C upstream write-tree)"
+          git -C upstream archive --format=zip --prefix=einkbro-16.7.1/ -o "$GITHUB_WORKSPACE/dist/RuFilmTV-EinkBro-Build386-corresponding-source.zip" "$(git -C upstream write-tree)"
           cp upstream/LICENSE.md dist/LICENSE.md
           cp .github/workflows/build-einkbro-baseline.yml dist/build-einkbro-baseline.yml
-          cp einkbro-baseline/README385.md dist/BUILD-NOTES.md
-          cp einkbro-baseline/brand385.py dist/brand385.py
+          cp einkbro-baseline/README386.md dist/BUILD-NOTES.md
+          cp einkbro-baseline/brand386.py dist/brand386.py
+          cp einkbro-baseline/ui386.py dist/ui386.py
+          cp einkbro-baseline/RuFilmToolbar.kt dist/RuFilmToolbar.kt
           cd dist
           sha256sum *.apk *.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-EinkBro-Build385
+          name: RuFilmTV-EinkBro-Build386
           path: dist/
           if-no-files-found: error
   publish:
@@ -84,11 +87,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: RuFilmTV-EinkBro-Build385
+          name: RuFilmTV-EinkBro-Build386
           path: dist
       - name: Publish isolated diagnostic prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create einkbro-rufilm-build385 dist/* --target "$GITHUB_SHA" --title "RuFilmTV 385 - EinkBro 16.7.1 architecture" --notes "Unofficial EinkBro-derived diagnostic releaseAlt with launcher branding and isolated package only. Browser implementation unchanged. GPL-3.0-or-later corresponding modified source and build instructions included. Authorized sources only. No RuFilmTV update channel changes." --prerelease
+          gh release create einkbro-rufilm-build386 dist/* --target "$GITHUB_SHA" --title "RuFilmTV 386 - EinkBro 16.7.1 architecture" --notes "Unofficial EinkBro-derived diagnostic releaseAlt with native cinema navigation UI and isolated package. WebView engine, WebViewClient, WebChromeClient and fullscreen delegate unchanged. GPL-3.0-or-later corresponding modified source and build instructions included. Authorized sources only. No RuFilmTV update channel changes." --prerelease
