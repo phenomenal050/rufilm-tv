@@ -45,5 +45,20 @@ once("public void onReceivedSslError(WebView view, android.webkit.SslErrorHandle
                 if(error!=null)
                     android.util.Log.i("RuFilmTV-DIAG","WEB375_SSL code="+error.getPrimaryError());""")
 assert "handler.cancel();" in s
+
+# Original-only lifecycle: native playback synchronization and offers are not applicable.
+guard(r'public\s+static\s+void\s+syncOriginalPlayback\s*\(long positionMs, boolean nativeActive\)\s*\{',"return;")
+guard(r'private\s+void\s+armMxPlayIntent\s*\(\)\s*\{',"return;")
+guard(r'private\s+void\s+installOkTripleTapFullscreenSupport\s*\(\)\s*\{',"return;")
+# Retain selector accessibility, but do not attach obsolete media-offer listeners.
+once('"installMxOffer();mark();if(!window.__rufilmTvDpadObserver', '"mark();if(!window.__rufilmTvDpadObserver')
+once('queued=false;installMxOffer();mark();','queued=false;mark();')
+# A page may be between documents; style insertion must tolerate a missing root.
+once("document.head.appendChild(st);","var root=document.head||document.documentElement;if(root)root.appendChild(st);")
+s=s.replace("(document.head||document.documentElement).appendChild(st);",
+            "if(document.head||document.documentElement)(document.head||document.documentElement).appendChild(st);")
+once("if (nativePlayerLaunching && web != null) web.onPause();","if (web != null) web.onPause();")
+# Do not expose full URL or exception details in the generic diagnostic tags.
+s=s.replace("WEB375_HTTP","WEB376_HTTP").replace("WEB375_RESOURCE","WEB376_RESOURCE").replace("WEB375_SSL","WEB376_SSL")
 p.write_text(s,encoding="utf-8")
 print("WEB375 original-only capture guards and status-only diagnostics installed.")
