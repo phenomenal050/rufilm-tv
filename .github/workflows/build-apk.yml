@@ -4,14 +4,14 @@ name: Build RuFilmTV APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, beta, 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: ['experiment/stable400-web382']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -128,6 +128,7 @@ jobs:
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
           grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
+          python3 patches/web_lifecycle382.py "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
@@ -151,11 +152,31 @@ jobs:
         run: |
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.app' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.stableweb382' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          python3 - "$APK" <<'PY'
+          import os,sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert not any(n.endswith("/libxul.so") or n.endswith("/libmozglue.so") or n.endswith("omni.ja") for n in z.namelist()), "Unexpected Gecko runtime"
+          size=os.path.getsize(sys.argv[1])
+          print("APK bytes:",size)
+          assert size<40*1024*1024,"Unexpected APK size"
+          PY
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish isolated WebView lifecycle experiment
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/stable400-web382'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/web382"
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/web382/RuFilmTV-Stable-Web-Build382.apk"
+          cd "$RUNNER_TEMP/web382"
+          sha256sum RuFilmTV-Stable-Web-Build382.apk > RuFilmTV-Stable-Web-Build382.apk.sha256
+          gh release create stable-web-build382 RuFilmTV-Stable-Web-Build382.apk RuFilmTV-Stable-Web-Build382.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.1 WebView lifecycle experiment 382" --notes "Stable 4.0.0 baseline; only DOM null-safety and WebView onPause changes from Build377. Existing player code unchanged. Isolated package; manual updates; no channel promotion. No GeckoView. Runtime playback not verified." --prerelease
