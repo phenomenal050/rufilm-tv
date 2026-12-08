@@ -4,7 +4,7 @@ name: Build RuFilmTV APK
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3control378-media3-control']
+    branches: ['experiment/gecko377-media3-control']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -203,7 +203,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish isolated WebView experiment
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/media3control378-media3-control'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/gecko377-media3-control'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
