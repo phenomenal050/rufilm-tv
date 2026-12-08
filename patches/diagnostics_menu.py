@@ -17,7 +17,7 @@ methods=r'''
         long bytes=RuFilmDiagnostics.size(this);
         String[] actions={active?"Остановить запись":"Начать новую запись",
             "Сохранить журнал в TXT","Поделиться журналом TXT","Очистить журнал",
-            "О журнале","Передать журнал на ПК","Проверка HTTPS","Стандартный User-Agent (тест)","Чистый WebView (тест)"};
+            "О журнале","Передать журнал на ПК","Проверка HTTPS","Стандартный User-Agent (тест)","Чистый WebView (тест)","Контрольный HLS (тест)"};
         galleryDialog().setTitle("Диагностика · "+(active?"идёт запись":"остановлена")+" · "+((bytes+1023)/1024)+" КБ")
             .setItems(actions,(dialog,which)->{
                 if(which==0){
@@ -47,6 +47,7 @@ methods=r'''
                 else if(which==6)showHttpsProbe();
                 else if(which==7)showStandardWebViewAgentTest();
                 else if(which==8)showCleanWebViewTest();
+                else if(which==9)showHlsControl();
             }).setNegativeButton("Закрыть",null).show();
     }
 
@@ -76,7 +77,79 @@ methods=r'''
             .setNegativeButton("Отмена",null).show();
     }
 
+    private static final String HLS_CONTROL_URL="https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8";
+
+    private void showHlsControl(){
+        if(!RuFilmDiagnostics.isRecording(this)){
+            Toast.makeText(this,"Сначала начните запись диагностики",Toast.LENGTH_LONG).show();
+            return;
+        }
+        galleryDialog().setTitle("Контрольный HLS · Apple Bip Bop")
+            .setItems(new String[]{"WebView · HTML5 video","Media3 · стандартный HLS"},(dialog,which)->{
+                if(which==0)openCleanWebViewTest(null,true);
+                else if(which==1)openHlsMedia3Control();
+            }).setNegativeButton("Отмена",null).show();
+    }
+
+    @androidx.media3.common.util.UnstableApi
+    private void openHlsMedia3Control(){
+        if(isFinishing()||isDestroyed())return;
+        final android.app.Dialog panel=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);
+        android.widget.LinearLayout content=new android.widget.LinearLayout(this);
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.widget.Button close=new android.widget.Button(this);
+        close.setText("Закрыть HLS-тест");
+        close.setOnClickListener(v->panel.dismiss());
+        content.addView(close,new android.widget.LinearLayout.LayoutParams(-1,-2));
+        final androidx.media3.ui.PlayerView view=new androidx.media3.ui.PlayerView(this);
+        view.setUseController(true);
+        content.addView(view,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+        final androidx.media3.exoplayer.ExoPlayer player=new androidx.media3.exoplayer.ExoPlayer.Builder(this)
+            .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this)
+                .setLoadErrorHandlingPolicy(new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(){
+                    @Override public long getRetryDelayMsFor(androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo info){
+                        return androidx.media3.common.C.TIME_UNSET;
+                    }
+                    @Override public androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackSelection getFallbackSelectionFor(
+                        androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.FallbackOptions options,
+                        androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo info){
+                        return null;
+                    }
+                })).build();
+        RuFilmDiagnostics.playStage(this,"HLS_MEDIA3_CONTROL_OPEN",null);
+        final RuFilmDiagnostics.Session session=RuFilmDiagnostics.attach(this,player);
+        player.addListener(new androidx.media3.common.Player.Listener(){
+            @Override public void onPlayerError(androidx.media3.common.PlaybackException error){
+                Throwable cause=error;
+                for(int depth=0;cause!=null&&depth<8;depth++,cause=cause.getCause()){
+                    if(cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException){
+                        RuFilmDiagnostics.webEvent(MainActivity.this,"HLS_MEDIA3_HTTP_ERROR",((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)cause).responseCode,false);
+                        break;
+                    }
+                }
+            }
+        });
+        view.setPlayer(player);
+        panel.setContentView(content);
+        panel.setOnDismissListener(di->{
+            if(session!=null)session.close();
+            view.setPlayer(null);
+            player.release();
+            RuFilmDiagnostics.playStage(MainActivity.this,"HLS_MEDIA3_CONTROL_CLOSE",null);
+        });
+        panel.show();
+        player.setMediaItem(new androidx.media3.common.MediaItem.Builder().setUri(HLS_CONTROL_URL)
+            .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8).build());
+        player.prepare();
+        player.play();
+        view.requestFocus();
+    }
+
     private void openCleanWebViewTest(String address){
+        openCleanWebViewTest(address,false);
+    }
+
+    private void openCleanWebViewTest(String address,boolean hlsControl){
         if(isFinishing()||isDestroyed())return;
         final android.webkit.WebView probe=new android.webkit.WebView(this);
         android.webkit.WebSettings settings=probe.getSettings();
@@ -122,6 +195,14 @@ methods=r'''
         });
         probe.setWebChromeClient(new android.webkit.WebChromeClient(){
             @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage message){
+                if(hlsControl && message!=null){
+                    String value=message.message();
+                    if("HLS_TEST_SUPPORTED".equals(value)||"HLS_TEST_UNSUPPORTED".equals(value)||
+                        "HLS_TEST_PLAYING".equals(value)||"HLS_TEST_ADVANCING".equals(value)||
+                        "HLS_TEST_ERROR".equals(value)){
+                        RuFilmDiagnostics.playStage(MainActivity.this,value,null);
+                    }
+                }
                 RuFilmDiagnostics.consoleEvent(MainActivity.this,message);
                 return true;
             }
@@ -134,8 +215,10 @@ methods=r'''
             RuFilmDiagnostics.playStage(MainActivity.this,"CLEAN_WEBVIEW_CLOSE",null);
         });
         panel.show();
-        RuFilmDiagnostics.playStage(this,address==null?"CLEAN_WEBVIEW_CONTROL_OPEN":"CLEAN_WEBVIEW_PAGE_OPEN",null);
-        if(address==null){
+        RuFilmDiagnostics.playStage(this,hlsControl?"HLS_WEBVIEW_CONTROL_OPEN":address==null?"CLEAN_WEBVIEW_CONTROL_OPEN":"CLEAN_WEBVIEW_PAGE_OPEN",null);
+        if(hlsControl){
+            probe.loadDataWithBaseURL(null,"<!doctype html><html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='background:#151515;color:white;font-family:sans-serif'><h2>Apple Bip Bop HLS</h2><p>Нажмите Play. Штатная поддержка HLS в HTML5 video.</p><video id='test' controls playsinline preload='none' style='width:95%;max-height:70vh'></video><p id='state'></p><script>var v=document.getElementById('test'),s=document.getElementById('state'),done=false;function report(x){s.textContent=x;console.log(x)}report(v.canPlayType('application/vnd.apple.mpegurl')?'HLS_TEST_SUPPORTED':'HLS_TEST_UNSUPPORTED');v.addEventListener('playing',function(){report('HLS_TEST_PLAYING')});v.addEventListener('timeupdate',function(){if(!done&&v.currentTime>2){done=true;report('HLS_TEST_ADVANCING')}});v.addEventListener('error',function(){report('HLS_TEST_ERROR')});v.src='"+HLS_CONTROL_URL+"';</script></body></html>","text/html","UTF-8",null);
+        }else if(address==null){
             probe.loadDataWithBaseURL(null,"<!doctype html><html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='background:#151515;color:white;font-family:sans-serif'><h2>MDN MP4</h2><p>Нажмите Play. Контрольный ролик.</p><video controls playsinline preload='metadata' style='width:95%;max-height:70vh' src='https://mdn.github.io/shared-assets/videos/flower.mp4'></video></body></html>","text/html","UTF-8",null);
         }else probe.loadUrl(address);
         probe.requestFocus();
