@@ -1423,6 +1423,7 @@ once("    private void showPlayerDialog() {",
             else if (which == 3) showAudioSyncDialog();
             else if (which == 4) AppUpdateManager.check(MainActivity.this);
             else if (which == 5) updateFilterLists();
+            else if (which == 6) WebEngineCheck.show(MainActivity.this, web);
         }).show();
     }
 

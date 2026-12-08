@@ -4,7 +4,7 @@ name: Build RuFilmTV APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, beta, 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: ['experiment/webview-4.0.0']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -77,6 +77,7 @@ jobs:
           install -D patches/LocalStreamProxy.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalStreamProxy.java
           install -D patches/AppUpdateManager.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java
           install -D patches/app-build.gradle.kts rufilm-tv-2.9/app/build.gradle.kts
+          install -D patches/WebEngineCheck.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/WebEngineCheck.java
           python3 patches/patch_player.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_vk_clickthrough.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_mx_crossframe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
@@ -128,6 +129,7 @@ jobs:
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
           grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
+          grep -F 'WebEngineCheck.show(MainActivity.this, web)' "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
@@ -151,7 +153,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.app' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.webexperiment' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
@@ -159,3 +161,15 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish isolated WebView experiment
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/webview-4.0.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/web374"
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/web374/RuFilmTV-WebView-Build374.apk"
+          cd "$RUNNER_TEMP/web374"
+          sha256sum RuFilmTV-WebView-Build374.apk > RuFilmTV-WebView-Build374.apk.sha256
+          gh release create webview-build374 RuFilmTV-WebView-Build374.apk RuFilmTV-WebView-Build374.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 WebView experiment 374" --notes "Separate application ID; original 4.0.0 interface; offline WebView capability check; no provider network or access policy changes; no native interface changes. Not promoted to update channel. Playback not verified." --prerelease
