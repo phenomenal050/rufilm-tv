@@ -1,0 +1,89 @@
+name: Build independent EinkBro baseline
+on:
+  push:
+    branches: ['experiment/einkbro-baseline']
+    paths:
+      - '.github/workflows/build-einkbro-baseline.yml'
+      - 'einkbro-baseline/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/experiment/einkbro-baseline'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out pinned upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: plateaukao/einkbro
+          ref: 031095d018ec9c6e8de333885341496bcdacb5b0
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - name: Build upstream releaseAlt without browser changes
+        working-directory: upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "031095d018ec9c6e8de333885341496bcdacb5b0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/baseline.jks" -storepass android -keypass android -alias baseline -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Independent Diagnostic Build"
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleReleaseAlt -PbuildAbis=armeabi-v7a,arm64-v8a -Pandroid.injected.signing.store.file="$RUNNER_TEMP/baseline.jks" -Pandroid.injected.signing.store.password=android -Pandroid.injected.signing.key.alias=baseline -Pandroid.injected.signing.key.password=android
+      - name: Verify APKs and archive corresponding source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp upstream/app/build/outputs/apk/releaseAlt/app-armeabi-v7a-releaseAlt.apk dist/EinkBro-Baseline-16.7.1-arm32.apk
+          cp upstream/app/build/outputs/apk/releaseAlt/app-arm64-v8a-releaseAlt.apk dist/EinkBro-Baseline-16.7.1-arm64.apk
+          for apk in dist/*.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "^package: name='info.plateaukao.einkbro.a'"
+          done
+          python3 - <<'PY'
+          import pathlib, zipfile
+          for label, abi in [('arm32','armeabi-v7a'),('arm64','arm64-v8a')]:
+              p=pathlib.Path(f'dist/EinkBro-Baseline-16.7.1-{label}.apk')
+              with zipfile.ZipFile(p) as z:
+                  found={n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}
+                  assert found=={abi}, (p,found)
+              print(p, p.stat().st_size)
+          PY
+          git -C upstream archive --format=zip --prefix=einkbro-16.7.1/ -o "$GITHUB_WORKSPACE/dist/EinkBro-16.7.1-corresponding-source.zip" HEAD
+          cp upstream/LICENSE.md dist/LICENSE.md
+          cp .github/workflows/build-einkbro-baseline.yml dist/build-einkbro-baseline.yml
+          cp einkbro-baseline/README.md dist/BUILD-NOTES.md
+          cd dist
+          sha256sum *.apk *.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EinkBro-Baseline-16.7.1
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: EinkBro-Baseline-16.7.1
+          path: dist
+      - name: Publish isolated diagnostic prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create einkbro-baseline-v16.7.1 dist/* --target "$GITHUB_SHA" --title "Independent EinkBro 16.7.1 baseline" --notes "Unofficial diagnostic build of unmodified upstream releaseAlt, separately test-signed. GPL-3.0-or-later source and build instructions included. Use authorized test sources only. No RuFilmTV update channel changes." --prerelease
