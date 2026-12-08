@@ -44,7 +44,7 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - name: Configure persistent signing key (required)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
@@ -158,7 +158,7 @@ jobs:
           for p in (root/"build.gradle.kts", root/"build.gradle", root/"settings.gradle.kts", root/"settings.gradle"):
               if not p.is_file(): continue
               s=p.read_text()
-              s,n=re.subn(r'(id\s*\(?\s*["']com\.android\.application["']\s*\)?\s*version\s*["'])\d+\.\d+\.\d+(["'])',r'\g<1>8.13.2',s)
+              s,n=re.subn(r"""(id\s*\(?\s*["']com\.android\.application["']\s*\)?\s*version\s*["'])\d+\.\d+\.\d+(["'])""",r'\g<1>8.13.2\2',s)
               s,m=re.subn(r'(com\.android\.tools\.build:gradle:)\d+\.\d+\.\d+',r'\g<1>8.13.2',s)
               count+=n+m
               p.write_text(s)
