@@ -18,11 +18,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tv.rufilm.stableweb382"
+        applicationId = "tv.rufilm.bridge2"
         minSdk = 23
         targetSdk = 28
-        versionCode = 384
-        versionName = "4.0.3-web384"
+        versionCode = 387
+        versionName = "4.0.4-bridge2.387"
     }
 
     if (hasStableSigning) {

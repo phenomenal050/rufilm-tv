@@ -4,7 +4,7 @@ name: Build RuFilmTV APK
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/stable400-observer-isolation384']
+    branches: ['experiment/bridge2-build387']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -130,6 +130,8 @@ jobs:
           grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
           python3 patches/web_lifecycle382.py "$SRC"
           python3 patches/web_capture_isolation383.py "$SRC"
+          install -D patches/Bridge2Controller.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/Bridge2Controller.java
+          python3 patches/bridge2_387.py "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
@@ -153,7 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.stableweb382' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.bridge2' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           python3 - "$APK" <<'PY'
           import os,sys,zipfile
@@ -171,13 +173,13 @@ jobs:
           if-no-files-found: error
 
       - name: Publish isolated WebView lifecycle experiment
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/stable400-observer-isolation384'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/bridge2-build387'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/web384"
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/web384/RuFilmTV-Stable-Web-Build384.apk"
-          cd "$RUNNER_TEMP/web384"
-          sha256sum RuFilmTV-Stable-Web-Build384.apk > RuFilmTV-Stable-Web-Build384.apk.sha256
-          gh release create stable-web-build384 RuFilmTV-Stable-Web-Build384.apk RuFilmTV-Stable-Web-Build384.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.3 WebView observer isolation experiment 384" --notes "Build383 baseline and unchanged applicationId. Remove two remaining automatic installMxOffer invocations, retaining navigation observer and all existing capture/launch guards. No access-policy changes. Status-only diagnostics, no GeckoView, no channel promotion, manual updates. Original playback not verified." --prerelease
+          mkdir -p "$RUNNER_TEMP/bridge387"
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/bridge387/RuFilmTV-Bridge2-Build387.apk"
+          cd "$RUNNER_TEMP/bridge387"
+          sha256sum RuFilmTV-Bridge2-Build387.apk > RuFilmTV-Bridge2-Build387.apk.sha256
+          gh release create bridge2-build387 RuFilmTV-Bridge2-Build387.apk RuFilmTV-Bridge2-Build387.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Bridge 2.0 diagnostic Build387" --notes "Diagnostic phase 1: remove the legacy page-exposed JavaScript interface and replace playback lifecycle with native WebView callbacks. Preserve UI and Media3 dependency. Alloha to Media3 handoff disabled pending supported integration. No access-policy changes; no channel promotion; playback unverified." --prerelease
