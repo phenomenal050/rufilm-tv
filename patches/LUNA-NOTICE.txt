@@ -1,0 +1,7 @@
+Luna Browser, Copyright (c) 2026 Nguyen Anh Luan. MIT license.
+Upstream https://github.com/newhalo/luna-browser
+Pinned commit 3833506aba41ae8ccbebe3ae8b8d3ba593701a41
+Adapted video-state array, HTML5 play/pause/seek logic and debounced seek pattern from:
+app/src/main/java/com/luna/browser/browser/PopupGuard.kt
+app/src/main/java/com/luna/browser/browser/BrowserController.kt
+The integration is a new Java TV UI and a scoped AndroidX message channel, not the whole Luna Browser. No wildcard message relay, ad overlay sweeper, media extraction, or transport changes.

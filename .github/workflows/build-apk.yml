@@ -1,10 +1,10 @@
-name: RuFilmTV 4.0.0 WebView Build397
+name: RuFilmTV Luna Video Assistant Build399
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/stable400-webview397']
+    branches: ['experiment/luna-video-assistant399']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -85,6 +85,11 @@ jobs:
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_okru_extractor.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_webview397.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/patch_luna399.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          install -D patches/LunaVideoAssistant.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LunaVideoAssistant.java
+          install -D patches/luna-video-control.js rufilm-tv-2.9/app/src/main/assets/luna-video-control.js
+          install -D patches/LUNA-LICENSE.txt rufilm-tv-2.9/app/src/main/assets/licenses/Luna-MIT.txt
+          install -D patches/LUNA-NOTICE.txt rufilm-tv-2.9/app/src/main/assets/licenses/Luna-NOTICE.txt
       - name: Verify original VK player mode, menus and ad-filter toggle
         run: |
           set -euo pipefail
@@ -162,13 +167,13 @@ jobs:
           if-no-files-found: error
 
       - name: Publish isolated stable-base experiment
-        if: github.ref == 'refs/heads/experiment/stable400-webview397'
+        if: github.ref == 'refs/heads/experiment/luna-video-assistant399'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release397
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release397/RuFilmTV-4.0.1-test397.apk
-          cd release397
-          sha256sum RuFilmTV-4.0.1-test397.apk > RuFilmTV-4.0.1-test397.apk.sha256
-          gh release create stable400-webview397 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.1 test Build397 (4.0.0 base)" --notes "Isolated stable-base WebView compatibility test: target SDK 34, default browser identity, single per-view pause/resume and state-restore fallback. Existing UI, ad filtering and player features retained. Runtime compatibility unverified. Version code 194." --prerelease
+          mkdir -p release399
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release399/RuFilmTV-4.0.3-test399.apk
+          cd release399
+          sha256sum RuFilmTV-4.0.3-test399.apk > RuFilmTV-4.0.3-test399.apk.sha256
+          gh release create luna-video-assistant399 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.3 test Build399 Luna Video Assistant" --notes "Build397 plus opt-in HTML5 video assistant adapted from Luna Browser (MIT). Real position/duration, play/pause and debounced seek using scoped WebView messaging. Fullscreen test only. No media transport changes. Runtime compatibility unverified. Version code 196." --prerelease
