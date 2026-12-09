@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.example.rufilm'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.example.rufilm.test400'
+        minSdk 24
+        targetSdk 34
+        versionCode 400
+        versionName '1.0-test400'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
