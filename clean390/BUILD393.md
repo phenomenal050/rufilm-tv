@@ -1,0 +1,2 @@
+# Build393
+Controlled WebView layout and lifecycle experiment, not a verified playback fix. Configure settings and clients before attaching the view; begin initial navigation only after foreground resume; retain the WebView layout when fullscreen is shown. Enable standard wide viewport and overview mode. Keep targetSdk 28, network/security policies, user agent, cookies, popup behavior and persistent signing unchanged. No changes to server access rules, requests or media handling. Verify only authorized content. Do not uninstall Build391 automatically if signing differs.

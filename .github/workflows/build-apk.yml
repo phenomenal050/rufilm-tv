@@ -1,4 +1,4 @@
-name: RuFilmTV clean site Build392
+name: RuFilmTV clean site Build393
 on:
   workflow_dispatch:
   push:
@@ -45,19 +45,19 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - name: Verify package and signing
         run: |
-          mkdir -p release392
-          cp clean390/app/build/outputs/apk/debug/app-debug.apk release392/RuFilmTV-Clean-Build392.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release392/RuFilmTV-Clean-Build392.apk | head -n 1 | grep -F "name='tv.rufilm.clean391' versionCode='392'"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release392/RuFilmTV-Clean-Build392.apk
-          cd release392
-          sha256sum RuFilmTV-Clean-Build392.apk > RuFilmTV-Clean-Build392.apk.sha256
+          mkdir -p release393
+          cp clean390/app/build/outputs/apk/debug/app-debug.apk release393/RuFilmTV-Clean-Build393.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release393/RuFilmTV-Clean-Build393.apk | head -n 1 | grep -F "name='tv.rufilm.clean391' versionCode='393'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release393/RuFilmTV-Clean-Build393.apk
+          cd release393
+          sha256sum RuFilmTV-Clean-Build393.apk > RuFilmTV-Clean-Build393.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-Clean-Build392
-          path: release392/*
+          name: RuFilmTV-Clean-Build393
+          path: release393/*
       - name: Publish isolated clean experiment
         if: github.ref == 'refs/heads/experiment/clean-lifecycle391'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create clean-site-build392 release392/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.2 Build392" --notes "Read-only status and host diagnostics; no networking changes. Same applicationId as 391; now persistent signing, one-time reinstall may be required. Runtime playback not verified." --prerelease
+          gh release create clean-site-build393 release393/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.3 Build393" --notes "Standard WebView layout and foreground initialization experiment; networking and security unchanged. Persistent signing as in 392. Runtime playback unverified." --prerelease

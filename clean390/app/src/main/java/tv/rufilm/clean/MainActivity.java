@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private View fullscreen;
     private boolean foreground;
+    private boolean initialNavigationPending;
     private boolean destroyed;
     private AlertDialog recoveryDialog;
     private long pageStartedAt;
@@ -71,27 +72,28 @@ public final class MainActivity extends Activity {
         web=new WebView(this);
         if(Build.VERSION.SDK_INT>=26){
             android.content.pm.PackageInfo provider=WebView.getCurrentWebViewPackage();
-            if(provider!=null)Log.i(TAG,"CLEAN392_PROVIDER package="+provider.packageName+" version="+provider.versionName+" sdk="+Build.VERSION.SDK_INT);
+            if(provider!=null)Log.i(TAG,"CLEAN393_PROVIDER package="+provider.packageName+" version="+provider.versionName+" sdk="+Build.VERSION.SDK_INT);
         }
         web.setBackgroundColor(Color.BLACK);
-        root.addView(web,new FrameLayout.LayoutParams(-1,-1));
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        // Leave UA, cookies, cache, media gesture and viewport policies at platform defaults.
+        // Standard layout compatibility only; UA, cookies, media gesture and network policies unchanged.
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
                 pageStartedAt=now();playerReady=false;playerReadyAt=0L;
-                Log.i(TAG,"CLEAN392_PAGE_START");
+                Log.i(TAG,"CLEAN393_PAGE_START");
             }
             @Override public void onPageFinished(WebView view,String url){
-                Log.i(TAG,"CLEAN392_PAGE_FINISH elapsedMs="+(android.os.SystemClock.elapsedRealtime()-pageStartedAt));
+                Log.i(TAG,"CLEAN393_PAGE_FINISH elapsedMs="+(android.os.SystemClock.elapsedRealtime()-pageStartedAt));
             }
             @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
-                Log.e(TAG,"CLEAN392_RENDER_GONE crashed="+detail.didCrash()+" priority="+detail.rendererPriorityAtExit());
+                Log.e(TAG,"CLEAN393_RENDER_GONE crashed="+detail.didCrash()+" priority="+detail.rendererPriorityAtExit());
                 if(view!=web){root.removeView(view);view.destroy();return true;}
                 // Never call the old renderer, or automatically retry a refused network request.
                 if(fullscreen!=null){
@@ -104,23 +106,23 @@ public final class MainActivity extends Activity {
                 return true;
             }
             @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response){
-                Log.i(TAG,"CLEAN392_HTTP status="+response.getStatusCode()+" host="+host(request.getUrl())+" main="+request.isForMainFrame()+" responseClass="+mimeClass(response.getMimeType())+timing());
+                Log.i(TAG,"CLEAN393_HTTP status="+response.getStatusCode()+" host="+host(request.getUrl())+" main="+request.isForMainFrame()+" responseClass="+mimeClass(response.getMimeType())+timing());
             }
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
-                Log.i(TAG,"CLEAN392_ERROR code="+error.getErrorCode()+" kind="+networkError(error.getErrorCode())+" host="+host(request.getUrl())+" main="+request.isForMainFrame()+timing());
+                Log.i(TAG,"CLEAN393_ERROR code="+error.getErrorCode()+" kind="+networkError(error.getErrorCode())+" host="+host(request.getUrl())+" main="+request.isForMainFrame()+timing());
             }
             @Override public void onReceivedSslError(WebView view,android.webkit.SslErrorHandler handler,android.net.http.SslError error){
-                Log.w(TAG,"CLEAN392_TLS primary="+error.getPrimaryError()+" host="+host(android.net.Uri.parse(error.getUrl()))+timing());
+                Log.w(TAG,"CLEAN393_TLS primary="+error.getPrimaryError()+" host="+host(android.net.Uri.parse(error.getUrl()))+timing());
                 handler.cancel();
             }
         });
         if(Build.VERSION.SDK_INT>=29){
             web.setWebViewRenderProcessClient(new WebViewRenderProcessClient(){
                 @Override public void onRenderProcessUnresponsive(WebView view,WebViewRenderProcess renderer){
-                    Log.w(TAG,"CLEAN392_RENDER_UNRESPONSIVE");
+                    Log.w(TAG,"CLEAN393_RENDER_UNRESPONSIVE");
                 }
                 @Override public void onRenderProcessResponsive(WebView view,WebViewRenderProcess renderer){
-                    Log.i(TAG,"CLEAN392_RENDER_RESPONSIVE");
+                    Log.i(TAG,"CLEAN393_RENDER_RESPONSIVE");
                 }
             });
         }
@@ -131,35 +133,46 @@ public final class MainActivity extends Activity {
                 // Emit only fixed diagnostic labels, never raw console strings or source URLs.
                 if(m.equals("test ready")){
                     playerReady=true;playerReadyAt=now();
-                    Log.i(TAG,"CLEAN392_PLAYER_READY"+timing());
+                    Log.i(TAG,"CLEAN393_PLAYER_READY"+timing());
                 }else if(m.contains("fatal NETWORK_ERROR")){
-                    Log.i(TAG,"CLEAN392_PLAYER_NETWORK_ERROR"+timing());
+                    Log.i(TAG,"CLEAN393_PLAYER_NETWORK_ERROR"+timing());
                 }else if(m.contains("all manifest URLs exhausted")){
-                    Log.i(TAG,"CLEAN392_PLAYER_MANIFEST_EXHAUSTED"+timing());
+                    Log.i(TAG,"CLEAN393_PLAYER_MANIFEST_EXHAUSTED"+timing());
                 }else if(m.contains("Invalid VAST XMLDocument")){
-                    Log.i(TAG,"CLEAN392_VAST_INVALID"+timing());
+                    Log.i(TAG,"CLEAN393_VAST_INVALID"+timing());
                 }else if(m.contains("blocked by CORS policy")){
-                    Log.i(TAG,"CLEAN392_CORS"+timing());
+                    Log.i(TAG,"CLEAN393_CORS"+timing());
                 }
                 return true;
             }
             @Override public void onShowCustomView(View view,CustomViewCallback callback){
                 if(fullscreen!=null){callback.onCustomViewHidden();return;}
                 fullscreen=view;fullscreenCallback=callback;
-                web.setVisibility(View.GONE);
+                web.setVisibility(View.INVISIBLE);
                 root.addView(view,new FrameLayout.LayoutParams(-1,-1));
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
                 root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-                Log.i(TAG,"CLEAN392_FULLSCREEN_ON");
+                Log.i(TAG,"CLEAN393_FULLSCREEN_ON");
             }
             @Override public void onHideCustomView(){exitFullscreen();}
         });
+        root.addView(web,new FrameLayout.LayoutParams(-1,-1));
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
         web.requestFocus();
-        Log.i(TAG,"CLEAN392_START");
-        web.loadUrl(HOME);
-        if(foreground){web.onResume();web.resumeTimers();}
+        Log.i(TAG,"CLEAN393_START");
+        initialNavigationPending=true;
+        if(foreground)resumeAndStart();
+    }
+
+    private void resumeAndStart(){
+        if(web==null || destroyed)return;
+        web.onResume();
+        web.resumeTimers();
+        if(initialNavigationPending){
+            initialNavigationPending=false;
+            web.loadUrl(HOME);
+        }
     }
 
     private void showRecovery(){
@@ -184,16 +197,16 @@ public final class MainActivity extends Activity {
         WebChromeClient.CustomViewCallback callback=fullscreenCallback;
         fullscreenCallback=null;
         if(callback!=null)callback.onCustomViewHidden();
-        Log.i(TAG,"CLEAN392_FULLSCREEN_OFF");
+        Log.i(TAG,"CLEAN393_FULLSCREEN_OFF");
     }
     @Override protected void onResume(){
         super.onResume();foreground=true;
-        if(web!=null){web.onResume();web.resumeTimers();Log.i(TAG,"CLEAN392_RESUME");}
+        if(web!=null){resumeAndStart();Log.i(TAG,"CLEAN393_RESUME");}
         else showRecovery();
     }
     @Override protected void onPause(){
         foreground=false;
-        if(web!=null){web.onPause();web.pauseTimers();Log.i(TAG,"CLEAN392_PAUSE");}
+        if(web!=null){web.onPause();web.pauseTimers();Log.i(TAG,"CLEAN393_PAUSE");}
         super.onPause();
     }
     @Override public void onBackPressed(){
