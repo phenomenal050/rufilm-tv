@@ -1,34 +1,60 @@
-name: Build RuFilmTV 2.8
-
+name: RuFilmTV 2.8 Bridge2 Build388
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-
+    branches: ['experiment/bridge2-legacy388']
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-
-      - name: Extract RuFilmTV 2.8
+      - name: Extract original 2.8
         run: unzip -o RuFilmTV-2.8-project.zip -d .
-
+      - name: Add isolated bridge and player
+        run: |
+          python3 patches/bridge388.py
+          install -D patches/BridgeControlActivity.java rufilm-tv-2.8/app/src/main/java/tv/rufilm/app/BridgeControlActivity.java
+          install -D patches/BridgeMediaActivity.java rufilm-tv-2.8/app/src/main/java/tv/rufilm/app/BridgeMediaActivity.java
+          install -D patches/bridge388.html rufilm-tv-2.8/app/src/main/assets/bridge388.html
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          rel="rufilm-tv-2.8/app/src/main/java/tv/rufilm/app/MainActivity.java"
+          before=zipfile.ZipFile("RuFilmTV-2.8-project.zip").read(rel).decode()
+          after=Path(rel).read_text()
+          new='        Button nativeMedia=button("M3",false);\n        nativeMedia.setOnClickListener(v->startActivity(new android.content.Intent(this, BridgeControlActivity.class)));\n        bar.addView(nativeMedia,new LinearLayout.LayoutParams(dp(54),dp(34)));\n'
+          assert after.replace(new,"",1)==before,"Original MainActivity unexpectedly changed"
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
-      - name: Build debug APK
+      - name: Build independent diagnostic APK
         working-directory: rufilm-tv-2.8
-        run: gradle assembleDebug
-
+        run: gradle --no-daemon assembleDebug
+      - name: Validate APK and prepare release
+        run: |
+          mkdir -p release388
+          cp rufilm-tv-2.8/app/build/outputs/apk/debug/app-debug.apk release388/RuFilmTV-2.8-Bridge2-Build388.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release388/RuFilmTV-2.8-Bridge2-Build388.apk | head -n 1 | grep -F "name='tv.rufilm.bridge2legacy' versionCode='388'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release388/RuFilmTV-2.8-Bridge2-Build388.apk
+          cd release388
+          sha256sum RuFilmTV-2.8-Bridge2-Build388.apk > RuFilmTV-2.8-Bridge2-Build388.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-2.8-APK
-          path: rufilm-tv-2.8/app/build/outputs/apk/debug/app-debug.apk
+          name: RuFilmTV-2.8-Bridge2-Build388
+          path: release388/*
+      - name: Publish independent test
+        if: github.ref == 'refs/heads/experiment/bridge2-legacy388'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create legacy-bridge2-build388 release388/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 2.8 Bridge 2.0 Build388" --notes "Independent debug-signed diagnostic package. Original 2.8 WebView unchanged except native M3 menu button. Origin-restricted local app bridge and Media3 1.5.1 for explicitly authorized direct media. No automatic Alloha handoff, no updater promotion. Device playback not verified." --prerelease
