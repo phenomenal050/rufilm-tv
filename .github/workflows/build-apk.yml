@@ -1,10 +1,10 @@
-name: RuFilmTV 4.0.0 WebView Build397
+name: RuFilmTV Smart Player Build398
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/stable400-webview397']
+    branches: ['experiment/smart-player398']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -85,6 +85,8 @@ jobs:
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_okru_extractor.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_webview397.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/patch_smart398.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          install -D patches/SmartTvController.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/SmartTvController.java
       - name: Verify original VK player mode, menus and ad-filter toggle
         run: |
           set -euo pipefail
@@ -162,13 +164,13 @@ jobs:
           if-no-files-found: error
 
       - name: Publish isolated stable-base experiment
-        if: github.ref == 'refs/heads/experiment/stable400-webview397'
+        if: github.ref == 'refs/heads/experiment/smart-player398'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release397
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release397/RuFilmTV-4.0.1-test397.apk
-          cd release397
-          sha256sum RuFilmTV-4.0.1-test397.apk > RuFilmTV-4.0.1-test397.apk.sha256
-          gh release create stable400-webview397 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.1 test Build397 (4.0.0 base)" --notes "Isolated stable-base WebView compatibility test: target SDK 34, default browser identity, single per-view pause/resume and state-restore fallback. Existing UI, ad filtering and player features retained. Runtime compatibility unverified. Version code 194." --prerelease
+          mkdir -p release398
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release398/RuFilmTV-4.0.2-test398.apk
+          cd release398
+          sha256sum RuFilmTV-4.0.2-test398.apk > RuFilmTV-4.0.2-test398.apk.sha256
+          gh release create smart-player398 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.2 test Build398 Smart Player" --notes "Build397 plus opt-in native Smart TV controls: mini panel, fullscreen panel, remote cursor and experimental media keys. Original WebView transport unchanged. Existing Media3 and ad settings retained. Device behavior unverified. Version code 195." --prerelease
