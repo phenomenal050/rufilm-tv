@@ -55,9 +55,11 @@ final class SmartTvController {
             handler.postDelayed(this, 400);
         }
     };
-    private final Runnable hide = () -> {
+    private final Runnable hide = this::hideWhenFull;
+
+    private void hideWhenFull() {
         if (active && !pointing && host.full()) hidePanel();
-    };
+    }
 
     SmartTvController(Activity activity, Host host) {
         this.activity = activity;
