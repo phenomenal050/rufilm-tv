@@ -1,8 +1,8 @@
-name: RuFilmTV clean site Build390
+name: RuFilmTV clean site Build391
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/clean-site390']
+    branches: ['experiment/clean-lifecycle391']
 permissions:
   contents: write
 jobs:
@@ -29,18 +29,18 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - name: Verify package and signing
         run: |
-          mkdir -p release390
-          cp clean390/app/build/outputs/apk/debug/app-debug.apk release390/RuFilmTV-Clean-Build390.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release390/RuFilmTV-Clean-Build390.apk | head -n 1 | grep -F "name='tv.rufilm.clean390' versionCode='390'"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release390/RuFilmTV-Clean-Build390.apk
-          cd release390
-          sha256sum RuFilmTV-Clean-Build390.apk > RuFilmTV-Clean-Build390.apk.sha256
+          mkdir -p release391
+          cp clean390/app/build/outputs/apk/debug/app-debug.apk release391/RuFilmTV-Clean-Build391.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release391/RuFilmTV-Clean-Build391.apk | head -n 1 | grep -F "name='tv.rufilm.clean391' versionCode='391'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release391/RuFilmTV-Clean-Build391.apk
+          cd release391
+          sha256sum RuFilmTV-Clean-Build391.apk > RuFilmTV-Clean-Build391.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-Clean-Build390
-          path: release390/*
+          name: RuFilmTV-Clean-Build391
+          path: release391/*
       - name: Publish isolated clean experiment
-        if: github.ref == 'refs/heads/experiment/clean-site390'
+        if: github.ref == 'refs/heads/experiment/clean-lifecycle391'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create clean-site-build390 release390/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.0 Build390" --notes "New SDK-only WebView project, no legacy code, no player bridge or Media3, no updater. Stock fullscreen and status-only diagnostics. Runtime playback unverified. Independent debug-signed package." --prerelease
+        run: gh release create clean-site-build391 release391/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.1 Build391" --notes "Clean390 lifecycle experiment: native renderer failure handling, user-confirmed recovery to home, balanced pause/resume timers and renderer health diagnostics. Network and access settings unchanged. No automatic HTTP retries, bridge, Media3 or updater. Runtime playback unverified." --prerelease
