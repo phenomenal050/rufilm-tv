@@ -1,4 +1,4 @@
-name: RuFilmTV clean site Build393
+name: RuFilmTV clean site Build394
 on:
   workflow_dispatch:
   push:
@@ -17,10 +17,10 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
       - name: Configure persistent signing
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
@@ -45,19 +45,19 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - name: Verify package and signing
         run: |
-          mkdir -p release393
-          cp clean390/app/build/outputs/apk/debug/app-debug.apk release393/RuFilmTV-Clean-Build393.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release393/RuFilmTV-Clean-Build393.apk | head -n 1 | grep -F "name='tv.rufilm.clean391' versionCode='393'"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release393/RuFilmTV-Clean-Build393.apk
-          cd release393
-          sha256sum RuFilmTV-Clean-Build393.apk > RuFilmTV-Clean-Build393.apk.sha256
+          mkdir -p release394
+          cp clean390/app/build/outputs/apk/debug/app-debug.apk release394/RuFilmTV-Clean-Build394.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release394/RuFilmTV-Clean-Build394.apk | head -n 1 | grep -F "name='tv.rufilm.clean391' versionCode='394'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release394/RuFilmTV-Clean-Build394.apk
+          cd release394
+          sha256sum RuFilmTV-Clean-Build394.apk > RuFilmTV-Clean-Build394.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-Clean-Build393
-          path: release393/*
+          name: RuFilmTV-Clean-Build394
+          path: release394/*
       - name: Publish isolated clean experiment
         if: github.ref == 'refs/heads/experiment/clean-lifecycle391'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create clean-site-build393 release393/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.3 Build393" --notes "Standard WebView layout and foreground initialization experiment; networking and security unchanged. Persistent signing as in 392. Runtime playback unverified." --prerelease
+          gh release create clean-site-build394 release394/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.4 Build394" --notes "Target SDK 36 compatibility experiment with Build392 WebView implementation restored; no networking or security changes. Persistent signing unchanged. Runtime playback unverified." --prerelease

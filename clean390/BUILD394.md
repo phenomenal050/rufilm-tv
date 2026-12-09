@@ -1,0 +1,2 @@
+# Build394
+Restore Build392 Activity implementation, except diagnostic version labels. Revert all Build393 layout, initialization, and fullscreen changes after reported playback failure and device reboot. Update compileSdk and targetSdk to 36; minSdk 23 unchanged. Update AGP to 8.10.1 and Gradle to 8.11.1. Preserve package, signing, network and security policy. Compatibility experiment for authorized sources, not a verified playback fix. If device instability recurs, stop testing and collect system boot diagnostics.

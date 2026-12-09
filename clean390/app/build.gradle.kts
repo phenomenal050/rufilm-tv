@@ -1,13 +1,13 @@
 plugins { id("com.android.application") }
 android {
     namespace = "tv.rufilm.clean"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "tv.rufilm.clean391"
         minSdk = 23
-        targetSdk = 28
-        versionCode = 393
-        versionName = "1.3-clean393"
+        targetSdk = 36
+        versionCode = 394
+        versionName = "1.4-clean394"
     }
     val keyPath=System.getenv("ANDROID_KEYSTORE_PATH")
     val storePass=System.getenv("ANDROID_KEYSTORE_PASSWORD")
