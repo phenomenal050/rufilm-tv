@@ -1,0 +1,2 @@
+# Clean site diagnostic 390
+Independent project; no code from earlier RuFilmTV versions, no dependencies except Android SDK, no bridge, injected scripts, request interception, ad blocking, Media3, custom UA, cookie manipulation or updater. JavaScript and DOM storage enabled for normal website operation. Default TLS validation; HTTPS only; mixed content disallowed. Status-only HTTP diagnostics. Standard WebView and fullscreen. targetSdk 28 matches historical baseline. Debug signed, separate package. Runtime compatibility not verified.

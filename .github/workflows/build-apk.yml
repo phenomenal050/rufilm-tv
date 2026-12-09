@@ -1,34 +1,46 @@
-name: Build RuFilmTV 2.8
-
+name: RuFilmTV clean site Build390
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-
+    branches: ['experiment/clean-site390']
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-
-      - name: Extract RuFilmTV 2.8
-        run: unzip -o RuFilmTV-2.8-project.zip -d .
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
-      - name: Build debug APK
-        working-directory: rufilm-tv-2.8
-        run: gradle assembleDebug
-
+      - name: Verify minimal project
+        run: |
+          if grep -RE 'addJavascriptInterface|evaluateJavascript|shouldInterceptRequest|setUserAgentString|media3|setCookie\(' clean390/app/src; then exit 1; fi
+      - name: Assemble clean APK
+        working-directory: clean390
+        run: gradle --no-daemon assembleDebug
+      - name: Verify package and signing
+        run: |
+          mkdir -p release390
+          cp clean390/app/build/outputs/apk/debug/app-debug.apk release390/RuFilmTV-Clean-Build390.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release390/RuFilmTV-Clean-Build390.apk | head -n 1 | grep -F "name='tv.rufilm.clean390' versionCode='390'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release390/RuFilmTV-Clean-Build390.apk
+          cd release390
+          sha256sum RuFilmTV-Clean-Build390.apk > RuFilmTV-Clean-Build390.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-2.8-APK
-          path: rufilm-tv-2.8/app/build/outputs/apk/debug/app-debug.apk
+          name: RuFilmTV-Clean-Build390
+          path: release390/*
+      - name: Publish isolated clean experiment
+        if: github.ref == 'refs/heads/experiment/clean-site390'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create clean-site-build390 release390/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.0 Build390" --notes "New SDK-only WebView project, no legacy code, no player bridge or Media3, no updater. Stock fullscreen and status-only diagnostics. Runtime playback unverified. Independent debug-signed package." --prerelease
