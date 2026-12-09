@@ -1,8 +1,8 @@
-name: RuFilmTV 2.8 Bridge2 Build388
+name: RuFilmTV 2.8 Bridge2 Build389
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/bridge2-legacy388']
+    branches: ['experiment/bridge2-remote389']
 permissions:
   contents: write
 jobs:
@@ -28,6 +28,11 @@ jobs:
           new='        Button nativeMedia=button("M3",false);\n        nativeMedia.setOnClickListener(v->startActivity(new android.content.Intent(this, BridgeControlActivity.class)));\n        bar.addView(nativeMedia,new LinearLayout.LayoutParams(dp(54),dp(34)));\n'
           assert after.replace(new,"",1)==before,"Original MainActivity unexpectedly changed"
           PY
+      - name: Add user-controlled remote cursor and explicit media handoff
+        run: |
+          python3 patches/remote389.py
+          install -D patches/RemoteCursor389.java rufilm-tv-2.8/app/src/main/java/tv/rufilm/app/RemoteCursor389.java
+          install -D patches/PublicHandoff389.java rufilm-tv-2.8/app/src/main/java/tv/rufilm/app/PublicHandoff389.java
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,18 +48,18 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - name: Validate APK and prepare release
         run: |
-          mkdir -p release388
-          cp rufilm-tv-2.8/app/build/outputs/apk/debug/app-debug.apk release388/RuFilmTV-2.8-Bridge2-Build388.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release388/RuFilmTV-2.8-Bridge2-Build388.apk | head -n 1 | grep -F "name='tv.rufilm.bridge2legacy' versionCode='388'"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release388/RuFilmTV-2.8-Bridge2-Build388.apk
-          cd release388
-          sha256sum RuFilmTV-2.8-Bridge2-Build388.apk > RuFilmTV-2.8-Bridge2-Build388.apk.sha256
+          mkdir -p release389
+          cp rufilm-tv-2.8/app/build/outputs/apk/debug/app-debug.apk release389/RuFilmTV-2.8-Bridge2-Build389.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release389/RuFilmTV-2.8-Bridge2-Build389.apk | head -n 1 | grep -F "name='tv.rufilm.bridge2remote' versionCode='389'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release389/RuFilmTV-2.8-Bridge2-Build389.apk
+          cd release389
+          sha256sum RuFilmTV-2.8-Bridge2-Build389.apk > RuFilmTV-2.8-Bridge2-Build389.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-2.8-Bridge2-Build388
-          path: release388/*
+          name: RuFilmTV-2.8-Bridge2-Build389
+          path: release389/*
       - name: Publish independent test
-        if: github.ref == 'refs/heads/experiment/bridge2-legacy388'
+        if: github.ref == 'refs/heads/experiment/bridge2-remote389'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create legacy-bridge2-build388 release388/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 2.8 Bridge 2.0 Build388" --notes "Independent debug-signed diagnostic package. Original 2.8 WebView unchanged except native M3 menu button. Origin-restricted local app bridge and Media3 1.5.1 for explicitly authorized direct media. No automatic Alloha handoff, no updater promotion. Device playback not verified." --prerelease
+        run: gh release create legacy-bridge2-build389 release389/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 2.8 Bridge 2.0 Build389" --notes "Separate diagnostic package. 2.8 WebView networking unchanged. DPAD cursor for original controls, user-initiated Media3 only for explicitly declared public same-origin media. No protected handoff or manual link entry in main UI. Runtime playback and remote tested only after installation." --prerelease
