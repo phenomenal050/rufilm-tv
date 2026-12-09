@@ -43,4 +43,5 @@ jobs:
         if: github.ref == 'refs/heads/experiment/clean-lifecycle391'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create clean-site-build391 release391/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.1 Build391" --notes "Clean390 lifecycle experiment: native renderer failure handling, user-confirmed recovery to home, balanced pause/resume timers and renderer health diagnostics. Network and access settings unchanged. No automatic HTTP retries, bridge, Media3 or updater. Runtime playback unverified." --prerelease
+        run: |
+          gh release create clean-site-build391 release391/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.1 Build391" --notes "Clean390 lifecycle experiment: native renderer failure handling, user-confirmed recovery to home, balanced pause/resume timers and renderer health diagnostics. Network and access settings unchanged. No automatic HTTP retries, bridge, Media3 or updater. Runtime playback unverified." --prerelease
