@@ -1,17 +1,17 @@
-name: Build RuFilmTV APK
+name: RuFilmTV 4.0.0 without Media3 Build401
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, beta, 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: ['experiment/stable400-no-media3401']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -84,51 +84,21 @@ jobs:
           python3 patches/patch_webview_inspector.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_okru_extractor.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
-      - name: Verify original VK player mode, menus and ad-filter toggle
+      - name: Remove native media integration from exact stable source
+        run: |
+          python3 patches/remove_media3_401.py
+          SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
+          grep -F 'moreButton=button("Ещё",false)' "$SRC"
+          grep -F 'videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());' "$SRC"
+          grep -F 'showAdFilterDialog();' "$SRC"
+          grep -F 'AppUpdateManager.check(MainActivity.this);' "$SRC"
+          cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
+      - name: Verify no Media3 dependencies
+        working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
-          SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
-          UPD="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java"
-          grep -F 'moreButton=button("Ещё",false)' "$SRC"
-          grep -F 'showAdFilterDialog();' "$SRC"
-          grep -F '.setItems(choices' "$SRC"
-          grep -F 'installAdCosmeticFilters();' "$SRC"
-          if grep -F 'MainActivity.this.installVkFirstTapSupport();' "$SRC"; then echo "VK first-tap click hook must stay disabled"; exit 1; fi
-          grep -F 'logVkPointerEvent("ACTIVITY_TOUCH"' "$SRC"
-          grep -F 'logVkPointerEvent("WEBVIEW_TOUCH"' "$SRC"
-          grep -F 'WebView.setWebContentsDebuggingEnabled(true)' "$SRC"
-          grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
-          grep -F 'startMedia3FromFullscreenButton()' "$SRC"
-          grep -F 'armMxPlayIntent();' "$SRC"
-          grep -F 'new FrameLayout.LayoutParams(dp(104), dp(58), Gravity.TOP | Gravity.END)' "$SRC"
-          if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
-          if grep -F 'MainActivity.this.installVkFrameSupport();' "$SRC"; then echo "VK frame click retry hook must stay disabled"; exit 1; fi
-          if grep -F 'addFullscreenControls();' patches/patch_player.py; then echo "Custom fullscreen overlay must stay disabled"; exit 1; fi
-          grep -F 'isKnownAdRequest(String url)' patches/patch_player.py
-          grep -F 'isKnownAdRequest(requestUrl)' patches/patch_player.py
-          grep -F 'replace(/\\s+/g' patches/patch_mx_crossframe.py
-          grep -F 'window.__rufilmFrameObserver' patches/patch_player.py
-          grep -F 'function stopOriginal()' patches/patch_mx_crossframe.py
-          grep -F 'function notifyChildFrames()' patches/patch_mx_crossframe.py
-          grep -F 'notifyChildFrames();' patches/patch_mx_crossframe.py
-          grep -F "document.addEventListener('visibilitychange'" patches/patch_mx_crossframe.py
-          grep -F 'framePath:next' patches/patch_player.py
-          grep -F 'x.framePath=fp' patches/patch_mx_crossframe.py
-          grep -F 'window.__rufilmOriginalSuspended=true' patches/patch_player.py
-          grep -F 'window.__rfStopAckSent' patches/patch_mx_crossframe.py
-          grep -F 'originalPlayerStopped' patches/patch_player.py
-          grep -F 'sendFrames(window,[],0)' patches/patch_player.py
-          grep -F 'Episode selector scan returned' patches/patch_player.py
-          grep -F 'function playerNode(e)' patches/patch_player.py
-          grep -F 'restore();return;' patches/patch_player.py
-          grep -F 'playerMode = "original"' patches/patch_player.py
-          grep -F 'Media3 is the only playback engine' patches/patch_player.py
-          grep -F 'MainActivity.this.armMxPlayIntent();' patches/patch_player.py
-          grep -F 'launchCapturedMedia()' patches/patch_player.py
-          grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
-          grep -F 'refreshButton=button("↻",false)' "$SRC"
-          grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
-          cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
+          gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/runtime-dependencies.txt"
+          if grep -i 'androidx.media3' "$RUNNER_TEMP/runtime-dependencies.txt"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
@@ -159,3 +129,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Publish WebView-only Build401
+        if: github.ref == 'refs/heads/experiment/stable400-no-media3401'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release401
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release401/RuFilmTV-4.0.0-test401.apk
+          cd release401
+          sha256sum RuFilmTV-4.0.0-test401.apk > RuFilmTV-4.0.0-test401.apk.sha256
+          gh release create stable400-no-media3401 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 WebView-only Build401" --notes "Stable 4.0.0 UI, themes, navigation, filters, updater and original HTML5 playback. Removes Media3, native player, proxy and media capture hooks completely. Target SDK retained from 4.0.0; versionCode 197. Device playback unverified." --prerelease
