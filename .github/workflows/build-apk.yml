@@ -1,10 +1,10 @@
-name: RuFilmTV 4.0.0 without Media3 Build401
+name: RuFilmTV Build402 Media3 dependencies only
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/stable400-no-media3401']
+    branches: ['experiment/media3-dependencies402']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -93,12 +93,18 @@ jobs:
           grep -F 'showAdFilterDialog();' "$SRC"
           grep -F 'AppUpdateManager.check(MainActivity.this);' "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
-      - name: Verify no Media3 dependencies
+      - name: Verify Media3 libraries without restoring integration
         working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
           gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/runtime-dependencies.txt"
-          if grep -i 'androidx.media3' "$RUNNER_TEMP/runtime-dependencies.txt"; then exit 1; fi
+          for module in media3-exoplayer media3-exoplayer-hls media3-exoplayer-dash media3-ui; do
+            grep -F "androidx.media3:$module:1.5.1" "$RUNNER_TEMP/runtime-dependencies.txt"
+          done
+          if grep 'androidx.media3.*FAILED' "$RUNNER_TEMP/runtime-dependencies.txt"; then exit 1; fi
+          SRC=app/src/main/java/tv/rufilm/app
+          for name in NativePlayerActivity LocalStreamProxy OkRuExtractor; do test ! -e "$SRC/$name.java"; done
+          if grep -E 'addJavascriptInterface|addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
@@ -129,14 +135,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish WebView-only Build401
-        if: github.ref == 'refs/heads/experiment/stable400-no-media3401'
+      - name: Publish Media3 dependencies-only Build402
+        if: github.ref == 'refs/heads/experiment/media3-dependencies402'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release401
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release401/RuFilmTV-4.0.0-test401.apk
-          cd release401
-          sha256sum RuFilmTV-4.0.0-test401.apk > RuFilmTV-4.0.0-test401.apk.sha256
-          gh release create stable400-no-media3401 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 WebView-only Build401" --notes "Stable 4.0.0 UI, themes, navigation, filters, updater and original HTML5 playback. Removes Media3, native player, proxy and media capture hooks completely. Target SDK retained from 4.0.0; versionCode 197. Device playback unverified." --prerelease
+          mkdir -p release402
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release402/RuFilmTV-4.0.0-test402.apk
+          cd release402
+          sha256sum RuFilmTV-4.0.0-test402.apk > RuFilmTV-4.0.0-test402.apk.sha256
+          gh release create media3-dependencies402 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 Media3 libraries only Build402" --notes "Single diagnostic change relative to working Build401: add Media3 1.5.1 dependencies. No native activity, proxy or capture hooks; original WebView source unchanged. Same package and persistent signing. VersionCode 198. Device playback unverified." --prerelease
