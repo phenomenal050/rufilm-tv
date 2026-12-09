@@ -28,6 +28,7 @@ public final class MainActivity extends Activity {
     private View fullView;
     private WebChromeClient.CustomViewCallback fullCallback;
     private boolean blockExternalNavigation;
+    private volatile boolean adBlockEnabled;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -37,11 +38,13 @@ public final class MainActivity extends Activity {
         setContentView(root);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         blockExternalNavigation = getPreferences(MODE_PRIVATE).getBoolean("blockExternalNavigation", true);
+        adBlockEnabled = getPreferences(MODE_PRIVATE).getBoolean("adBlockEnabled", true);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
@@ -55,16 +58,30 @@ public final class MainActivity extends Activity {
                 String host = r.getUrl().getHost();
                 boolean own = host != null && (host.equalsIgnoreCase("rufilmtv.tv")
                         || host.toLowerCase(java.util.Locale.ROOT).endsWith(".rufilmtv.tv"));
+                if (adBlockEnabled && r.isForMainFrame() && DisplayAdFilter.matches(host)) return true;
                 return blockExternalNavigation && r.isForMainFrame() && !own && !r.hasGesture();
             }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                // Only recognized third-party display advertising hosts; never main documents.
+                String scheme = r.getUrl().getScheme();
+                if (adBlockEnabled && !r.isForMainFrame()
+                        && ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))
+                        && ("GET".equalsIgnoreCase(r.getMethod()) || "HEAD".equalsIgnoreCase(r.getMethod()))
+                        && DisplayAdFilter.matches(r.getUrl().getHost())
+                        && !DisplayAdFilter.isMedia(r.getUrl().getPath(), r.getRequestHeaders())) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content",
+                            java.util.Collections.emptyMap(), new java.io.ByteArrayInputStream(new byte[0]));
+                }
+                return super.shouldInterceptRequest(v, r);
+            }
             @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse response) {
-                Log.i(TAG,"CLEAN395_HTTP status="+response.getStatusCode()+" main="+r.isForMainFrame());
+                Log.i(TAG,"CLEAN396_HTTP status="+response.getStatusCode()+" main="+r.isForMainFrame());
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError error) {
-                Log.i(TAG,"CLEAN395_ERROR code="+error.getErrorCode()+" main="+r.isForMainFrame());
+                Log.i(TAG,"CLEAN396_ERROR code="+error.getErrorCode()+" main="+r.isForMainFrame());
             }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
-                Log.e(TAG,"CLEAN395_RENDER_GONE crashed="+detail.didCrash());
+                Log.e(TAG,"CLEAN396_RENDER_GONE crashed="+detail.didCrash());
                 if (v == web) {
                     if (fullView != null) root.removeView(fullView);
                     fullView = null;
@@ -95,16 +112,16 @@ public final class MainActivity extends Activity {
                 String msg = message.message();
                 if (msg != null && (msg.contains("fatal NETWORK_ERROR")
                         || msg.contains("all manifest URLs exhausted"))) {
-                    Log.i(TAG,"CLEAN395_PLAYER_NETWORK_ERROR");
+                    Log.i(TAG,"CLEAN396_PLAYER_NETWORK_ERROR");
                 }
                 return true;
             }
         });
         if (Build.VERSION.SDK_INT >= 26) {
             android.content.pm.PackageInfo provider = WebView.getCurrentWebViewPackage();
-            if (provider != null) Log.i(TAG,"CLEAN395_PROVIDER version="+provider.versionName);
+            if (provider != null) Log.i(TAG,"CLEAN396_PROVIDER version="+provider.versionName);
         }
-        Log.i(TAG,"CLEAN395_START target="+getApplicationInfo().targetSdkVersion);
+        Log.i(TAG,"CLEAN396_START target="+getApplicationInfo().targetSdkVersion);
         if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
     }
 
@@ -122,18 +139,22 @@ public final class MainActivity extends Activity {
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_MENU && web != null && event.getRepeatCount() == 0) {
             boolean[] checked = {blockExternalNavigation,
-                    getPreferences(MODE_PRIVATE).getBoolean("thirdPartyCookies", false)};
+                    getPreferences(MODE_PRIVATE).getBoolean("thirdPartyCookies", false), adBlockEnabled};
             new AlertDialog.Builder(this).setTitle("Настройки WebView")
                     .setMultiChoiceItems(new String[]{"Блокировать нежелательные переходы",
-                            "Разрешить сторонние cookies (для авторизованных встраиваний)"}, checked,
+                            "Разрешить сторонние cookies (для авторизованных встраиваний)",
+                            "AdBlock — блокировать рекламные сети"}, checked,
                             (dialog, which, value) -> checked[which] = value)
                     .setNegativeButton("Отмена", null)
                     .setPositiveButton("Сохранить", (dialog, which) -> {
                         blockExternalNavigation = checked[0];
+                        adBlockEnabled = checked[2];
                         getPreferences(MODE_PRIVATE).edit()
                                 .putBoolean("blockExternalNavigation", checked[0])
-                                .putBoolean("thirdPartyCookies", checked[1]).apply();
+                                .putBoolean("thirdPartyCookies", checked[1])
+                                .putBoolean("adBlockEnabled", checked[2]).apply();
                         if (web != null) CookieManager.getInstance().setAcceptThirdPartyCookies(web, checked[1]);
+                        android.widget.Toast.makeText(this, "Настройки сохранены. Для применения AdBlock откройте страницу заново.", android.widget.Toast.LENGTH_LONG).show();
                     }).show();
             return true;
         }

@@ -6,8 +6,8 @@ android {
         applicationId = "tv.rufilm.clean391"
         minSdk = 23
         targetSdk = 34
-        versionCode = 395
-        versionName = "1.5-clean395"
+        versionCode = 396
+        versionName = "1.6-clean396"
     }
     val keyPath=System.getenv("ANDROID_KEYSTORE_PATH")
     val storePass=System.getenv("ANDROID_KEYSTORE_PASSWORD")

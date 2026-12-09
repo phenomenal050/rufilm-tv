@@ -1,4 +1,4 @@
-name: RuFilmTV clean site Build395
+name: RuFilmTV clean site Build396
 on:
   workflow_dispatch:
   push:
@@ -39,25 +39,30 @@ jobs:
           echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Verify minimal project
         run: |
-          if grep -RE 'addJavascriptInterface|evaluateJavascript|shouldInterceptRequest|setUserAgentString|media3|setCookie\(' clean390/app/src; then exit 1; fi
+          if grep -RE 'addJavascriptInterface|evaluateJavascript|setUserAgentString|media3|setCookie\(' clean390/app/src; then exit 1; fi
+      - name: Test display ad filter
+        run: |
+          mkdir -p "$RUNNER_TEMP/adfilter-test"
+          javac -d "$RUNNER_TEMP/adfilter-test" clean390/app/src/main/java/tv/rufilm/clean/DisplayAdFilter.java clean390/tests/DisplayAdFilterTest.java
+          java -cp "$RUNNER_TEMP/adfilter-test" tv.rufilm.clean.DisplayAdFilterTest
       - name: Assemble clean APK
         working-directory: clean390
         run: gradle --no-daemon assembleDebug
       - name: Verify package and signing
         run: |
-          mkdir -p release395
-          cp clean390/app/build/outputs/apk/debug/app-debug.apk release395/RuFilmTV-Clean-Build395.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release395/RuFilmTV-Clean-Build395.apk | head -n 1 | grep -F "name='tv.rufilm.clean391' versionCode='395'"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release395/RuFilmTV-Clean-Build395.apk
-          cd release395
-          sha256sum RuFilmTV-Clean-Build395.apk > RuFilmTV-Clean-Build395.apk.sha256
+          mkdir -p release396
+          cp clean390/app/build/outputs/apk/debug/app-debug.apk release396/RuFilmTV-Clean-Build396.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release396/RuFilmTV-Clean-Build396.apk | head -n 1 | grep -F "name='tv.rufilm.clean391' versionCode='396'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release396/RuFilmTV-Clean-Build396.apk
+          cd release396
+          sha256sum RuFilmTV-Clean-Build396.apk > RuFilmTV-Clean-Build396.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-Clean-Build395
-          path: release395/*
+          name: RuFilmTV-Clean-Build396
+          path: release396/*
       - name: Publish isolated clean experiment
         if: github.ref == 'refs/heads/experiment/clean-lifecycle391'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create clean-site-build395 release395/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.5 Build395" --notes "User-source Activity layout, state restoration, per-view lifecycle, standard autoplay and target SDK 34. Default browser identity and secure transport retained. Persistent signing unchanged. Runtime playback unverified." --prerelease
+          gh release create clean-site-build396 release396/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.6 Build396" --notes "Build395 baseline plus optional display-ad hostname filter and unsolicited navigation guard. No media URL rewriting, UA spoofing or weakened transport. Persistent signing unchanged. Runtime unverified." --prerelease

@@ -1,0 +1,2 @@
+# Build396
+Build395 plus optional third-party display ad hostname filter (default on), MENU toggle, and automatic popup restriction. Uses exact/suffix host match, only GET/HEAD subresources, excludes recognizable media paths and Range/media Accept requests. Does not manipulate player pages, media manifests, credentials, access controls, or secure transport. No cosmetic overlay removal: ads served from the page itself or unlisted hosts may still appear. Test with authorized sources. Build395 remains control. Runtime unverified.
