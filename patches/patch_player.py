@@ -761,7 +761,7 @@ if "applyAudioSyncOffset(getAudioSyncOffsetMs())" not in s:
         applyAudioSyncOffset(getAudioSyncOffsetMs());
 ''', 1)
 
-# Make WebView requests look like the installed Chrome engine and allow player iframe cookies.
+# Preserve the standard WebView identity and the existing player iframe cookie settings.
 web_ctor = re.search(r'(\bweb\s*=\s*new\s+WebView\s*\([^;]*\);)', s)
 if web_ctor and 'setAcceptThirdPartyCookies(web, true)' not in s:
     setup = '''
@@ -771,10 +771,6 @@ if web_ctor and 'setAcceptThirdPartyCookies(web, true)' not in s:
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
         if (android.os.Build.VERSION.SDK_INT >= 21)
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
-        try {
-            String ua = web.getSettings().getUserAgentString();
-            if (ua != null) web.getSettings().setUserAgentString(ua.replace("; wv", "").replace("Version/4.0 ", ""));
-        } catch (Exception ignored) { }
 '''
     s = s[:web_ctor.end()] + setup + s[web_ctor.end():]
 
@@ -789,7 +785,7 @@ resume = re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)', s
 if resume:
     body_end = resume.end()
     if 'nativePlayerLaunching = false;' not in s[body_end:body_end + 220]:
-        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            synchronized (mediaCaptureLock) {\n                if (capturedOkId != null && capturedOkVideoUrl != null) {\n                    // OK.ru reuses the same buffered video request after Media3 exits.\n                    // Keep that video URL for this content id, but never reuse the old audio URL.\n                    capturedOkAudioUrl = null;\n                    capturedMediaAt = 0L;\n                    android.util.Log.i(\"RuFilmTV\", \"Retained OK video track id=\" + capturedOkId + \"; cleared old audio; waiting for fresh audio track\");\n                } else {\n                    capturedMediaUrl = null;\n                    capturedMediaReferer = null;\n                    capturedMediaUserAgent = null;\n                    capturedMediaHeaders.clear();\n                    capturedOkVideoUrl = null;\n                    capturedOkAudioUrl = null;\n                    capturedOkId = null;\n                    capturedMediaAt = 0L;\n                    capturedMediaPriority = 0;\n                    android.util.Log.i(\"RuFilmTV\", \"Cleared previous non-OK or incomplete media capture\");\n                }\n            }\n            mxPlayIntentUntil = 0L;\n            mxOfferTriggered = false;\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
+        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            synchronized (mediaCaptureLock) {\n                if (capturedOkId != null && capturedOkVideoUrl != null) {\n                    // OK.ru reuses the same buffered video request after Media3 exits.\n                    // Keep that video URL for this content id, but never reuse the old audio URL.\n                    capturedOkAudioUrl = null;\n                    capturedMediaAt = 0L;\n                    android.util.Log.i(\"RuFilmTV\", \"Retained OK video track id=\" + capturedOkId + \"; cleared old audio; waiting for fresh audio track\");\n                } else {\n                    capturedMediaUrl = null;\n                    capturedMediaReferer = null;\n                    capturedMediaUserAgent = null;\n                    capturedMediaHeaders.clear();\n                    capturedOkVideoUrl = null;\n                    capturedOkAudioUrl = null;\n                    capturedOkId = null;\n                    capturedMediaAt = 0L;\n                    capturedMediaPriority = 0;\n                    android.util.Log.i(\"RuFilmTV\", \"Cleared previous non-OK or incomplete media capture\");\n                }\n            }\n            mxPlayIntentUntil = 0L;\n            mxOfferTriggered = false;\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
 else:
     class_end = s.rfind('}')
     if class_end < 0:
@@ -809,8 +805,7 @@ if pause:
     body_end = pause.end()
     if 'applyAudioSyncOffset(0);' not in s[body_end:body_end + 300]:
         s = s[:body_end] + '\n        applyAudioSyncOffset(0);' + s[body_end:]
-    if 'if (nativePlayerLaunching && web != null) web.onPause();' not in s[body_end:body_end + 500]:
-        s = s[:body_end] + '\n        if (nativePlayerLaunching && web != null) web.onPause();' + s[body_end:]
+    # Base MainActivity already pauses its WebView once in onPause.
 else:
     class_end = s.rfind('}')
     if class_end < 0:
