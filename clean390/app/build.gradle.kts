@@ -5,9 +5,9 @@ android {
     defaultConfig {
         applicationId = "tv.rufilm.clean391"
         minSdk = 23
-        targetSdk = 36
-        versionCode = 394
-        versionName = "1.4-clean394"
+        targetSdk = 34
+        versionCode = 395
+        versionName = "1.5-clean395"
     }
     val keyPath=System.getenv("ANDROID_KEYSTORE_PATH")
     val storePass=System.getenv("ANDROID_KEYSTORE_PASSWORD")

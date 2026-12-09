@@ -1,211 +1,163 @@
 package tv.rufilm.clean;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
-import android.graphics.Color;
+import android.os.Build;
+import android.util.Log;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.webkit.WebView;
-import android.webkit.WebSettings;
-import android.webkit.WebViewClient;
+import android.webkit.CookieManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
-import android.webkit.WebResourceError;
-import android.webkit.RenderProcessGoneDetail;
-import android.webkit.WebViewRenderProcess;
-import android.webkit.WebViewRenderProcessClient;
-import android.app.AlertDialog;
-import android.os.Build;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.util.Log;
 
 public final class MainActivity extends Activity {
-    private static final String TAG="RuFilmTV-DIAG";
-    private static final String HOME="https://rufilmtv.tv/";
-    private FrameLayout root;
+    private static final String HOME = "https://rufilmtv.tv";
+    private static final String TAG = "RuFilmTV-DIAG";
     private WebView web;
-    private View fullscreen;
-    private boolean foreground;
-    private boolean destroyed;
-    private AlertDialog recoveryDialog;
-    private long pageStartedAt;
-    private long playerReadyAt;
-    private boolean playerReady;
-    private static long now(){return android.os.SystemClock.elapsedRealtime();}
-    private String timing(){return " pageMs="+(pageStartedAt>0?now()-pageStartedAt:-1)+" playerReadyMs="+(playerReady?now()-playerReadyAt:-1);}
-    // Never log path, query, fragment, headers, response body or cookie values.
-    private static String host(android.net.Uri uri){
-        String h=uri==null?null:uri.getHost();
-        return h!=null && h.length()<=253 && h.matches("[A-Za-z0-9.:-]+")?h:"unknown";
-    }
-    private static String mimeClass(String mime){
-        if(mime==null)return "unknown";
-        String m=mime.toLowerCase(java.util.Locale.ROOT).split(";",2)[0].trim();
-        if(m.equals("application/vnd.apple.mpegurl")||m.equals("application/x-mpegurl")||m.equals("application/dash+xml"))return "manifest";
-        if(m.startsWith("video/"))return "video";
-        if(m.startsWith("audio/"))return "audio";
-        if(m.startsWith("image/"))return "image";
-        if(m.equals("text/html"))return "html";
-        if(m.contains("javascript"))return "script";
-        if(m.equals("application/json"))return "json";
-        if(m.equals("text/css"))return "style";
-        return "other";
-    }
-    private static String networkError(int code){
-        switch(code){case WebViewClient.ERROR_HOST_LOOKUP:return "DNS";case WebViewClient.ERROR_CONNECT:return "CONNECT";case WebViewClient.ERROR_TIMEOUT:return "TIMEOUT";case WebViewClient.ERROR_FAILED_SSL_HANDSHAKE:return "TLS";case WebViewClient.ERROR_IO:return "IO";default:return "OTHER";}
-    }
-    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private FrameLayout root;
+    private View fullView;
+    private WebChromeClient.CustomViewCallback fullCallback;
+    private boolean blockExternalNavigation;
 
-    @Override public void onCreate(Bundle state) {
+    @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        root=new FrameLayout(this);
-        root.setBackgroundColor(Color.BLACK);
+        root = new FrameLayout(this);
+        web = new WebView(this);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        createWebView();
-    }
+        blockExternalNavigation = getPreferences(MODE_PRIVATE).getBoolean("blockExternalNavigation", true);
 
-    private void createWebView(){
-        if(destroyed || web!=null)return;
-        web=new WebView(this);
-        if(Build.VERSION.SDK_INT>=26){
-            android.content.pm.PackageInfo provider=WebView.getCurrentWebViewPackage();
-            if(provider!=null)Log.i(TAG,"CLEAN394_PROVIDER package="+provider.packageName+" version="+provider.versionName+" sdk="+Build.VERSION.SDK_INT);
-        }
-        web.setBackgroundColor(Color.BLACK);
-        root.addView(web,new FrameLayout.LayoutParams(-1,-1));
-        WebSettings settings=web.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        // Leave UA, cookies, cache, media gesture and viewport policies at platform defaults.
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        web.setWebViewClient(new WebViewClient(){
-            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon){
-                pageStartedAt=now();playerReady=false;playerReadyAt=0L;
-                Log.i(TAG,"CLEAN394_PAGE_START");
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        // Retain the default browser identity and normal HTTPS security.
+        // Optional cross-site cookies are standard browser storage, not copied credentials.
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web,
+                getPreferences(MODE_PRIVATE).getBoolean("thirdPartyCookies", false));
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                String host = r.getUrl().getHost();
+                boolean own = host != null && (host.equalsIgnoreCase("rufilmtv.tv")
+                        || host.toLowerCase(java.util.Locale.ROOT).endsWith(".rufilmtv.tv"));
+                return blockExternalNavigation && r.isForMainFrame() && !own && !r.hasGesture();
             }
-            @Override public void onPageFinished(WebView view,String url){
-                Log.i(TAG,"CLEAN394_PAGE_FINISH elapsedMs="+(android.os.SystemClock.elapsedRealtime()-pageStartedAt));
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse response) {
+                Log.i(TAG,"CLEAN395_HTTP status="+response.getStatusCode()+" main="+r.isForMainFrame());
             }
-            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
-                Log.e(TAG,"CLEAN394_RENDER_GONE crashed="+detail.didCrash()+" priority="+detail.rendererPriorityAtExit());
-                if(view!=web){root.removeView(view);view.destroy();return true;}
-                // Never call the old renderer, or automatically retry a refused network request.
-                if(fullscreen!=null){
-                    root.removeView(fullscreen);fullscreen=null;fullscreenCallback=null;
-                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                    root.setSystemUiVisibility(0);
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError error) {
+                Log.i(TAG,"CLEAN395_ERROR code="+error.getErrorCode()+" main="+r.isForMainFrame());
+            }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+                Log.e(TAG,"CLEAN395_RENDER_GONE crashed="+detail.didCrash());
+                if (v == web) {
+                    if (fullView != null) root.removeView(fullView);
+                    fullView = null;
+                    fullCallback = null;
+                    web = null;
                 }
-                web=null;root.removeView(view);view.destroy();
-                if(!destroyed&&!isFinishing()&&foreground) showRecovery();
+                root.removeView(v);
+                v.destroy();
+                finish();
                 return true;
-            }
-            @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response){
-                Log.i(TAG,"CLEAN394_HTTP status="+response.getStatusCode()+" host="+host(request.getUrl())+" main="+request.isForMainFrame()+" responseClass="+mimeClass(response.getMimeType())+timing());
-            }
-            @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
-                Log.i(TAG,"CLEAN394_ERROR code="+error.getErrorCode()+" kind="+networkError(error.getErrorCode())+" host="+host(request.getUrl())+" main="+request.isForMainFrame()+timing());
-            }
-            @Override public void onReceivedSslError(WebView view,android.webkit.SslErrorHandler handler,android.net.http.SslError error){
-                Log.w(TAG,"CLEAN394_TLS primary="+error.getPrimaryError()+" host="+host(android.net.Uri.parse(error.getUrl()))+timing());
-                handler.cancel();
             }
         });
-        if(Build.VERSION.SDK_INT>=29){
-            web.setWebViewRenderProcessClient(new WebViewRenderProcessClient(){
-                @Override public void onRenderProcessUnresponsive(WebView view,WebViewRenderProcess renderer){
-                    Log.w(TAG,"CLEAN394_RENDER_UNRESPONSIVE");
-                }
-                @Override public void onRenderProcessResponsive(WebView view,WebViewRenderProcess renderer){
-                    Log.i(TAG,"CLEAN394_RENDER_RESPONSIVE");
-                }
-            });
-        }
-        web.setWebChromeClient(new WebChromeClient(){
-            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage message){
-                String m=message.message();
-                if(m==null)return true;
-                // Emit only fixed diagnostic labels, never raw console strings or source URLs.
-                if(m.equals("test ready")){
-                    playerReady=true;playerReadyAt=now();
-                    Log.i(TAG,"CLEAN394_PLAYER_READY"+timing());
-                }else if(m.contains("fatal NETWORK_ERROR")){
-                    Log.i(TAG,"CLEAN394_PLAYER_NETWORK_ERROR"+timing());
-                }else if(m.contains("all manifest URLs exhausted")){
-                    Log.i(TAG,"CLEAN394_PLAYER_MANIFEST_EXHAUSTED"+timing());
-                }else if(m.contains("Invalid VAST XMLDocument")){
-                    Log.i(TAG,"CLEAN394_VAST_INVALID"+timing());
-                }else if(m.contains("blocked by CORS policy")){
-                    Log.i(TAG,"CLEAN394_CORS"+timing());
-                }
-                return true;
-            }
-            @Override public void onShowCustomView(View view,CustomViewCallback callback){
-                if(fullscreen!=null){callback.onCustomViewHidden();return;}
-                fullscreen=view;fullscreenCallback=callback;
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (fullView != null || web == null) { callback.onCustomViewHidden(); return; }
+                fullView = view;
+                fullCallback = callback;
+                root.addView(view, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 web.setVisibility(View.GONE);
-                root.addView(view,new FrameLayout.LayoutParams(-1,-1));
-                getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-                Log.i(TAG,"CLEAN394_FULLSCREEN_ON");
+                getWindow().getDecorView().setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
             }
-            @Override public void onHideCustomView(){exitFullscreen();}
+            @Override public void onHideCustomView() { exitFullscreen(); }
+            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
+                String msg = message.message();
+                if (msg != null && (msg.contains("fatal NETWORK_ERROR")
+                        || msg.contains("all manifest URLs exhausted"))) {
+                    Log.i(TAG,"CLEAN395_PLAYER_NETWORK_ERROR");
+                }
+                return true;
+            }
         });
-        web.setFocusable(true);
-        web.setFocusableInTouchMode(true);
-        web.requestFocus();
-        Log.i(TAG,"CLEAN394_START");
-        web.loadUrl(HOME);
-        if(foreground){web.onResume();web.resumeTimers();}
+        if (Build.VERSION.SDK_INT >= 26) {
+            android.content.pm.PackageInfo provider = WebView.getCurrentWebViewPackage();
+            if (provider != null) Log.i(TAG,"CLEAN395_PROVIDER version="+provider.versionName);
+        }
+        Log.i(TAG,"CLEAN395_START target="+getApplicationInfo().targetSdkVersion);
+        if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
     }
 
-    private void showRecovery(){
-        if(destroyed||isFinishing()||web!=null||recoveryDialog!=null)return;
-        recoveryDialog=new AlertDialog.Builder(this)
-            .setTitle("Сбой WebView")
-            .setMessage("Процесс отображения завершился. Можно заново открыть главную страницу.")
-            .setPositiveButton("Открыть",(d,w)->createWebView())
-            .setNegativeButton("Закрыть",(d,w)->finish())
-            .setCancelable(false)
-            .create();
-        recoveryDialog.setOnDismissListener(d->recoveryDialog=null);
-        recoveryDialog.show();
+    private void exitFullscreen() {
+        if (fullView == null) return;
+        root.removeView(fullView);
+        fullView = null;
+        if (web != null) { web.setVisibility(View.VISIBLE); web.requestFocus(); }
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        WebChromeClient.CustomViewCallback callback = fullCallback;
+        fullCallback = null;
+        if (callback != null) callback.onCustomViewHidden();
     }
 
-    private void exitFullscreen(){
-        if(fullscreen==null)return;
-        root.removeView(fullscreen);fullscreen=null;
-        web.setVisibility(View.VISIBLE);web.requestFocus();
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        root.setSystemUiVisibility(0);
-        WebChromeClient.CustomViewCallback callback=fullscreenCallback;
-        fullscreenCallback=null;
-        if(callback!=null)callback.onCustomViewHidden();
-        Log.i(TAG,"CLEAN394_FULLSCREEN_OFF");
+    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_MENU && web != null && event.getRepeatCount() == 0) {
+            boolean[] checked = {blockExternalNavigation,
+                    getPreferences(MODE_PRIVATE).getBoolean("thirdPartyCookies", false)};
+            new AlertDialog.Builder(this).setTitle("Настройки WebView")
+                    .setMultiChoiceItems(new String[]{"Блокировать нежелательные переходы",
+                            "Разрешить сторонние cookies (для авторизованных встраиваний)"}, checked,
+                            (dialog, which, value) -> checked[which] = value)
+                    .setNegativeButton("Отмена", null)
+                    .setPositiveButton("Сохранить", (dialog, which) -> {
+                        blockExternalNavigation = checked[0];
+                        getPreferences(MODE_PRIVATE).edit()
+                                .putBoolean("blockExternalNavigation", checked[0])
+                                .putBoolean("thirdPartyCookies", checked[1]).apply();
+                        if (web != null) CookieManager.getInstance().setAcceptThirdPartyCookies(web, checked[1]);
+                    }).show();
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
     }
-    @Override protected void onResume(){
-        super.onResume();foreground=true;
-        if(web!=null){web.onResume();web.resumeTimers();Log.i(TAG,"CLEAN394_RESUME");}
-        else showRecovery();
+    @Override public void onBackPressed() {
+        if (fullView != null) exitFullscreen();
+        else if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
     }
-    @Override protected void onPause(){
-        foreground=false;
-        if(web!=null){web.onPause();web.pauseTimers();Log.i(TAG,"CLEAN394_PAUSE");}
-        super.onPause();
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (web != null) web.saveState(out);
     }
-    @Override public void onBackPressed(){
-        if(fullscreen!=null){exitFullscreen();return;}
-        if(web!=null&&web.canGoBack()){web.goBack();return;}
-        super.onBackPressed();
-    }
-    @Override protected void onDestroy(){
-        destroyed=true;
-        if(recoveryDialog!=null)recoveryDialog.dismiss();
-        if(fullscreen!=null)exitFullscreen();
-        if(web!=null){web.stopLoading();root.removeView(web);web.destroy();web=null;}
+    @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+    @Override protected void onDestroy() {
+        exitFullscreen();
+        if (web != null) {
+            web.stopLoading();
+            root.removeView(web);
+            web.destroy();
+            web = null;
+        }
         super.onDestroy();
     }
 }
