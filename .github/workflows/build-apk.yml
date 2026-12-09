@@ -1,4 +1,4 @@
-name: RuFilmTV clean site Build391
+name: RuFilmTV clean site Build392
 on:
   workflow_dispatch:
   push:
@@ -21,6 +21,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Configure persistent signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/clean-signing.jks"
+          chmod 600 "$RUNNER_TEMP/clean-signing.jks"
+          keytool -list -keystore "$RUNNER_TEMP/clean-signing.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/clean-signing.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Verify minimal project
         run: |
           if grep -RE 'addJavascriptInterface|evaluateJavascript|shouldInterceptRequest|setUserAgentString|media3|setCookie\(' clean390/app/src; then exit 1; fi
@@ -29,19 +45,19 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - name: Verify package and signing
         run: |
-          mkdir -p release391
-          cp clean390/app/build/outputs/apk/debug/app-debug.apk release391/RuFilmTV-Clean-Build391.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release391/RuFilmTV-Clean-Build391.apk | head -n 1 | grep -F "name='tv.rufilm.clean391' versionCode='391'"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release391/RuFilmTV-Clean-Build391.apk
-          cd release391
-          sha256sum RuFilmTV-Clean-Build391.apk > RuFilmTV-Clean-Build391.apk.sha256
+          mkdir -p release392
+          cp clean390/app/build/outputs/apk/debug/app-debug.apk release392/RuFilmTV-Clean-Build392.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release392/RuFilmTV-Clean-Build392.apk | head -n 1 | grep -F "name='tv.rufilm.clean391' versionCode='392'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release392/RuFilmTV-Clean-Build392.apk
+          cd release392
+          sha256sum RuFilmTV-Clean-Build392.apk > RuFilmTV-Clean-Build392.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-Clean-Build391
-          path: release391/*
+          name: RuFilmTV-Clean-Build392
+          path: release392/*
       - name: Publish isolated clean experiment
         if: github.ref == 'refs/heads/experiment/clean-lifecycle391'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create clean-site-build391 release391/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.1 Build391" --notes "Clean390 lifecycle experiment: native renderer failure handling, user-confirmed recovery to home, balanced pause/resume timers and renderer health diagnostics. Network and access settings unchanged. No automatic HTTP retries, bridge, Media3 or updater. Runtime playback unverified." --prerelease
+          gh release create clean-site-build392 release392/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV Clean 1.2 Build392" --notes "Read-only status and host diagnostics; no networking changes. Same applicationId as 391; now persistent signing, one-time reinstall may be required. Runtime playback not verified." --prerelease

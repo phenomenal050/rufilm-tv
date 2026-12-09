@@ -6,8 +6,25 @@ android {
         applicationId = "tv.rufilm.clean391"
         minSdk = 23
         targetSdk = 28
-        versionCode = 391
-        versionName = "1.0-clean391"
+        versionCode = 392
+        versionName = "1.2-clean392"
+    }
+    val keyPath=System.getenv("ANDROID_KEYSTORE_PATH")
+    val storePass=System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val keyAliasValue=System.getenv("ANDROID_KEY_ALIAS")
+    val keyPass=System.getenv("ANDROID_KEY_PASSWORD")
+    if (!keyPath.isNullOrBlank() && !storePass.isNullOrBlank() && !keyAliasValue.isNullOrBlank() && !keyPass.isNullOrBlank()) {
+        signingConfigs {
+            create("persistent") {
+                storeFile=file(keyPath!!)
+                storePassword=storePass
+                keyAlias=keyAliasValue
+                keyPassword=keyPass
+            }
+        }
+        buildTypes { getByName("debug") { signingConfig=signingConfigs.getByName("persistent") } }
+    } else {
+        error("Persistent signing required for Clean builds")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
