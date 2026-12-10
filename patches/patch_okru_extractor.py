@@ -7,6 +7,13 @@ import sys
 path = pathlib.Path(sys.argv[1])
 s = path.read_text(encoding="utf-8")
 
+# The stable 4.0.0 diagnostic build only verifies WebView HLS interception.
+# It deliberately keeps the original Alloha player running and must not install
+# the OK.ru-to-Media3 handoff, which exists only in the later native-player line.
+if "startCaptureFromFullscreenButton" in s and "Capture-only diagnostic for stable 4.0.0. Never launch Media3 from this build." in s:
+    print("Skipping OK.ru Media3 extractor in stable 4.0.0 capture-only diagnostic build")
+    sys.exit(0)
+
 def once(old, new, label):
     global s
     if new in s:
