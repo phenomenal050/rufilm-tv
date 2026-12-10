@@ -19,10 +19,11 @@ def once(old, new, label):
     s = s.replace(old, new, 1)
 
 # Guard against accidentally applying this to the old invasive WebView build.
-for forbidden in ("injectExternalPlayerHook", "class PlayerBridge", "addDocumentStartJavaScript", "installCrossFrameMediaCapture"):
+for forbidden in ("injectExternalPlayerHook", "addDocumentStartJavaScript", "installCrossFrameMediaCapture"):
     if forbidden in s:
         raise SystemExit("Refusing non-Build412 WebView source; found " + forbidden)
-if "videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());" not in s:
+if ("videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());" not in s and
+        "videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());" not in s):
     raise SystemExit("Build412 existing fullscreen button anchor not found")
 
 # Capture state. Keep the full signed URL only in memory; never write it to logs.
@@ -68,9 +69,17 @@ once("""            @Override public void onPageStarted(WebView view,String url,
 
 # Existing button now hands off to Media3; the site fullscreen remains the safe fallback
 # when no Alloha HLS manifest has been observed.
-once("videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());",
-     "videoFullscreenButton.setOnClickListener(v->startMedia3FromAllohaCapture());",
-     "existing fullscreen button handoff")
+if "videoFullscreenButton.setOnClickListener(v->startMedia3FromAllohaCapture());" not in s:
+    if "videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());" in s:
+        once("videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());",
+             "videoFullscreenButton.setOnClickListener(v->startMedia3FromAllohaCapture());",
+             "existing fullscreen button handoff")
+    elif "videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());" in s:
+        once("videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());",
+             "videoFullscreenButton.setOnClickListener(v->startMedia3FromAllohaCapture());",
+             "existing generic Media3 fullscreen handoff")
+    else:
+        raise SystemExit("Existing fullscreen button handoff anchor missing")
 
 methods = r'''
     // Passive capture of the actual HLS master manifest requested by the original
