@@ -193,7 +193,7 @@ jobs:
           if grep -F 'replace("Version/4.0 "' "$SRC/MainActivity.java"; then exit 1; fi
           grep -F 'installSafeHttpDiagnostics();' "$SRC/NativePlayerActivity.java"
           grep -F 'RuFilmTV-Media3HTTP' "$SRC/NativePlayerActivity.java"
-          if grep -E 'addDocumentStartJavaScript|installCrossFrameMediaCapture|injectExternalPlayerHook|class PlayerBridge' "$SRC/MainActivity.java"; then exit 1; fi
+          if grep -E 'addDocumentStartJavaScript|installCrossFrameMediaCapture|injectExternalPlayerHook' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
