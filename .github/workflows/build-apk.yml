@@ -1,10 +1,10 @@
-name: RuFilmTV Build412 audio focus and decoder diagnostics
+name: RuFilmTV Build413 direct native Media3 player
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412']
+    branches: ['experiment/media3-direct-player413']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -102,6 +102,8 @@ jobs:
           python3 patches/add_shared_hls410.py
           python3 patches/add_lifecycle_sync411.py
           python3 patches/add_audio_decoder_diagnostics412.py
+          python3 patches/add_direct_player413.py
+          install -D patches/DirectMediaPlayer413.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/DirectMediaPlayer413.java
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -158,6 +160,13 @@ jobs:
           grep -F 'onAudioDecoderInitialized(' "$SRC/MainActivity.java"
           grep -F 'onVideoDecoderInitialized(' "$SRC/MainActivity.java"
           grep -F 'RuFilmTV-Test412' "$SRC/MainActivity.java"
+          grep -F 'else if (which == 9) showDirectMedia413();' "$SRC/MainActivity.java"
+          grep -F 'DirectMediaPlayer413.class' "$SRC/MainActivity.java"
+          grep -F 'request.isForMainFrame()' "$SRC/MainActivity.java"
+          grep -F 'request.hasGesture()' "$SRC/MainActivity.java"
+          grep -F 'android:name=".DirectMediaPlayer413"' app/src/main/AndroidManifest.xml
+          grep -F 'KEYCODE_DPAD_CENTER' "$SRC/DirectMediaPlayer413.java"
+          grep -F 'setAudioAttributes(AudioAttributes.DEFAULT, true)' "$SRC/DirectMediaPlayer413.java"
           grep -F 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8' "$SRC/MainActivity.java"
           if grep -E 'addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
@@ -190,14 +199,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish audio and decoder diagnostics Build412
-        if: github.ref == 'refs/heads/experiment/media3-audio-decoders412'
+      - name: Publish direct native Media3 player Build413
+        if: github.ref == 'refs/heads/experiment/media3-direct-player413'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release412
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release412/RuFilmTV-4.0.0-test412.apk
-          cd release412
-          sha256sum RuFilmTV-4.0.0-test412.apk > RuFilmTV-4.0.0-test412.apk.sha256
-          gh release create media3-audio-decoders412 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 audio and decoder diagnostics Build412" --notes "From working Build411: enable audible playback and standard Android audio focus for the explicit public HLS sample in the shared player. Log native audio/video decoder initialization and playback suppression, then release audio focus on cleanup. Original WebView and network unchanged. No third-party extraction or transfer. Prior diagnostics retained. Same package and persistent signing. VersionCode 208. Device playback unverified." --prerelease
+          mkdir -p release413
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release413/RuFilmTV-4.0.0-test413.apk
+          cd release413
+          sha256sum RuFilmTV-4.0.0-test413.apk > RuFilmTV-4.0.0-test413.apk.sha256
+          gh release create media3-direct-player413 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 direct native Media3 player Build413" --notes "From working Build412: add a full-screen Media3 activity for explicitly supplied public HTTPS MP4/HLS/DASH links and user-initiated direct main-frame link navigation. D-pad and media key support, standard audio focus, unload WebView page for native playback and reload on return. No subresource interception, iframe inspection, access token/header transfer or circumvention. Original embedded player remains available; Alloha direct playback and TCL AV sync are unverified. Prior diagnostics retained. Same package and persistent signing. VersionCode 209." --prerelease
