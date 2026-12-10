@@ -100,7 +100,7 @@ replace_once(old, new, "fullscreen fallback callback")
 required = [
     "captureMediaRequest(request);",
     "startMedia3FromFullscreenButton()",
-    "MainActivity.this.startMedia3FromFullscreenButton();",
+    "videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());",
     "private boolean launchCapturedMedia()",
     "NativePlayerActivity.EXTRA_URL",
     "if (web != null) web.onPause();",
