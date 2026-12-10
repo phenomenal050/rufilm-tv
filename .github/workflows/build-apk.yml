@@ -1,10 +1,10 @@
-name: RuFilmTV Build412 audio focus and decoder diagnostics
+name: RuFilmTV Alloha fullscreen to Media3 handoff Build413
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412']
+    branches: ['experiment/alloha-media3-handoff413']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -84,37 +84,7 @@ jobs:
           python3 patches/patch_webview_inspector.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_okru_extractor.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
-      - name: Remove native media integration from exact stable source
-        run: |
-          python3 patches/remove_media3_401.py
-          SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
-          grep -F 'moreButton=button("Ещё",false)' "$SRC"
-          grep -F 'videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());' "$SRC"
-          grep -F 'showAdFilterDialog();' "$SRC"
-          grep -F 'AppUpdateManager.check(MainActivity.this);' "$SRC"
-          python3 patches/add_isolated_player403.py
-          install -D patches/NativePlayerTest403.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerTest403.java
-          python3 patches/add_diagnostic_bridge405.py
-          python3 patches/add_webview_diagnostics406.py
-          python3 patches/add_shared_lifecycle407.py
-          python3 patches/add_video_events408.py
-          python3 patches/add_iframe_diagnostics409.py
-          python3 patches/add_shared_hls410.py
-          python3 patches/add_lifecycle_sync411.py
-          python3 patches/add_audio_decoder_diagnostics412.py
-          cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
-      - name: Generate local synthetic video for the isolated player
-        run: |
-          set -euo pipefail
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version
-          mkdir -p rufilm-tv-2.9/app/src/main/assets
-          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=25' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 20 -c:v libx264 -preset fast -crf 27 -pix_fmt yuv420p -c:a aac -af volume=0.08 -movflags +faststart rufilm-tv-2.9/app/src/main/assets/media3-test403.mp4
-          test -s rufilm-tv-2.9/app/src/main/assets/media3-test403.mp4
-      - name: Verify fixed public HLS source and unchanged WebView requests
+      - name: Verify original Alloha player and explicit fullscreen-to-Media3 handoff
         working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
@@ -124,42 +94,22 @@ jobs:
           done
           if grep 'androidx.media3.*FAILED' "$RUNNER_TEMP/runtime-dependencies.txt"; then exit 1; fi
           SRC=app/src/main/java/tv/rufilm/app
-          for name in NativePlayerActivity LocalStreamProxy OkRuExtractor; do test ! -e "$SRC/$name.java"; done
-          test -s "$SRC/NativePlayerTest403.java"
-          grep -F 'NativePlayerTest403.class' "$SRC/MainActivity.java"
-          grep -F 'putExtra("test_hls", true)' "$SRC/MainActivity.java"
-          grep -F 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8' "$SRC/NativePlayerTest403.java"
-          grep -F 'android:name=".NativePlayerTest403"' app/src/main/AndroidManifest.xml
-          test "$(grep -c 'addJavascriptInterface(' "$SRC/MainActivity.java")" -eq 1
-          grep -F 'web.addJavascriptInterface(new DiagnosticBridge405(), "RuFilmDiagnostic405");' "$SRC/MainActivity.java"
-          grep -F 'public String ping() { return "ok"; }' "$SRC/MainActivity.java"
-          grep -F 'RuFilmTV-Test406' "$SRC/MainActivity.java"
-          grep -E 'diagnosticHttp406\([[:alnum:]_]+, [[:alnum:]_]+\.getStatusCode\(\)\);' "$SRC/MainActivity.java"
-          grep -E 'diagnosticLoad406\([[:alnum:]_]+, [[:alnum:]_]+\.getErrorCode\(\)\);' "$SRC/MainActivity.java"
-          grep -F 'sharedPlayer407 = new androidx.media3.exoplayer.ExoPlayer.Builder(this).build();' "$SRC/MainActivity.java"
-          grep -F 'startSharedPlayer407();' "$SRC/MainActivity.java"
-          grep -F 'stopSharedPlayer407();' "$SRC/MainActivity.java"
-          grep -F 'sharedPlayer407.release();' "$SRC/MainActivity.java"
-          grep -F 'installVideoEventObserver408(view);' "$SRC/MainActivity.java"
-          grep -F 'public synchronized void videoEvent408(String event)' "$SRC/MainActivity.java"
-          grep -F 'RuFilmTV-Test408' "$SRC/MainActivity.java"
-          grep -F 'installIframeObserver409(view);' "$SRC/MainActivity.java"
-          grep -F 'public synchronized void iframeEvent409(String event)' "$SRC/MainActivity.java"
-          grep -F 'RuFilmTV-Test409' "$SRC/MainActivity.java"
-          grep -F 'else if (which == 8) showSharedHls410();' "$SRC/MainActivity.java"
-          grep -F 'sharedPlayer407.setMediaItem(' "$SRC/MainActivity.java"
-          grep -F 'sharedPlayer407.prepare();' "$SRC/MainActivity.java"
-          grep -F 'sessionPlayer.clearMediaItems();' "$SRC/MainActivity.java"
-          grep -F 'closeSharedHls411("page_changed");' "$SRC/MainActivity.java"
-          grep -F 'closeSharedHls411("activity_pause");' "$SRC/MainActivity.java"
-          grep -F 'RuFilmTV-Test411' "$SRC/MainActivity.java"
-          grep -F 'sharedPlayer407.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true);' "$SRC/MainActivity.java"
-          grep -F 'sessionPlayer.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, false);' "$SRC/MainActivity.java"
-          grep -F 'onAudioDecoderInitialized(' "$SRC/MainActivity.java"
-          grep -F 'onVideoDecoderInitialized(' "$SRC/MainActivity.java"
-          grep -F 'RuFilmTV-Test412' "$SRC/MainActivity.java"
-          grep -F 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8' "$SRC/MainActivity.java"
-          if grep -E 'addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
+          test -s "$SRC/NativePlayerActivity.java"
+          test -s "$SRC/LocalStreamProxy.java"
+          test -s "$SRC/OkRuExtractor.java"
+          grep -F 'videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());' "$SRC/MainActivity.java"
+          grep -F 'private void startMedia3FromFullscreenButton()' "$SRC/MainActivity.java"
+          grep -F 'armMxPlayIntent();' "$SRC/MainActivity.java"
+          grep -F 'private void captureMediaRequest(WebResourceRequest request)' "$SRC/MainActivity.java"
+          grep -F 'captureMediaRequest(request);' "$SRC/MainActivity.java"
+          grep -F 'private boolean launchCapturedMedia()' "$SRC/MainActivity.java"
+          grep -F 'private void offerMxPlayer(long positionMs)' "$SRC/MainActivity.java"
+          grep -F 'new Intent(MainActivity.this, NativePlayerActivity.class)' "$SRC/MainActivity.java"
+          grep -F 'private void enterVideoFullscreenMode()' "$SRC/MainActivity.java"
+          grep -F 'showAdFilterDialog();' "$SRC/MainActivity.java"
+          grep -F 'AppUpdateManager.check(MainActivity.this);' "$SRC/MainActivity.java"
+          if grep -E 'NativePlayerTest403|media3-test403.mp4|bipbop_16x9_variant.m3u8' "$SRC/MainActivity.java"; then exit 1; fi
+          cp "$SRC/MainActivity.java" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
@@ -190,14 +140,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish audio and decoder diagnostics Build412
-        if: github.ref == 'refs/heads/experiment/media3-audio-decoders412'
+      - name: Publish Alloha fullscreen Media3 handoff Build413
+        if: github.ref == 'refs/heads/experiment/alloha-media3-handoff413'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release412
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release412/RuFilmTV-4.0.0-test412.apk
-          cd release412
-          sha256sum RuFilmTV-4.0.0-test412.apk > RuFilmTV-4.0.0-test412.apk.sha256
-          gh release create media3-audio-decoders412 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 audio and decoder diagnostics Build412" --notes "From working Build411: enable audible playback and standard Android audio focus for the explicit public HLS sample in the shared player. Log native audio/video decoder initialization and playback suppression, then release audio focus on cleanup. Original WebView and network unchanged. No third-party extraction or transfer. Prior diagnostics retained. Same package and persistent signing. VersionCode 208. Device playback unverified." --prerelease
+          mkdir -p release413
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release413/RuFilmTV-4.0.0-native413.apk
+          cd release413
+          sha256sum RuFilmTV-4.0.0-native413.apk > RuFilmTV-4.0.0-native413.apk.sha256
+          gh release create alloha-media3-handoff413 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 Alloha fullscreen to Media3 handoff Build413" --notes "Based on the confirmed 4.0.0 Build412 checkpoint. Keep the existing Alloha WebView player for normal Play. The existing app-header fullscreen button is the only explicit handoff gesture: it arms the already-running page's media capture and launches NativePlayerActivity only after a fresh supported manifest/media candidate is available. No new button and no automatic handoff on Play. Preserve the existing WebView page and episode-selection flow. Uses Media3 1.5.1 and the same applicationId/signing line. VersionCode 209. HLS handoff must still be validated on the user's device; this release confirms build/signature, not provider compatibility." --prerelease
