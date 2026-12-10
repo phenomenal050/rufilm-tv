@@ -1579,3 +1579,5 @@ print("Patched", p)
 # Trigger rebuild after Java line-break correction.
 
 # Trigger beta.42 rebuild after fullscreen overlay cleanup.
+
+# Stable 4.0.0 capture-only checkpoint: preserve the original player; no Media3 launch.
