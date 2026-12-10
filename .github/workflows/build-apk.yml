@@ -1,4 +1,4 @@
-name: RuFilmTV 4.0.0 Build419 Alloha episode switching
+name: RuFilmTV 4.0.0 Build420 Alloha episode switching
 # Build workflow — persistent release signing is mandatory
 
 on:
@@ -113,7 +113,7 @@ jobs:
           python3 patches/patch_alloha_media3_diagnostics415.py
           python3 patches/patch_alloha_resource_headers417.py
           python3 patches/patch_alloha_resource_template418.py
-          python3 patches/patch_alloha_episode_switch419.py
+          python3 patches/patch_alloha_episode_switch420.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
