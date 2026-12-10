@@ -1,10 +1,10 @@
-name: RuFilmTV Build404 isolated HTTPS HLS
+name: RuFilmTV Build405 WebView diagnostic bridge
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-network404']
+    branches: ['experiment/media3-webview-bridge405']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -94,6 +94,7 @@ jobs:
           grep -F 'AppUpdateManager.check(MainActivity.this);' "$SRC"
           python3 patches/add_isolated_player403.py
           install -D patches/NativePlayerTest403.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerTest403.java
+          python3 patches/add_diagnostic_bridge405.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -122,7 +123,10 @@ jobs:
           grep -F 'putExtra("test_hls", true)' "$SRC/MainActivity.java"
           grep -F 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8' "$SRC/NativePlayerTest403.java"
           grep -F 'android:name=".NativePlayerTest403"' app/src/main/AndroidManifest.xml
-          if grep -E 'addJavascriptInterface|addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
+          test "$(grep -c 'addJavascriptInterface(' "$SRC/MainActivity.java")" -eq 1
+          grep -F 'web.addJavascriptInterface(new DiagnosticBridge405(), "RuFilmDiagnostic405");' "$SRC/MainActivity.java"
+          grep -F 'public String ping() { return "ok"; }' "$SRC/MainActivity.java"
+          if grep -E 'addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
@@ -153,14 +157,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish isolated HTTPS HLS Build404
-        if: github.ref == 'refs/heads/experiment/media3-network404'
+      - name: Publish WebView diagnostic bridge Build405
+        if: github.ref == 'refs/heads/experiment/media3-webview-bridge405'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release404
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release404/RuFilmTV-4.0.0-test404.apk
-          cd release404
-          sha256sum RuFilmTV-4.0.0-test404.apk > RuFilmTV-4.0.0-test404.apk.sha256
-          gh release create media3-network404 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 isolated HTTPS HLS Build404" --notes "Diagnostic step from working Build403: add fixed public Apple developer HTTPS HLS sample using standard Media3 datasource. Retain local MP4 test. No proxy, custom headers, capture hooks or WebView integration. Only new test menu item and source selection. Same package and persistent signing. VersionCode 200. Device playback unverified." --prerelease
+          mkdir -p release405
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release405/RuFilmTV-4.0.0-test405.apk
+          cd release405
+          sha256sum RuFilmTV-4.0.0-test405.apk > RuFilmTV-4.0.0-test405.apk.sha256
+          gh release create media3-webview-bridge405 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 WebView diagnostic bridge Build405" --notes "From working Build404: register one harmless diagnostic JavaScript bridge in the actual browsing WebView. Its sole method returns a fixed constant. Verify ping after page load on the top-level RuFilmTV origin. No network changes, stream extraction, arbitrary native commands, proxy or capture hooks. Existing MP4 and HLS tests retained. Same package and persistent signing. VersionCode 201. Device playback unverified." --prerelease
