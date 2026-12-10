@@ -57,16 +57,22 @@ once("""                String requestUrl = request == null ? null : request.get
 
 # Track the current top-level page for a reliable Referer fallback and discard stale capture.
 if "allohaCurrentPageUrl = url == null ? BASE + \"/\" : url;" not in s:
-    page_anchor = "                pageTitle.setText(titleFor(url));"
-    if s.count(page_anchor) != 1:
-        raise SystemExit("Could not find unique onPageStarted title update for Alloha capture reset")
-    s = s.replace(page_anchor, """                allohaCurrentPageUrl = url == null ? BASE + "/" : url;
+    page_start = s.find("@Override public void onPageStarted(WebView view,String url,Bitmap icon){")
+    if page_start < 0:
+        raise SystemExit("Could not find WebViewClient.onPageStarted for Alloha capture reset")
+    page_anchor = "pageTitle.setText(titleFor(url));"
+    page_pos = s.find(page_anchor, page_start)
+    page_end = s.find("@Override", page_start + 1)
+    if page_pos < 0 or (page_end >= 0 and page_pos > page_end):
+        raise SystemExit("Could not find page title update inside onPageStarted")
+    reset = """allohaCurrentPageUrl = url == null ? BASE + "/" : url;
                 synchronized (allohaCaptureLock) {
                     allohaCapturedUrl = null;
                     allohaCapturedHeaders.clear();
                     allohaCapturedAtElapsed = 0L;
                 }
-                pageTitle.setText(titleFor(url));""", 1)
+                """
+    s = s[:page_pos] + reset + s[page_pos:]
 
 # Existing button now hands off to Media3; the site fullscreen remains the safe fallback
 # when no Alloha HLS manifest has been observed.
