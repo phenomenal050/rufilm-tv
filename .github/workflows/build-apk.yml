@@ -1,4 +1,4 @@
-name: RuFilmTV 4.0.0 Build423 selected VK iframe Media3 handoff
+name: RuFilmTV 4.0.0 Build425 selected VK A/V correlation
 # Build workflow — persistent release signing is mandatory
 
 on:
@@ -118,7 +118,7 @@ jobs:
           python3 patches/patch_alloha_resource_template418.py
           python3 patches/patch_alloha_episode_switch420.py
           python3 patches/patch_fullscreen_provider_dispatch421.py
-          python3 patches/patch_vk_selected_frame423.py
+          python3 patches/patch_vk_selected_frame425.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
