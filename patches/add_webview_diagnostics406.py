@@ -22,13 +22,13 @@ def callback(name, args, body, fallback):
             anchor="web.setWebViewClient(new WebViewClient() {"
         once(anchor,anchor+"\n"+fallback)
 callback("onReceivedHttpError",r'WebView\s+(\w+)\s*,\s*(?:android\.webkit\.)?WebResourceRequest\s+(\w+)\s*,\s*(?:android\.webkit\.)?WebResourceResponse\s+(\w+)',
- lambda m:"diagnosticHttp406("+m.group(2)+", "+m.group(3)+".getStatusCode());",
+ lambda m:"diagnosticHttp406("+m.group(3)+", "+m.group(4)+".getStatusCode());",
  '''            @Override public void onReceivedHttpError(WebView view, android.webkit.WebResourceRequest request, android.webkit.WebResourceResponse errorResponse) {
                 diagnosticHttp406(request, errorResponse.getStatusCode());
                 super.onReceivedHttpError(view, request, errorResponse);
             }''')
 callback("onReceivedError",r'WebView\s+(\w+)\s*,\s*(?:android\.webkit\.)?WebResourceRequest\s+(\w+)\s*,\s*(?:android\.webkit\.)?WebResourceError\s+(\w+)',
- lambda m:"diagnosticLoad406("+m.group(2)+", "+m.group(3)+".getErrorCode());",
+ lambda m:"diagnosticLoad406("+m.group(3)+", "+m.group(4)+".getErrorCode());",
  '''            @Override public void onReceivedError(WebView view, android.webkit.WebResourceRequest request, android.webkit.WebResourceError error) {
                 diagnosticLoad406(request, error.getErrorCode());
                 super.onReceivedError(view, request, error);
