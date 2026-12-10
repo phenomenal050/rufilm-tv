@@ -175,8 +175,8 @@ jobs:
           grep -F 'allohaCapturedPriority' "$SRC/MainActivity.java"
           grep -F 'candidatePriority > allohaCapturedPriority' "$SRC/MainActivity.java"
           grep -F 'MIXED_CONTENT_ALWAYS_ALLOW' "$SRC/MainActivity.java"
-          grep -F 'setUserAgentString(ua.replace(\"; wv\", \"\"))' "$SRC/MainActivity.java"
-          if grep -F 'replace(\"Version/4.0 \"' "$SRC/MainActivity.java"; then exit 1; fi
+          grep -F 'setUserAgentString(ua.replace("; wv", ""))' "$SRC/MainActivity.java"
+          if grep -F 'replace("Version/4.0 "' "$SRC/MainActivity.java"; then exit 1; fi
           grep -F 'installSafeHttpDiagnostics();' "$SRC/NativePlayerActivity.java"
           grep -F 'RuFilmTV-Media3HTTP' "$SRC/NativePlayerActivity.java"
           if grep -E 'addDocumentStartJavaScript|installCrossFrameMediaCapture|injectExternalPlayerHook|class PlayerBridge' "$SRC/MainActivity.java"; then exit 1; fi

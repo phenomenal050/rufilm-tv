@@ -26,7 +26,7 @@ if mixed not in s:
     cookie_anchor = "android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);"
     if s.count(cookie_anchor) != 1:
         raise SystemExit("Could not find the third-party cookie setup for mixed-content parity")
-    s = s.replace(cookie_anchor, cookie_anchor + "\\n        " + mixed, 1)
+    s = s.replace(cookie_anchor, cookie_anchor + "\n        " + mixed, 1)
 
 # Fail closed if the generated source diverges from the expected known-good profile.
 if 'setUserAgentString(ua.replace("; wv", ""))' not in s:
