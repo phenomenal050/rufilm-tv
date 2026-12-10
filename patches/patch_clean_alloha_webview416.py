@@ -16,14 +16,24 @@ if old_ua in s:
     if s.count(old_ua) != 1:
         raise SystemExit("Ambiguous WebView User-Agent patch anchor")
     s = s.replace(old_ua, new_ua, 1)
-elif new_ua not in s:
-    raise SystemExit("Could not find the expected WebView User-Agent setup")
 
-# Match the clean app's explicit mixed-content policy. Some player pages load
-# their iframe/player resources across mixed-content boundaries.
+ua_block = """        try {
+            String ua = web.getSettings().getUserAgentString();
+            if (ua != null) web.getSettings().setUserAgentString(ua.replace("; wv", ""));
+        } catch (Exception ignored) { }
+"""
+if 'setUserAgentString(ua.replace("; wv", ""))' not in s:
+    if 'setUserAgentString(' in s:
+        raise SystemExit("Found an unexpected WebView User-Agent override; refusing to stack another")
+    cookie_anchor = "if (Build.VERSION.SDK_INT >= 21) android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);"
+    if s.count(cookie_anchor) != 1:
+        raise SystemExit("Could not find the existing third-party cookie setup for User-Agent parity")
+    s = s.replace(cookie_anchor, cookie_anchor + "\n" + ua_block.rstrip(), 1)
+
+# Match the clean app's explicit mixed-content policy.
 mixed = "web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);"
 if mixed not in s:
-    cookie_anchor = "android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);"
+    cookie_anchor = "if (Build.VERSION.SDK_INT >= 21) android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);"
     if s.count(cookie_anchor) != 1:
         raise SystemExit("Could not find the third-party cookie setup for mixed-content parity")
     s = s.replace(cookie_anchor, cookie_anchor + "\n        " + mixed, 1)
