@@ -165,7 +165,10 @@ jobs:
           grep -F 'MIXED_CONTENT_ALWAYS_ALLOW' "$SRC/MainActivity.java"
           grep -F 'setUserAgentString(ua.replace("; wv", ""))' "$SRC/MainActivity.java"
           if grep -F 'replace("Version/4.0 "' "$SRC/MainActivity.java"; then exit 1; fi
-          if grep -E 'addDocumentStartJavaScript|installCrossFrameMediaCapture|injectExternalPlayerHook' "$SRC/MainActivity.java"; then exit 1; fi
+          grep -F 'installSelectedVkFrameCapture(web);' "$SRC/MainActivity.java"
+          grep -F 'selectedVkFrameUrl.equals(frameUrl)' "$SRC/MainActivity.java"
+          grep -F 'WebViewCompat.addDocumentStartJavaScript(target, js, Collections.singleton("*"));' "$SRC/MainActivity.java"
+          if grep -E 'installCrossFrameMediaCapture|injectExternalPlayerHook' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
