@@ -187,7 +187,7 @@ methods = r'''
 once("    private void showAppMenu() {", methods + "    private void showAppMenu() {", "Alloha capture methods")
 
 # Minimal callbacks expected by NativePlayerActivity; they do not inject or control page JavaScript.
-close = s.rfind("\\n}")
+close = s.rfind("\n}")
 if close < 0:
     raise SystemExit("MainActivity class closing brace not found")
 s = s[:close] + """
