@@ -40,12 +40,18 @@ once("    private boolean firstPageReady = false;", """    private boolean first
 
 # Add a passive observer to the existing network interception callback. It does not
 # return a custom response and does not alter the request sent by WebView.
-once("""                if (request != null && isAdRequest(request.getUrl().toString()))
-                    return emptyBlockedResponse();
+once("""                String requestUrl = request == null ? null : request.getUrl().toString();
+                boolean blocked = requestUrl != null && !isRuFilmMediaRequest(requestUrl) &&
+                    (isAdFilteringEnabled() && (isKnownAdRequest(requestUrl) || isAdRequest(requestUrl)));
+                logVkRequest(request, blocked);
+                if (blocked) return emptyBlockedResponse();
                 return super.shouldInterceptRequest(view, request);""",
-"""                if (request != null && isAdRequest(request.getUrl().toString()))
-                    return emptyBlockedResponse();
+"""                String requestUrl = request == null ? null : request.getUrl().toString();
                 captureAllohaManifestRequest(request);
+                boolean blocked = requestUrl != null && !isRuFilmMediaRequest(requestUrl) &&
+                    (isAdFilteringEnabled() && (isKnownAdRequest(requestUrl) || isAdRequest(requestUrl)));
+                logVkRequest(request, blocked);
+                if (blocked) return emptyBlockedResponse();
                 return super.shouldInterceptRequest(view, request);""", "WebView request observer")
 
 # Track the current top-level page for a reliable Referer fallback and discard stale capture.
