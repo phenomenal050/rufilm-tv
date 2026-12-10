@@ -25,10 +25,12 @@ replace_once(
 
 # Keep Build412's per-Activity WebView lifecycle, but retain stable 4.0.0's
 # Media3 handoff cleanup and original-player synchronization.
-pause_pattern = re.compile(
-    r"    @Override protected void onPause\(\)\s*\{.*?\n    \}\n(?=    @Override protected void onResume\(\))",
-    re.S
-)
+pause_start = s.find("    @Override protected void onPause")
+resume_start = s.find("    @Override protected void onResume", pause_start + 1)
+class_end = s.rfind("\n}")
+if pause_start < 0 or resume_start < 0 or class_end < resume_start:
+    raise SystemExit("Could not locate stable lifecycle methods")
+
 pause_replacement = """    @Override protected void onPause() {
         applyAudioSyncOffset(0);
         if (web != null) web.onPause();
@@ -36,14 +38,6 @@ pause_replacement = """    @Override protected void onPause() {
     }
 
 """
-s, n = pause_pattern.subn(pause_replacement, s, count=1)
-if n != 1:
-    raise SystemExit(f"Build412 onPause lifecycle anchor missing/ambiguous: {n}")
-
-resume_pattern = re.compile(
-    r"    @Override protected void onResume\(\)\s*\{.*?\n    \}\n(?=\})",
-    re.S
-)
 resume_replacement = """    @Override protected void onResume() {
         super.onResume();
         boolean returningFromNativePlayer = nativePlayerLaunching;
@@ -81,10 +75,7 @@ resume_replacement = """    @Override protected void onResume() {
         }
     }
 """
-s, n = resume_pattern.subn(resume_replacement, s, count=1)
-if n != 1:
-    raise SystemExit(f"Build412 onResume lifecycle anchor missing/ambiguous: {n}")
-
+s = s[:pause_start] + pause_replacement + resume_replacement + s[class_end:]
 # Match Build412's safe fullscreen fallback: if the selected frame cannot be
 # expanded, leave fullscreen mode cleanly instead of trapping the user.
 old = "            web.evaluateJavascript(js, null);\n            web.requestFocus();"
