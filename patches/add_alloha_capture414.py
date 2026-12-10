@@ -299,6 +299,10 @@ callbacks += """
         super.onDestroy();
     }
 """
+# Recompute after provider-aware method replacements changed the source length.
+close = s.rfind("\\n}")
+if close < 0:
+    raise SystemExit("MainActivity class closing brace not found after callback preparation")
 s = s[:close] + callbacks + s[close:]
 main.write_text(s, encoding="utf-8")
 
