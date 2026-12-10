@@ -91,6 +91,8 @@ jobs:
           grep -F 'function playerNode(e)' patches/patch_player.py
           grep -F 'restore();return;' patches/patch_player.py
           grep -F 'playerMode = "native"' patches/patch_player.py
+          grep -F 'if ("native".equals(playerMode) && launchCapturedMedia()) {' patches/patch_player.py
+          ! grep -F 'installFullscreenButton();' patches/patch_player.py
           grep -F 'Capture the real HLS manifest and hand playback to Media3.' patches/patch_player.py
           grep -F 'addFullscreenControls();' patches/patch_player.py
           grep -F 'exit.setOnClickListener(v -> hideCustomView());' patches/patch_player.py
