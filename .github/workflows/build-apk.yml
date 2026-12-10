@@ -1,10 +1,10 @@
-name: RuFilmTV Build402 Media3 dependencies only
+name: RuFilmTV Build403 isolated Media3 player
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-dependencies402']
+    branches: ['experiment/media3-native-player403']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -92,8 +92,17 @@ jobs:
           grep -F 'videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());' "$SRC"
           grep -F 'showAdFilterDialog();' "$SRC"
           grep -F 'AppUpdateManager.check(MainActivity.this);' "$SRC"
+          python3 patches/add_isolated_player403.py
+          install -D patches/NativePlayerTest403.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerTest403.java
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
-      - name: Verify Media3 libraries without restoring integration
+      - name: Generate local synthetic video for the isolated player
+        run: |
+          set -euo pipefail
+          command -v ffmpeg
+          mkdir -p rufilm-tv-2.9/app/src/main/assets
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=25' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 20 -c:v libx264 -preset fast -crf 27 -pix_fmt yuv420p -c:a aac -af volume=0.08 -movflags +faststart rufilm-tv-2.9/app/src/main/assets/media3-test403.mp4
+          test -s rufilm-tv-2.9/app/src/main/assets/media3-test403.mp4
+      - name: Verify isolated Media3 player without WebView integration
         working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
@@ -104,6 +113,9 @@ jobs:
           if grep 'androidx.media3.*FAILED' "$RUNNER_TEMP/runtime-dependencies.txt"; then exit 1; fi
           SRC=app/src/main/java/tv/rufilm/app
           for name in NativePlayerActivity LocalStreamProxy OkRuExtractor; do test ! -e "$SRC/$name.java"; done
+          test -s "$SRC/NativePlayerTest403.java"
+          grep -F 'NativePlayerTest403.class' "$SRC/MainActivity.java"
+          grep -F 'android:name=".NativePlayerTest403"' app/src/main/AndroidManifest.xml
           if grep -E 'addJavascriptInterface|addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
@@ -135,14 +147,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish Media3 dependencies-only Build402
-        if: github.ref == 'refs/heads/experiment/media3-dependencies402'
+      - name: Publish isolated Media3 player Build403
+        if: github.ref == 'refs/heads/experiment/media3-native-player403'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release402
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release402/RuFilmTV-4.0.0-test402.apk
-          cd release402
-          sha256sum RuFilmTV-4.0.0-test402.apk > RuFilmTV-4.0.0-test402.apk.sha256
-          gh release create media3-dependencies402 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 Media3 libraries only Build402" --notes "Single diagnostic change relative to working Build401: add Media3 1.5.1 dependencies. No native activity, proxy or capture hooks; original WebView source unchanged. Same package and persistent signing. VersionCode 198. Device playback unverified." --prerelease
+          mkdir -p release403
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release403/RuFilmTV-4.0.0-test403.apk
+          cd release403
+          sha256sum RuFilmTV-4.0.0-test403.apk > RuFilmTV-4.0.0-test403.apk.sha256
+          gh release create media3-native-player403 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 isolated Media3 player Build403" --notes "Diagnostic step from working Build402: isolated Media3 player with local synthetic MP4; open via More / Media3 test. No proxy, capture hooks, request headers or WebView integration. Original WebView unchanged except menu entry. Same package and persistent signing. VersionCode 199. Device playback unverified." --prerelease
