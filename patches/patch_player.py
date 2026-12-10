@@ -195,11 +195,32 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         }
     }
 
+    // Only hand off publicly fetchable HTTPS media. Never replay cookies, auth headers or signed URLs in Media3.
+    private boolean isPublicUnauthenticatedMediaUrl(String rawUrl) {
+        if (rawUrl == null) return false;
+        try {
+            Uri u = Uri.parse(rawUrl);
+            if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost() == null) return false;
+            for (String name : u.getQueryParameterNames()) {
+                String k = name == null ? "" : name.toLowerCase(Locale.ROOT);
+                if (k.contains("token") || k.equals("sig") || k.contains("signature") ||
+                    k.contains("auth") || k.contains("cookie") || k.contains("session") ||
+                    k.equals("jwt") || k.contains("expires") || k.equals("policy") ||
+                    k.equals("key") || k.startsWith("hdnts") || k.startsWith("hdnea")) return false;
+            }
+            return true;
+        } catch (Exception ignored) { return false; }
+    }
+
     private void captureMediaRequest(WebResourceRequest request) {
         if (request == null || request.getUrl() == null ||
                 !"GET".equalsIgnoreCase(request.getMethod())) return;
         resetCapturedMediaForPageIfNeeded();
         String url = request.getUrl().toString();
+        if (!isPublicUnauthenticatedMediaUrl(url)) {
+            android.util.Log.i("RuFilmTV", "Media3 handoff skipped: URL requires session credentials or signed access");
+            return;
+        }
         String lower = url.toLowerCase(Locale.ROOT);
         String mediaPath = request.getUrl().getPath();
         if (mediaPath != null && mediaPath.toLowerCase(Locale.ROOT).endsWith("/stub.mp4")) {
@@ -230,18 +251,13 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 if (key == null) continue;
                 String k = key.toLowerCase(Locale.ROOT);
                 if (k.equals("user-agent") || k.equals("referer") || k.equals("origin") ||
-                    k.equals("cookie") || k.equals("authorization") || k.equals("accept") ||
-                    k.equals("accept-language") || k.startsWith("x-")) {
+                    k.equals("accept") || k.equals("accept-language")) {
                     safeHeaders.put(key, entry.getValue());
                 }
                 if ("referer".equals(k)) referer = entry.getValue();
                 if ("user-agent".equals(k)) userAgent = entry.getValue();
             }
         }
-        try {
-            String cookie = android.webkit.CookieManager.getInstance().getCookie(url);
-            if (cookie != null && !cookie.isEmpty()) safeHeaders.put("Cookie", cookie);
-        } catch (Exception ignored) { }
         if ((userAgent == null || userAgent.isEmpty()) && web != null) {
             try { userAgent = web.getSettings().getUserAgentString(); } catch (Exception ignored) { }
         }
@@ -327,7 +343,10 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
 
     private void captureMxMedia(String rawUrl, String referer, String userAgent) {
         resetCapturedMediaForPageIfNeeded();
-        if (rawUrl == null || !(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) return;
+        if (!isPublicUnauthenticatedMediaUrl(rawUrl)) {
+            android.util.Log.i("RuFilmTV", "JS media handoff skipped: URL requires session credentials or signed access");
+            return;
+        }
         String lower = rawUrl.toLowerCase(Locale.ROOT);
         String mediaPath = Uri.parse(rawUrl).getPath();
         if (mediaPath != null && mediaPath.toLowerCase(Locale.ROOT).endsWith("/stub.mp4")) {
@@ -339,9 +358,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 lower.contains(".m4v") || lower.contains(".webm") || okChunk)) return;
         if (isAdRequest(rawUrl) && !isRuFilmMediaRequest(rawUrl)) return;
         // JS/WebSocket discovery is useful for finding a URL, but the actual
-        // WebView request is authoritative for authentication headers. Never let
-        // a later JS candidate erase Origin/Authorization/Cookie captured from
-        // shouldInterceptRequest for the same media URL.
+        // Only ordinary public request metadata is forwarded. Session credentials are never
+        // copied into the native player.
         HashMap<String, String> headers = new HashMap<>();
         if (referer != null && !referer.isEmpty()) headers.put("Referer", referer);
         try {
@@ -350,10 +368,6 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 headers.put("Origin", ref.getScheme() + "://" + ref.getAuthority());
         } catch (Exception ignored) { }
         if (userAgent != null && !userAgent.isEmpty()) headers.put("User-Agent", userAgent);
-        try {
-            String cookie = android.webkit.CookieManager.getInstance().getCookie(rawUrl);
-            if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
-        } catch (Exception ignored) { }
         if (okChunk) {
             Uri u=Uri.parse(rawUrl);
             String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
