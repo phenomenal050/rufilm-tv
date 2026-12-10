@@ -346,8 +346,18 @@ public class NativePlayerActivity extends Activity {
 
         String audioRawUrl = getIntent().getStringExtra(EXTRA_AUDIO_URL);
         if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
-            String videoPlaybackUrl = createPlaybackUrl(rawUrl, headers, true);
-            String audioPlaybackUrl = createPlaybackUrl(audioRawUrl, headers, true);
+            String[] dualTrackUrls;
+            try {
+                dualTrackUrls = LocalStreamProxy.startPair(rawUrl, audioRawUrl, headers);
+                android.util.Log.i("RuFilmTV-DIAG", "Media3 dual-track proxy session shared by video and audio");
+            } catch (Exception proxyError) {
+                android.util.Log.e("RuFilmTV-DIAG", "Dual-track proxy startup failed; refusing mismatched fallback", proxyError);
+                Toast.makeText(this, "Не удалось подготовить видеопоток выбранной серии", Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
+            String videoPlaybackUrl = dualTrackUrls[0];
+            String audioPlaybackUrl = dualTrackUrls[1];
             MediaItem videoItem = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl)).setMimeType("video/mp4").build();
             MediaItem audioItem = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl)).setMimeType("audio/mp4").build();
             ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(this, httpFactory));
