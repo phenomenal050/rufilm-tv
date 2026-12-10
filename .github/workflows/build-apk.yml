@@ -1,10 +1,10 @@
-name: RuFilmTV 4.0.0 Build416 clean WebView parity and Alloha Media3
+name: RuFilmTV 4.0.0 Build417 per-resource Alloha headers
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416']
+    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -111,6 +111,7 @@ jobs:
           python3 patches/route_alloha_direct414.py
           python3 patches/add_alloha_capture414.py
           python3 patches/patch_alloha_media3_diagnostics415.py
+          python3 patches/patch_alloha_resource_headers417.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
