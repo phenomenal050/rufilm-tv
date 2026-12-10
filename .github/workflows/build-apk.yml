@@ -1,10 +1,10 @@
-name: RuFilmTV Build408 top-level video event diagnostics
+name: RuFilmTV Build409 iframe lifecycle diagnostics
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-video-events408']
+    branches: ['experiment/media3-iframe-diagnostics409']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -98,6 +98,7 @@ jobs:
           python3 patches/add_webview_diagnostics406.py
           python3 patches/add_shared_lifecycle407.py
           python3 patches/add_video_events408.py
+          python3 patches/add_iframe_diagnostics409.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -139,6 +140,9 @@ jobs:
           grep -F 'installVideoEventObserver408(view);' "$SRC/MainActivity.java"
           grep -F 'public synchronized void videoEvent408(String event)' "$SRC/MainActivity.java"
           grep -F 'RuFilmTV-Test408' "$SRC/MainActivity.java"
+          grep -F 'installIframeObserver409(view);' "$SRC/MainActivity.java"
+          grep -F 'public synchronized void iframeEvent409(String event)' "$SRC/MainActivity.java"
+          grep -F 'RuFilmTV-Test409' "$SRC/MainActivity.java"
           if grep -E 'sharedPlayer407\.(setMediaItem|setMediaSource|prepare|play|setPlayWhenReady)|addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
@@ -170,14 +174,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish video event diagnostics Build408
-        if: github.ref == 'refs/heads/experiment/media3-video-events408'
+      - name: Publish iframe diagnostics Build409
+        if: github.ref == 'refs/heads/experiment/media3-iframe-diagnostics409'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release408
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release408/RuFilmTV-4.0.0-test408.apk
-          cd release408
-          sha256sum RuFilmTV-4.0.0-test408.apk > RuFilmTV-4.0.0-test408.apk.sha256
-          gh release create media3-video-events408 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 video event diagnostics Build408" --notes "From working Build407: add a passive top-level HTML5 video event observer on the RuFilmTV origin. Only fixed event names, rate-limited diagnostics. No cross-origin iframe inspection, URLs, cookies, request modification or native handoff. Idle Media3 and previous diagnostics retained. Same package and persistent signing. VersionCode 204. Device playback unverified." --prerelease
+          mkdir -p release409
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release409/RuFilmTV-4.0.0-test409.apk
+          cd release409
+          sha256sum RuFilmTV-4.0.0-test409.apk > RuFilmTV-4.0.0-test409.apk.sha256
+          gh release create media3-iframe-diagnostics409 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 iframe diagnostics Build409" --notes "From working Build408: observe top-level iframe elements and load events, logging fixed coarse categories only. No iframe document access, source extraction, request modification, playback commands or native handoff. All prior diagnostics and idle Media3 retained. Same package and persistent signing. VersionCode 205. Device playback unverified." --prerelease
