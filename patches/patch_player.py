@@ -207,7 +207,9 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             return;
         }
         boolean playlist = lower.contains(".m3u8") || lower.contains(".mpd");
-        boolean directVideo = lower.contains(".mp4") || lower.contains(".m4v") || lower.contains(".webm");
+        boolean directVideo = lower.contains(".mp4") || lower.contains(".m4v") || lower.contains(".webm") ||
+                lower.contains(".m4s") || lower.contains(".ts") || lower.contains(".cmfv") ||
+                lower.contains(".cmfa") || lower.contains(".aac") || lower.contains(".mp3");
         boolean okChunk = isOkChunkUrl(url);
         Uri requestUri = request.getUrl();
         String requestHost = requestUri.getHost();
@@ -290,7 +292,21 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 android.util.Log.i("RuFilmTV", "Captured MX candidate priority=" + priority +
                     " type=" + (playlist ? "playlist" : "file") + " host=" + Uri.parse(url).getHost());
             } else {
-                android.util.Log.i("RuFilmTV", "Ignored lower-priority media fragment host=" + Uri.parse(url).getHost());
+                // HLS segments confirm that the previously captured manifest is still active.
+                // Refresh its age without replacing the master/child playlist with a fragment.
+                String candidateHost = Uri.parse(url).getHost();
+                String manifestHost = capturedMediaUrl == null ? null : Uri.parse(capturedMediaUrl).getHost();
+                boolean samePage = capturedMediaReferer == null || referer == null ||
+                        capturedMediaReferer.equals(referer);
+                if (capturedMediaPriority >= 3 && samePage && candidateHost != null &&
+                        candidateHost.equalsIgnoreCase(manifestHost)) {
+                    capturedMediaAt = now;
+                    android.util.Log.i("RuFilmTV", "Confirmed active HLS manifest host=" + manifestHost +
+                            " with media segment type=" + (lower.contains(".m4s") ? "fmp4" :
+                            lower.contains(".ts") ? "mpegts" : "media"));
+                } else {
+                    android.util.Log.i("RuFilmTV", "Ignored lower-priority media fragment host=" + candidateHost);
+                }
             }
         }
         maybeOfferMxPlayer(0L);
@@ -426,18 +442,28 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         maybeOfferMxPlayer(0L);
     }
 
-    // Media3 is the only playback engine. Handoff automatically on HTML5 fullscreen.
+    // Capture-only diagnostic for stable 4.0.0. Never launch Media3 from this build.
     private void offerMxPlayer(long positionMs) {
-        runOnUiThread(() -> {
-            if (nativePlayerLaunching) return;
-            playerMode = "native";
-            boolean launched = launchCapturedMedia();
-            playerMode = "original";
-            if (!launched) {
-                nativePlayerLaunching = false;
-                Toast.makeText(this, "Не удалось перехватить видео для Media3. Оригинальный плеер оставлен на паузе.", Toast.LENGTH_LONG).show();
+        final String host;
+        final String kind;
+        final long age;
+        synchronized (mediaCaptureLock) {
+            if (capturedMediaUrl == null) {
+                mxOfferTriggered = false;
+                return;
             }
-        });
+            String path = Uri.parse(capturedMediaUrl).getPath();
+            String lowerPath = path == null ? "" : path.toLowerCase(Locale.ROOT);
+            host = Uri.parse(capturedMediaUrl).getHost();
+            kind = lowerPath.contains(".m3u8") ? "HLS" :
+                    lowerPath.contains(".mpd") ? "DASH" : "direct media";
+            age = Math.max(0L, System.currentTimeMillis() - capturedMediaAt);
+        }
+        android.util.Log.i("RuFilmCapture", "CAPTURE_READY type=" + kind +
+                " host=" + host + " ageMs=" + age + " playback=original");
+        runOnUiThread(() -> Toast.makeText(this,
+                "Видеопоток перехвачен (" + kind + "). Оригинальный плеер продолжает работу.",
+                Toast.LENGTH_LONG).show());
     }
 
     private boolean launchCapturedMedia() {
