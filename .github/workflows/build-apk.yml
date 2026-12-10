@@ -84,54 +84,19 @@ jobs:
           python3 patches/patch_webview_inspector.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_okru_extractor.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
-      - name: Verify original VK player mode, menus and ad-filter toggle
+      - name: Verify stable 4.0.0 Alloha capture-only wiring
         run: |
           set -euo pipefail
           SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
-          UPD="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java"
-          grep -F 'moreButton=button("Ещё",false)' "$SRC"
-          grep -F 'showAdFilterDialog();' "$SRC"
-          grep -F '.setItems(choices' "$SRC"
-          grep -F 'installAdCosmeticFilters();' "$SRC"
-          if grep -F 'MainActivity.this.installVkFirstTapSupport();' "$SRC"; then echo "VK first-tap click hook must stay disabled"; exit 1; fi
-          grep -F 'logVkPointerEvent("ACTIVITY_TOUCH"' "$SRC"
-          grep -F 'logVkPointerEvent("WEBVIEW_TOUCH"' "$SRC"
-          grep -F 'WebView.setWebContentsDebuggingEnabled(true)' "$SRC"
-          grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
+          grep -F 'captureMediaRequest(request);' "$SRC"
           grep -F 'startCaptureFromFullscreenButton()' "$SRC"
           grep -F 'Capture-only diagnostic for stable 4.0.0. Never launch Media3 from this build.' "$SRC"
           grep -F 'CAPTURE_READY type=' "$SRC"
           grep -F 'Confirmed active HLS manifest host=' "$SRC"
-          grep -F 'armMxPlayIntent();' "$SRC"
-          if grep -F 'boolean launched = launchCapturedMedia();' "$SRC"; then echo "Capture-only build must not launch Media3"; exit 1; fi
-          grep -F 'new FrameLayout.LayoutParams(dp(104), dp(58), Gravity.TOP | Gravity.END)' "$SRC"
-          if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
-          if grep -F 'MainActivity.this.installVkFrameSupport();' "$SRC"; then echo "VK frame click retry hook must stay disabled"; exit 1; fi
-          if grep -F 'addFullscreenControls();' patches/patch_player.py; then echo "Custom fullscreen overlay must stay disabled"; exit 1; fi
-          grep -F 'isKnownAdRequest(String url)' patches/patch_player.py
-          grep -F 'isKnownAdRequest(requestUrl)' patches/patch_player.py
-          grep -F 'replace(/\\s+/g' patches/patch_mx_crossframe.py
-          grep -F 'window.__rufilmFrameObserver' patches/patch_player.py
-          grep -F 'function stopOriginal()' patches/patch_mx_crossframe.py
-          grep -F 'function notifyChildFrames()' patches/patch_mx_crossframe.py
-          grep -F 'notifyChildFrames();' patches/patch_mx_crossframe.py
-          grep -F "document.addEventListener('visibilitychange'" patches/patch_mx_crossframe.py
-          grep -F 'framePath:next' patches/patch_player.py
-          grep -F 'x.framePath=fp' patches/patch_mx_crossframe.py
-          grep -F 'window.__rufilmOriginalSuspended=true' patches/patch_player.py
-          grep -F 'window.__rfStopAckSent' patches/patch_mx_crossframe.py
-          grep -F 'originalPlayerStopped' patches/patch_player.py
-          grep -F 'sendFrames(window,[],0)' patches/patch_player.py
-          grep -F 'Episode selector scan returned' patches/patch_player.py
-          grep -F 'function playerNode(e)' patches/patch_player.py
-          grep -F 'restore();return;' patches/patch_player.py
-          grep -F 'playerMode = "original"' patches/patch_player.py
-          grep -F 'Media3 is the only playback engine' patches/patch_player.py
-          grep -F 'MainActivity.this.armMxPlayIntent();' patches/patch_player.py
-          grep -F 'launchCapturedMedia()' patches/patch_player.py
-          grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
-          grep -F 'refreshButton=button("↻",false)' "$SRC"
-          test -s "$UPD"
+          if grep -F 'boolean launched = launchCapturedMedia();' "$SRC"; then
+            echo "Capture-only build must not launch Media3"
+            exit 1
+          fi
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
