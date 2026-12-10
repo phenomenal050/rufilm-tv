@@ -183,21 +183,14 @@ if "private void installSelectedVkFrameCapture" not in s:
 
 # WebView interception has no frame ID. Accept VK CDN requests only when their
 # Referer exactly identifies the clicked iframe; origin-only Referer is ambiguous.
-capture_anchor = '''        if ((userAgent == null || userAgent.isEmpty()) && web != null) {
-            try { userAgent = web.getSettings().getUserAgentString(); } catch (Exception ignored) { }
-        }
-        if (okChunk) {'''
-capture_replacement = '''        if ((userAgent == null || userAgent.isEmpty()) && web != null) {
-            try { userAgent = web.getSettings().getUserAgentString(); } catch (Exception ignored) { }
-        }
-        String mediaHost = requestUri.getHost();
+capture_anchor = '''        if (okChunk && capturedOkPageUrl != null &&'''
+capture_replacement = '''        String mediaHost = requestUri.getHost();
         if (isVkMediaHost(mediaHost) && !isSelectedVkFrameReferer(referer)) {
             android.util.Log.i("RuFilmVK", "Ignored uncorrelated VK CDN request host=" + mediaHost);
             return;
         }
-        if (okChunk) {'''
+        if (okChunk && capturedOkPageUrl != null &&'''
 once(capture_anchor, capture_replacement, "VK request referer gate")
-
 # The old generic JS bridge must not overwrite VK candidates without exact frame context.
 capture_mx_anchor = '''        if (isAdRequest(rawUrl) && !isRuFilmMediaRequest(rawUrl)) return;
         // JS/WebSocket discovery is useful for finding a URL, but the actual'''
