@@ -28,25 +28,24 @@ once(
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
     '        videoFullscreenButton=button("⛶",true);videoFullscreenButton.setTextSize(20);\n'
     '        videoFullscreenButton.setContentDescription("Открыть видео на весь экран");\n'
-    '        videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());\n'
+    '        videoFullscreenButton.setOnClickListener(v->startCaptureFromFullscreenButton());\n'
     '        LinearLayout.LayoutParams vfp=new LinearLayout.LayoutParams(dp(48),dp(42));vfp.leftMargin=dp(6);header.addView(videoFullscreenButton,vfp);\n'
     '        Button search=button("⌕",true);search.setTextSize(20);search.setOnClickListener(v->searchDialog());',
     "fullscreen header button")
 once("        root.addView(header);", "        appHeader=header;\n        root.addView(header);", "save header")
 once("        root.addView(bar);", "        appTitleBar=bar;\n        root.addView(bar);", "save title bar")
 
-methods = r'''    private void startMedia3FromFullscreenButton() {
-        if (nativePlayerLaunching) return;
+methods = r'''    private void startCaptureFromFullscreenButton() {
         mxOfferTriggered = false;
         armMxPlayIntent();
-        web.postDelayed(() -> {
-            if (!isFinishing() && !nativePlayerLaunching && !mxOfferTriggered) {
+        if (web != null) web.postDelayed(() -> {
+            if (!isFinishing() && !mxOfferTriggered) {
                 Toast.makeText(this,
-                    "Не удалось получить видеопоток для Media3. Оставлен исходный плеер.",
+                    "Видеопоток пока не обнаружен. Оригинальный плеер продолжает работу.",
                     Toast.LENGTH_LONG).show();
-                android.util.Log.w("RuFilmTV", "Media3 button: no fresh captured media candidate");
+                android.util.Log.w("RuFilmCapture", "Fullscreen button: no fresh media candidate yet");
             }
-        }, 1800L);
+        }, 2500L);
     }
 
     // App-level fullscreen fallback: expands the embedded VK/OK iframe itself,
