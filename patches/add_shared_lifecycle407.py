@@ -5,10 +5,28 @@ def once(a,b):
     global s
     if s.count(a)!=1: raise SystemExit("Missing or ambiguous anchor: "+a)
     s=s.replace(a,b,1)
-once("    @Override protected void onPause(){applyAudioSyncOffset(0);if(web!=null)web.onPause();super.onPause();}",
-     "    @Override protected void onPause(){stopSharedPlayer407();applyAudioSyncOffset(0);if(web!=null)web.onPause();super.onPause();}")
-once("    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();applyAudioSyncOffset(getAudioSyncOffsetMs());}",
-     "    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();applyAudioSyncOffset(getAudioSyncOffsetMs());startSharedPlayer407();}")
+pause_simple = "    @Override protected void onPause(){applyAudioSyncOffset(0);if(web!=null)web.onPause();super.onPause();}"
+pause_full = """    @Override protected void onPause(){
+        if (nativePlayerLaunching && web != null) web.onPause();
+        applyAudioSyncOffset(0);if(web!=null)web.onPause();super.onPause();}"""
+if pause_simple in s:
+    once(pause_simple, "    @Override protected void onPause(){stopSharedPlayer407();applyAudioSyncOffset(0);if(web!=null)web.onPause();super.onPause();}")
+elif pause_full in s:
+    once(pause_full, """    @Override protected void onPause(){
+        stopSharedPlayer407();
+        if (nativePlayerLaunching && web != null) web.onPause();
+        applyAudioSyncOffset(0);if(web!=null)web.onPause();super.onPause();}""")
+else:
+    raise SystemExit("Could not locate supported MainActivity.onPause() form for shared Media3 lifecycle")
+
+resume_simple = "    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();applyAudioSyncOffset(getAudioSyncOffsetMs());}"
+resume_full_anchor = "        super.onResume();\n        if(web!=null){"
+if resume_simple in s:
+    once(resume_simple, "    @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();applyAudioSyncOffset(getAudioSyncOffsetMs());startSharedPlayer407();}")
+elif resume_full_anchor in s:
+    once(resume_full_anchor, "        super.onResume();\n        startSharedPlayer407();\n        if(web!=null){")
+else:
+    raise SystemExit("Could not locate supported MainActivity.onResume() form for shared Media3 lifecycle")
 once("    private void showAppMenu() {",'''    // One idle native player coexists with the original WebView in this activity.
     // It never receives a media source or changes the web player's state.
     private androidx.media3.exoplayer.ExoPlayer sharedPlayer407;
