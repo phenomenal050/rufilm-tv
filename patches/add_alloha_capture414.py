@@ -35,7 +35,8 @@ once("    private boolean firstPageReady = false;", """    private boolean first
     private HashMap<String, String> allohaCapturedHeaders = new HashMap<>();
     private volatile String allohaCurrentPageUrl = BASE + "/";
     private long allohaCapturedAtElapsed = 0L;
-    private static final long ALLOHA_CAPTURE_TTL_MS = 5L * 60L * 1000L;""", "capture fields")
+    private static final long ALLOHA_CAPTURE_TTL_MS = 5L * 60L * 1000L;
+    private static volatile MainActivity allohaActiveInstance;""", "capture fields")
 
 # Add a passive observer to the existing network interception callback. It does not
 # return a custom response and does not alter the request sent by WebView.
@@ -167,6 +168,7 @@ methods = r'''
             headers = new HashMap<>(allohaCapturedHeaders);
         }
         try {
+            allohaActiveInstance = this;
             Intent intent = new Intent(this, NativePlayerActivity.class);
             intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
             intent.putExtra(NativePlayerActivity.EXTRA_REFERER, referer);
@@ -184,6 +186,34 @@ methods = r'''
 '''
 once("    private void showAppMenu() {", methods + "    private void showAppMenu() {", "Alloha capture methods")
 
+# Minimal callbacks expected by NativePlayerActivity; they do not inject or control page JavaScript.
+close = s.rfind("\\n}")
+if close < 0:
+    raise SystemExit("MainActivity class closing brace not found")
+s = s[:close] + """
+    public static String getCapturedMediaSnapshot() {
+        MainActivity a = allohaActiveInstance;
+        if (a == null) return "{}";
+        synchronized (a.allohaCaptureLock) {
+            try {
+                org.json.JSONObject out = new org.json.JSONObject();
+                out.put("url", a.allohaCapturedUrl);
+                out.put("referer", a.allohaCapturedReferer);
+                out.put("userAgent", a.allohaCapturedUserAgent);
+                out.put("headers", new org.json.JSONObject(a.allohaCapturedHeaders));
+                out.put("capturedAt", a.allohaCapturedAtElapsed);
+                return out.toString();
+            } catch (Exception ignored) { return "{}"; }
+        }
+    }
+
+    public static void syncOriginalPlayback(long positionMs, boolean nativeActive) { }
+
+    @Override protected void onDestroy() {
+        if (allohaActiveInstance == this) allohaActiveInstance = null;
+        super.onDestroy();
+    }
+""" + s[close:]
 main.write_text(s, encoding="utf-8")
 
 # Register the real Media3 activity while leaving Build412's original WebView manifest intact.
