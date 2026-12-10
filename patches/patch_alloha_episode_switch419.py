@@ -5,9 +5,9 @@ from pathlib import Path
 source = Path("rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java")
 s = source.read_text(encoding="utf-8")
 
-old = """            if (allohaCapturedUrl == null || candidatePriority > allohaCapturedPriority) {
+anchor = """        boolean accepted = false;\n        synchronized (allohaCaptureLock) {"""\nreplacement = """        boolean accepted = false;\n        boolean manifestChanged = false;\n        synchronized (allohaCaptureLock) {"""\nif s.count(anchor) != 1:\n    raise SystemExit(f"Build419 scope anchor expected once, found {s.count(anchor)}")\ns = s.replace(anchor, replacement, 1)\n\nold = """            if (allohaCapturedUrl == null || candidatePriority > allohaCapturedPriority) {
                 allohaCapturedUrl = raw;"""
-new = """            boolean manifestChanged = allohaCapturedUrl == null || !raw.equals(allohaCapturedUrl);
+new = """            manifestChanged = allohaCapturedUrl == null || !raw.equals(allohaCapturedUrl);
             if (allohaCapturedUrl == null || candidatePriority >= allohaCapturedPriority) {
                 // A newly selected episode can expose another master playlist with the
                 // same priority. Accept it, but never let a lower-priority variant replace
