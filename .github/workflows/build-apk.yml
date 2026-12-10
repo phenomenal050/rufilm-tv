@@ -1,10 +1,10 @@
-name: RuFilmTV Build411 coordinated playback lifecycle
+name: RuFilmTV Build412 audio focus and decoder diagnostics
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-lifecycle-sync411']
+    branches: ['experiment/media3-audio-decoders412']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -101,6 +101,7 @@ jobs:
           python3 patches/add_iframe_diagnostics409.py
           python3 patches/add_shared_hls410.py
           python3 patches/add_lifecycle_sync411.py
+          python3 patches/add_audio_decoder_diagnostics412.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -152,6 +153,11 @@ jobs:
           grep -F 'closeSharedHls411("page_changed");' "$SRC/MainActivity.java"
           grep -F 'closeSharedHls411("activity_pause");' "$SRC/MainActivity.java"
           grep -F 'RuFilmTV-Test411' "$SRC/MainActivity.java"
+          grep -F 'sharedPlayer407.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true);' "$SRC/MainActivity.java"
+          grep -F 'sessionPlayer.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, false);' "$SRC/MainActivity.java"
+          grep -F 'onAudioDecoderInitialized(' "$SRC/MainActivity.java"
+          grep -F 'onVideoDecoderInitialized(' "$SRC/MainActivity.java"
+          grep -F 'RuFilmTV-Test412' "$SRC/MainActivity.java"
           grep -F 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8' "$SRC/MainActivity.java"
           if grep -E 'addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
@@ -184,14 +190,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish coordinated playback lifecycle Build411
-        if: github.ref == 'refs/heads/experiment/media3-lifecycle-sync411'
+      - name: Publish audio and decoder diagnostics Build412
+        if: github.ref == 'refs/heads/experiment/media3-audio-decoders412'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release411
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release411/RuFilmTV-4.0.0-test411.apk
-          cd release411
-          sha256sum RuFilmTV-4.0.0-test411.apk > RuFilmTV-4.0.0-test411.apk.sha256
-          gh release create media3-lifecycle-sync411 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 coordinated playback lifecycle Build411" --notes "From working Build410: coordinate the fixed public HLS dialog lifecycle with top-level page completion and activity pause. Cleanup is synchronous and idempotent before release; no change to the original web player's playback or network. No cross-origin access or third-party stream extraction. Prior diagnostics retained. Same package and persistent signing. VersionCode 207. Device playback unverified." --prerelease
+          mkdir -p release412
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release412/RuFilmTV-4.0.0-test412.apk
+          cd release412
+          sha256sum RuFilmTV-4.0.0-test412.apk > RuFilmTV-4.0.0-test412.apk.sha256
+          gh release create media3-audio-decoders412 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 audio and decoder diagnostics Build412" --notes "From working Build411: enable audible playback and standard Android audio focus for the explicit public HLS sample in the shared player. Log native audio/video decoder initialization and playback suppression, then release audio focus on cleanup. Original WebView and network unchanged. No third-party extraction or transfer. Prior diagnostics retained. Same package and persistent signing. VersionCode 208. Device playback unverified." --prerelease
