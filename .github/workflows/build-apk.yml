@@ -4,7 +4,7 @@ name: RuFilmTV Build412 audio focus and decoder diagnostics
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414']
+    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -109,6 +109,7 @@ jobs:
           python3 patches/patch_network_security.py
           python3 patches/route_alloha_direct414.py
           python3 patches/add_alloha_capture414.py
+          python3 patches/patch_alloha_media3_diagnostics415.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -170,6 +171,10 @@ jobs:
           grep -F 'captureAllohaManifestRequest(request);' "$SRC/MainActivity.java"
           grep -F 'startMedia3FromAllohaCapture()' "$SRC/MainActivity.java"
           grep -F 'videoFullscreenButton.setOnClickListener(v->startMedia3FromAllohaCapture());' "$SRC/MainActivity.java"
+          grep -F 'allohaCapturedPriority' "$SRC/MainActivity.java"
+          grep -F 'candidatePriority > allohaCapturedPriority' "$SRC/MainActivity.java"
+          grep -F 'installSafeHttpDiagnostics();' "$SRC/NativePlayerActivity.java"
+          grep -F 'RuFilmTV-Media3HTTP' "$SRC/NativePlayerActivity.java"
           if grep -E 'addDocumentStartJavaScript|installCrossFrameMediaCapture|injectExternalPlayerHook|class PlayerBridge' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
