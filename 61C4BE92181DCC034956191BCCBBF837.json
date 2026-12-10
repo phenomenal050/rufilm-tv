@@ -1,0 +1,154 @@
+{
+  "properties": {},
+  "messages": [
+    {
+      "level": "info",
+      "message": "ChunkDemuxer"
+    },
+    {
+      "level": "info",
+      "message": "Enabling transcription."
+    },
+    {
+      "level": "info",
+      "message": "Cannot select SymphoniaAudioDecoder for audio decoding. status=DecoderStatus::Codes::kUnsupportedCodec"
+    },
+    {
+      "level": "info",
+      "message": "Cannot select IamfAudioDecoder for audio decoding. status=DecoderStatus::Codes::kUnsupportedCodec"
+    },
+    {
+      "level": "info",
+      "message": "Cannot select OpusAudioDecoder for audio decoding. status=DecoderStatus::Codes::kUnsupportedConfig"
+    },
+    {
+      "level": "info",
+      "message": "Selected FFmpegAudioDecoder for audio decoding, config: codec: aac, profile: unknown, bytes_per_channel: 2, channel_layout: STEREO, channels: 2, samples_per_second: 48000, sample_format: Signed 16-bit, bytes_per_frame: 4, seek_preroll: 0us, codec_delay: 0, has extra data: true, encryption scheme: Unencrypted, discard decoder delay: false, target_output_channel_layout: STEREO, target_output_sample_format: Unknown sample format"
+    },
+    {
+      "level": "info",
+      "message": "Cannot select DecryptingVideoDecoder for video decoding. status=DecoderStatus::Codes::kUnsupportedEncryptionMode"
+    },
+    {
+      "level": "info",
+      "message": "Effective playback rate changed from 0 to 1"
+    },
+    {
+      "level": "info",
+      "message": "D3DVideoDecoder is using h264 high / 4:2:0"
+    },
+    {
+      "level": "info",
+      "message": "D3DVideoDecoder is using D3D11 backend"
+    },
+    {
+      "level": "info",
+      "message": "D3DVideoDecoder is using array texture"
+    },
+    {
+      "level": "info",
+      "message": "D3DVideoDecoder producing NV12"
+    },
+    {
+      "level": "info",
+      "message": "D3DVideoDecoder: Selected NV12"
+    },
+    {
+      "level": "info",
+      "message": "D3DVideoDecoder is binding textures"
+    },
+    {
+      "level": "info",
+      "message": "Selected D3DVideoDecoder adapter LUID:{0, 53944}"
+    },
+    {
+      "level": "info",
+      "message": "Video is supported by D3DVideoDecoder"
+    },
+    {
+      "level": "info",
+      "message": "Selected D3D11VideoDecoder for video decoding, config: codec: h264, profile: h264 high, level: 31, alpha_mode: is_opaque, coded size: [1280,704], visible rect: [0,0,1280,704], natural size: [1280,704], has extra data: false, encryption scheme: Unencrypted, rotation: 0°, flipped: 0, color space: {primaries:SMPTE170M, transfer:SMPTE170M, matrix:SMPTE170M, range:LIMITED}, spatial format: [projection_type: none, stereo_mode: mono]"
+    }
+  ],
+  "events": [
+    {
+      "timestamp": 24169.231909,
+      "value": "{\"created\":\"2026-12-10 14:50:29.372429 UTC\",\"event\":\"kMediaLogCreated\"}",
+      "displayTimestamp": "0.000",
+      "event": "kMediaLogCreated"
+    },
+    {
+      "timestamp": 24169.232193,
+      "value": "{\"event\":\"kWebMediaPlayerCreated\",\"origin_url\":\"https://quartz-as.stravers.live/\"}",
+      "displayTimestamp": "0.000",
+      "event": "kWebMediaPlayerCreated"
+    },
+    {
+      "timestamp": 24169.232311,
+      "value": "{\"event\":\"kLoad\",\"url\":\"blob:https://quartz-as.stravers.live/a64d14ed-7365-4526-8e13-efc7c74f0080\"}",
+      "displayTimestamp": "0.000",
+      "event": "kLoad"
+    },
+    {
+      "timestamp": 24169.232438,
+      "value": "{\"event\":\"kPipelineStateChange\",\"pipeline_state\":\"kStarting\"}",
+      "displayTimestamp": "0.001",
+      "event": "kPipelineStateChange"
+    },
+    {
+      "timestamp": 24170.775498,
+      "value": "{\"duration\":2353.17,\"event\":\"kDurationChanged\"}",
+      "displayTimestamp": "1.544",
+      "event": "kDurationChanged"
+    },
+    {
+      "timestamp": 24171.340535,
+      "value": "{\"event\":\"kPipelineStateChange\",\"pipeline_state\":\"kPlaying\"}",
+      "displayTimestamp": "2.109",
+      "event": "kPipelineStateChange"
+    },
+    {
+      "timestamp": 24171.352076,
+      "value": "{\"dimensions\":\"1280x704\",\"event\":\"kVideoSizeChanged\"}",
+      "displayTimestamp": "2.120",
+      "event": "kVideoSizeChanged"
+    },
+    {
+      "timestamp": 24171.354568,
+      "value": "{\"event\":\"kBufferingStateChanged\",\"video_buffering_state\":{\"state\":\"BUFFERING_HAVE_ENOUGH\"}}",
+      "displayTimestamp": "2.123",
+      "event": "kBufferingStateChanged"
+    },
+    {
+      "timestamp": 24171.341485,
+      "value": "{\"audio_buffering_state\":{\"state\":\"BUFFERING_HAVE_ENOUGH\"},\"event\":\"kBufferingStateChanged\"}",
+      "displayTimestamp": "2.110",
+      "event": "kBufferingStateChanged"
+    },
+    {
+      "timestamp": 24171.354603,
+      "value": "{\"event\":\"kBufferingStateChanged\",\"pipeline_buffering_state\":{\"for_suspended_start\":false,\"state\":\"BUFFERING_HAVE_ENOUGH\"}}",
+      "displayTimestamp": "2.123",
+      "event": "kBufferingStateChanged"
+    },
+    {
+      "timestamp": 24171.337598,
+      "value": "{\"event\":\"kPlay\"}",
+      "displayTimestamp": "2.106",
+      "event": "kPlay"
+    },
+    {
+      "timestamp": 24232.050542,
+      "value": "{\"event\":\"kPause\"}",
+      "displayTimestamp": "62.819",
+      "event": "kPause"
+    },
+    {
+      "timestamp": 24251.823018,
+      "value": "{\"event\":\"kPlay\"}",
+      "displayTimestamp": "82.591",
+      "event": "kPlay"
+    }
+  ],
+  "errors": []
+}
