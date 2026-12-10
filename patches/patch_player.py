@@ -1151,6 +1151,12 @@ if "setMediaPlaybackRequiresUserGesture(true)" in s:
 elif "setMediaPlaybackRequiresUserGesture(false)" not in s:
     raise SystemExit("Could not locate WebView media gesture setting")
 
+# Native variant: always start in Media3 mode, regardless of preferences left by an older APK.
+s = s.replace('playerMode = prefs.getString("player_mode", "native");',
+              'playerMode = "native";')
+if 'playerMode = "native";' not in s:
+    raise SystemExit("Could not force native player mode")
+
 p.write_text(s, encoding="utf-8")
 print("Patched", p)
 # Rebuild trigger after native assistant controls fix.
