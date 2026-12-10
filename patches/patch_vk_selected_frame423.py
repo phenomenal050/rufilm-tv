@@ -79,8 +79,9 @@ fields = r'''
             capturedOkId = null;
             capturedOkPageUrl = null;
         }
+        mxPlayIntentUntil = 0L;
         mxOfferTriggered = false;
-        android.util.Log.i("RuFilmVK", "Selected VK iframe; previous media candidates cleared");
+        android.util.Log.i("RuFilmVK", "Selected VK iframe; previous media candidates and old play intent cleared");
     }
 
     private void handleSelectedVkFrameMessage(String raw, android.net.Uri sourceOrigin, boolean isMainFrame) {
