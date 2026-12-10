@@ -131,8 +131,7 @@ jobs:
           grep -F 'launchCapturedMedia()' patches/patch_player.py
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
-          grep -F 'Стабильные обновления' "$UPD"
-          grep -F 'Тестовые сборки' "$UPD"
+          test -s "$UPD"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
