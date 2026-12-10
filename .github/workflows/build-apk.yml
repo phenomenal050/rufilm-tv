@@ -98,7 +98,11 @@ jobs:
       - name: Generate local synthetic video for the isolated player
         run: |
           set -euo pipefail
-          command -v ffmpeg
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
           mkdir -p rufilm-tv-2.9/app/src/main/assets
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=25' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 20 -c:v libx264 -preset fast -crf 27 -pix_fmt yuv420p -c:a aac -af volume=0.08 -movflags +faststart rufilm-tv-2.9/app/src/main/assets/media3-test403.mp4
           test -s rufilm-tv-2.9/app/src/main/assets/media3-test403.mp4
