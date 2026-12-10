@@ -4,7 +4,7 @@ name: Build RuFilmTV APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target', 'build/stable-build412']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -90,8 +90,8 @@ jobs:
           grep -F 'isKnownAdRequest(requestUrl)' patches/patch_player.py
           grep -F 'function playerNode(e)' patches/patch_player.py
           grep -F 'restore();return;' patches/patch_player.py
-          grep -F 'playerMode = "original"' patches/patch_player.py
-          grep -F 'Original-player-only mode: never intercept VK/HTML5 fullscreen for Media3.' patches/patch_player.py
+          grep -F 'playerMode = "site";' "$SRC"
+          grep -F 'Используется оригинальный плеер сайта' "$SRC"
           grep -F 'addFullscreenControls();' patches/patch_player.py
           grep -F 'exit.setOnClickListener(v -> hideCustomView());' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
