@@ -302,7 +302,7 @@ if "protected void onDestroy()" not in s:
     on_pause_anchor = "    @Override protected void onPause()"
     if s.count(on_pause_anchor) != 1:
         raise SystemExit("Could not find unique MainActivity.onPause() insertion point for cleanup")
-    s = s.replace(on_pause_anchor, callbacks + "\\n" + on_pause_anchor, 1)
+    s = s.replace(on_pause_anchor, callbacks + "\n" + on_pause_anchor, 1)
 
 main.write_text(s, encoding="utf-8")
 
