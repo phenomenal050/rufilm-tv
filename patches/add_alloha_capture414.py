@@ -212,6 +212,64 @@ once("    private void showAppMenu() {", methods + "    private void showAppMenu
 close = s.rfind("\n}")
 if close < 0:
     raise SystemExit("MainActivity class closing brace not found")
+# When the generic capture path is present, expose the freshest provider snapshot:
+# Alloha's dedicated capture first, otherwise the original OK.ru/VK generic capture.
+snapshot_method = r"""    public static String getCapturedMediaSnapshot() {
+        MainActivity a = allohaActiveInstance != null ? allohaActiveInstance : rufilmActiveInstance;
+        if (a == null) return "{}";
+        long now = android.os.SystemClock.elapsedRealtime();
+        synchronized (a.allohaCaptureLock) {
+            if (a.allohaCapturedUrl != null && a.allohaCapturedAtElapsed > 0L &&
+                    now >= a.allohaCapturedAtElapsed && now - a.allohaCapturedAtElapsed <= ALLOHA_CAPTURE_TTL_MS) {
+                try {
+                    org.json.JSONObject result = new org.json.JSONObject();
+                    result.put("url", a.allohaCapturedUrl);
+                    result.put("referer", a.allohaCapturedReferer);
+                    result.put("userAgent", a.allohaCapturedUserAgent);
+                    result.put("headers", new org.json.JSONObject(a.allohaCapturedHeaders));
+                    result.put("capturedAt", a.allohaCapturedAtElapsed);
+                    result.put("pageUrl", a.allohaCurrentPageUrl);
+                    return result.toString();
+                } catch (Exception ignored) { return "{}"; }
+            }
+        }
+        synchronized (a.mediaCaptureLock) {
+            try {
+                org.json.JSONObject result = new org.json.JSONObject();
+                result.put("url", a.capturedMediaUrl);
+                result.put("referer", a.capturedMediaReferer);
+                result.put("userAgent", a.capturedMediaUserAgent);
+                result.put("headers", new org.json.JSONObject(a.capturedMediaHeaders));
+                result.put("capturedAt", a.capturedMediaAt);
+                result.put("pageUrl", a.capturedMediaPageUrl);
+                result.put("generation", a.mediaCaptureGeneration);
+                return result.toString();
+            } catch (Exception ignored) { return "{}"; }
+        }
+    }"""
+snapshot_pattern = re.compile(r"    public static String getCapturedMediaSnapshot\(\) \{.*?\n    \}", re.S)
+if snapshot_pattern.search(s):
+    s, count = snapshot_pattern.subn(snapshot_method, s, count=1)
+    if count != 1:
+        raise SystemExit("Could not update generic media snapshot for provider-aware capture")
+
+captured_at_method = r"""    public static long getCapturedMediaAt() {
+        MainActivity a = allohaActiveInstance != null ? allohaActiveInstance : rufilmActiveInstance;
+        if (a == null) return 0L;
+        long now = android.os.SystemClock.elapsedRealtime();
+        synchronized (a.allohaCaptureLock) {
+            if (a.allohaCapturedUrl != null && a.allohaCapturedAtElapsed > 0L &&
+                    now >= a.allohaCapturedAtElapsed && now - a.allohaCapturedAtElapsed <= ALLOHA_CAPTURE_TTL_MS)
+                return a.allohaCapturedAtElapsed;
+        }
+        synchronized (a.mediaCaptureLock) { return a.capturedMediaAt; }
+    }"""
+captured_at_pattern = re.compile(r"    public static long getCapturedMediaAt\(\) \{.*?\n    \}", re.S)
+if captured_at_pattern.search(s):
+    s, count = captured_at_pattern.subn(captured_at_method, s, count=1)
+    if count != 1:
+        raise SystemExit("Could not update generic capture timestamp for provider-aware capture")
+
 callbacks = ""
 if "public static String getCapturedMediaSnapshot()" not in s:
     callbacks += """
