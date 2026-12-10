@@ -1,4 +1,4 @@
-name: RuFilmTV 4.0.0 Build418 Alloha media-header template
+name: RuFilmTV 4.0.0 Build419 Alloha episode switching
 # Build workflow — persistent release signing is mandatory
 
 on:
@@ -113,6 +113,7 @@ jobs:
           python3 patches/patch_alloha_media3_diagnostics415.py
           python3 patches/patch_alloha_resource_headers417.py
           python3 patches/patch_alloha_resource_template418.py
+          python3 patches/patch_alloha_episode_switch419.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -175,7 +176,10 @@ jobs:
           grep -F 'startMedia3FromAllohaCapture()' "$SRC/MainActivity.java"
           grep -F 'videoFullscreenButton.setOnClickListener(v->startMedia3FromAllohaCapture());' "$SRC/MainActivity.java"
           grep -F 'allohaCapturedPriority' "$SRC/MainActivity.java"
-          grep -F 'candidatePriority > allohaCapturedPriority' "$SRC/MainActivity.java"
+          grep -F 'candidatePriority >= allohaCapturedPriority' "$SRC/MainActivity.java"
+          grep -F 'boolean manifestChanged = allohaCapturedUrl == null || !raw.equals(allohaCapturedUrl);' "$SRC/MainActivity.java"
+          grep -F 'allohaResourceHeaders.clear();' "$SRC/MainActivity.java"
+          grep -F 'allohaMediaHeaderTemplate.clear();' "$SRC/MainActivity.java"
           grep -F 'MIXED_CONTENT_ALWAYS_ALLOW' "$SRC/MainActivity.java"
           grep -F 'setUserAgentString(ua.replace("; wv", ""))' "$SRC/MainActivity.java"
           if grep -F 'replace("Version/4.0 "' "$SRC/MainActivity.java"; then exit 1; fi
