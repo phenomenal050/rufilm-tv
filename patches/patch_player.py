@@ -1162,3 +1162,5 @@ print("Patched", p)
 # Rebuild trigger after native assistant controls fix.
 
 # Trigger rebuild after Java line-break correction.
+
+# Rebuild the finalized native Build412 variant.
