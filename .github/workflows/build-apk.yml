@@ -78,7 +78,6 @@ jobs:
           install -D patches/AppUpdateManager.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java
           install -D patches/app-build.gradle.kts rufilm-tv-2.9/app/build.gradle.kts
           python3 patches/patch_player.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
-          python3 patches/patch_clean_alloha_webview416.py
           python3 patches/patch_vk_clickthrough.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_mx_crossframe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_vk_diagnostics.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
@@ -88,6 +87,7 @@ jobs:
       - name: Remove native media integration from exact stable source
         run: |
           python3 patches/remove_media3_401.py
+          python3 patches/patch_clean_alloha_webview416.py
           SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
           grep -F 'moreButton=button("Ещё",false)' "$SRC"
           grep -F 'videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());' "$SRC"
