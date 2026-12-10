@@ -128,7 +128,8 @@ jobs:
           grep -F 'web.addJavascriptInterface(new DiagnosticBridge405(), "RuFilmDiagnostic405");' "$SRC/MainActivity.java"
           grep -F 'public String ping() { return "ok"; }' "$SRC/MainActivity.java"
           grep -F 'RuFilmTV-Test406' "$SRC/MainActivity.java"
-          grep -F 'diagnosticHttp406(request, errorResponse.getStatusCode());' "$SRC/MainActivity.java"
+          grep -E 'diagnosticHttp406\([[:alnum:]_]+, [[:alnum:]_]+\.getStatusCode\(\)\);' "$SRC/MainActivity.java"
+          grep -E 'diagnosticLoad406\([[:alnum:]_]+, [[:alnum:]_]+\.getErrorCode\(\)\);' "$SRC/MainActivity.java"
           if grep -E 'addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
