@@ -1,10 +1,10 @@
-name: RuFilmTV Build410 shared HLS source test
+name: RuFilmTV Build411 coordinated playback lifecycle
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-shared-hls410']
+    branches: ['experiment/media3-lifecycle-sync411']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -100,6 +100,7 @@ jobs:
           python3 patches/add_video_events408.py
           python3 patches/add_iframe_diagnostics409.py
           python3 patches/add_shared_hls410.py
+          python3 patches/add_lifecycle_sync411.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -147,7 +148,10 @@ jobs:
           grep -F 'else if (which == 8) showSharedHls410();' "$SRC/MainActivity.java"
           grep -F 'sharedPlayer407.setMediaItem(' "$SRC/MainActivity.java"
           grep -F 'sharedPlayer407.prepare();' "$SRC/MainActivity.java"
-          grep -F 'sharedPlayer407.clearMediaItems();' "$SRC/MainActivity.java"
+          grep -F 'sessionPlayer.clearMediaItems();' "$SRC/MainActivity.java"
+          grep -F 'closeSharedHls411("page_changed");' "$SRC/MainActivity.java"
+          grep -F 'closeSharedHls411("activity_pause");' "$SRC/MainActivity.java"
+          grep -F 'RuFilmTV-Test411' "$SRC/MainActivity.java"
           grep -F 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8' "$SRC/MainActivity.java"
           if grep -E 'addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
@@ -180,14 +184,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish shared HLS test Build410
-        if: github.ref == 'refs/heads/experiment/media3-shared-hls410'
+      - name: Publish coordinated playback lifecycle Build411
+        if: github.ref == 'refs/heads/experiment/media3-lifecycle-sync411'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release410
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release410/RuFilmTV-4.0.0-test410.apk
-          cd release410
-          sha256sum RuFilmTV-4.0.0-test410.apk > RuFilmTV-4.0.0-test410.apk.sha256
-          gh release create media3-shared-hls410 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 shared HLS test Build410" --notes "From working Build409: explicit native menu action plays a fixed public developer HLS sample, muted, in a dialog attached to the same MainActivity as the original WebView. Close dialog to stop and clear the source. No third-party stream extraction, cookies, custom headers, network changes or iframe access. Prior diagnostics retained. Same package and persistent signing. VersionCode 206. Device playback unverified." --prerelease
+          mkdir -p release411
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release411/RuFilmTV-4.0.0-test411.apk
+          cd release411
+          sha256sum RuFilmTV-4.0.0-test411.apk > RuFilmTV-4.0.0-test411.apk.sha256
+          gh release create media3-lifecycle-sync411 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 coordinated playback lifecycle Build411" --notes "From working Build410: coordinate the fixed public HLS dialog lifecycle with top-level page completion and activity pause. Cleanup is synchronous and idempotent before release; no change to the original web player's playback or network. No cross-origin access or third-party stream extraction. Prior diagnostics retained. Same package and persistent signing. VersionCode 207. Device playback unverified." --prerelease
