@@ -1,4 +1,4 @@
-name: RuFilmTV 4.0.0 Build422 universal Media3 fullscreen handoff
+name: RuFilmTV 4.0.0 Build423 selected VK iframe Media3 handoff
 # Build workflow — persistent release signing is mandatory
 
 on:
@@ -118,6 +118,7 @@ jobs:
           python3 patches/patch_alloha_resource_template418.py
           python3 patches/patch_alloha_episode_switch420.py
           python3 patches/patch_fullscreen_provider_dispatch421.py
+          python3 patches/patch_vk_selected_frame423.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -135,6 +136,7 @@ jobs:
         run: |
           set -euo pipefail
           gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/runtime-dependencies.txt"
+          grep -F "androidx.webkit:webkit:1.12.1" "$RUNNER_TEMP/runtime-dependencies.txt"
           for module in media3-exoplayer media3-exoplayer-hls media3-exoplayer-dash media3-ui; do
             grep -F "androidx.media3:$module:1.5.1" "$RUNNER_TEMP/runtime-dependencies.txt"
           done
