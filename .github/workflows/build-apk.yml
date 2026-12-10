@@ -212,6 +212,18 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Publish APK as a direct GitHub Release asset
+        if: github.ref != 'refs/heads/experiment/media3-audio-decoders412'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p direct-release
+          APK_NAME="RuFilmTV-${APP_VERSION_NAME}.apk"
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "direct-release/$APK_NAME"
+          cd direct-release
+          sha256sum "$APK_NAME" > "$APK_NAME.sha256"
+          gh release create "v${APP_VERSION_NAME}" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV ${APP_VERSION_NAME}" --notes "Signed RuFilmTV APK. Package: tv.rufilm.app. Version code: ${APP_VERSION_CODE}. Download the .apk asset directly; no ZIP extraction required. SHA-256 checksum is provided as a separate asset." --prerelease
       - name: Publish audio and decoder diagnostics Build412
         if: github.ref == 'refs/heads/experiment/media3-audio-decoders412'
         env:
