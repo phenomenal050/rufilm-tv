@@ -90,6 +90,11 @@ jobs:
           SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
           grep -F 'captureMediaRequest(request);' "$SRC"
           grep -F 'startCaptureFromFullscreenButton()' "$SRC"
+          grep -F 'MainActivity.this.startCaptureFromFullscreenButton();' "$SRC"
+          if grep -F 'videoFullscreenButton=button(' "$SRC"; then
+            echo "Do not add a duplicate app-header fullscreen button"
+            exit 1
+          fi
           grep -F 'Capture-only diagnostic for stable 4.0.0. Never launch Media3 from this build.' "$SRC"
           grep -F 'CAPTURE_READY type=' "$SRC"
           grep -F 'Confirmed active HLS manifest host=' "$SRC"
