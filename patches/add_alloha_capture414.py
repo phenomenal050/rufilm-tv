@@ -212,7 +212,9 @@ once("    private void showAppMenu() {", methods + "    private void showAppMenu
 close = s.rfind("\n}")
 if close < 0:
     raise SystemExit("MainActivity class closing brace not found")
-s = s[:close] + """
+callbacks = ""
+if "public static String getCapturedMediaSnapshot()" not in s:
+    callbacks += """
     public static String getCapturedMediaSnapshot() {
         MainActivity a = allohaActiveInstance;
         if (a == null) return "{}";
@@ -228,14 +230,18 @@ s = s[:close] + """
             } catch (Exception ignored) { return "{}"; }
         }
     }
-
+"""
+if "public static void syncOriginalPlayback(" not in s:
+    callbacks += """
     public static void syncOriginalPlayback(long positionMs, boolean nativeActive) { }
-
+"""
+callbacks += """
     @Override protected void onDestroy() {
         if (allohaActiveInstance == this) allohaActiveInstance = null;
         super.onDestroy();
     }
-""" + s[close:]
+"""
+s = s[:close] + callbacks + s[close:]
 main.write_text(s, encoding="utf-8")
 
 # Register the real Media3 activity while leaving Build412's original WebView manifest intact.
