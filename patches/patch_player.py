@@ -1146,6 +1146,23 @@ if "setMediaPlaybackRequiresUserGesture(true)" in s:
 elif "setMediaPlaybackRequiresUserGesture(false)" not in s:
     raise SystemExit("Could not locate WebView media gesture setting")
 
+# Stable Build412: force the original website player and prevent switching this APK to Media3.
+s = s.replace('playerMode = prefs.getString("player_mode", "native");',
+              'playerMode = "site";')
+import re as _stable_re
+_stable_dialog = r"""    private void showPlayerDialog() {
+        playerMode = "site";
+        if (prefs != null) prefs.edit().putString("player_mode", "site").apply();
+        Toast.makeText(this, "Используется оригинальный плеер сайта", Toast.LENGTH_SHORT).show();
+    }"""
+s, _stable_count = _stable_re.subn(
+    r"    private void showPlayerDialog\(\)\s*\{.*?\n    \}",
+    _stable_dialog, s, count=1, flags=_stable_re.S)
+if _stable_count != 1:
+    raise SystemExit("Could not lock stable Build412 to the original website player")
+if 'playerMode = "site";' not in s:
+    raise SystemExit("Could not force stable Build412 player mode")
+
 p.write_text(s, encoding="utf-8")
 print("Patched", p)
 # Rebuild trigger after native assistant controls fix.
