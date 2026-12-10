@@ -209,9 +209,6 @@ methods = r'''
 once("    private void showAppMenu() {", methods + "    private void showAppMenu() {", "Alloha capture methods")
 
 # Minimal callbacks expected by NativePlayerActivity; they do not inject or control page JavaScript.
-close = s.rfind("\n}")
-if close < 0:
-    raise SystemExit("MainActivity class closing brace not found")
 # When the generic capture path is present, expose the freshest provider snapshot:
 # Alloha's dedicated capture first, otherwise the original OK.ru/VK generic capture.
 snapshot_method = r"""    public static String getCapturedMediaSnapshot() {
@@ -299,11 +296,14 @@ callbacks += """
         super.onDestroy();
     }
 """
-# Recompute after provider-aware method replacements changed the source length.
-close = s.rfind("\\n}")
-if close < 0:
-    raise SystemExit("MainActivity class closing brace not found after callback preparation")
-s = s[:close] + callbacks + s[close:]
+# Insert lifecycle cleanup at a stable method boundary, not at a brace
+# that may occur inside the embedded JavaScript snippets.
+if "protected void onDestroy()" not in s:
+    on_pause_anchor = "    @Override protected void onPause()"
+    if s.count(on_pause_anchor) != 1:
+        raise SystemExit("Could not find unique MainActivity.onPause() insertion point for cleanup")
+    s = s.replace(on_pause_anchor, callbacks + "\\n" + on_pause_anchor, 1)
+
 main.write_text(s, encoding="utf-8")
 
 # Register the real Media3 activity while leaving Build412's original WebView manifest intact.
