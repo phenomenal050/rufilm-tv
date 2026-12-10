@@ -4,7 +4,7 @@ name: Build RuFilmTV APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, beta, 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target', 'diagnostic/4.0.0-alloha-capture-only']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -98,8 +98,12 @@ jobs:
           grep -F 'logVkPointerEvent("WEBVIEW_TOUCH"' "$SRC"
           grep -F 'WebView.setWebContentsDebuggingEnabled(true)' "$SRC"
           grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
-          grep -F 'startMedia3FromFullscreenButton()' "$SRC"
+          grep -F 'startCaptureFromFullscreenButton()' "$SRC"
+          grep -F 'Capture-only diagnostic for stable 4.0.0. Never launch Media3 from this build.' "$SRC"
+          grep -F 'CAPTURE_READY type=' "$SRC"
+          grep -F 'Confirmed active HLS manifest host=' "$SRC"
           grep -F 'armMxPlayIntent();' "$SRC"
+          if grep -F 'boolean launched = launchCapturedMedia();' "$SRC"; then echo "Capture-only build must not launch Media3"; exit 1; fi
           grep -F 'new FrameLayout.LayoutParams(dp(104), dp(58), Gravity.TOP | Gravity.END)' "$SRC"
           if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
           if grep -F 'MainActivity.this.installVkFrameSupport();' "$SRC"; then echo "VK frame click retry hook must stay disabled"; exit 1; fi
