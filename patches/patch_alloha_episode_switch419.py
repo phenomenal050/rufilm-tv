@@ -5,7 +5,16 @@ from pathlib import Path
 source = Path("rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java")
 s = source.read_text(encoding="utf-8")
 
-anchor = """        boolean accepted = false;\n        synchronized (allohaCaptureLock) {"""\nreplacement = """        boolean accepted = false;\n        boolean manifestChanged = false;\n        synchronized (allohaCaptureLock) {"""\nif s.count(anchor) != 1:\n    raise SystemExit(f"Build419 scope anchor expected once, found {s.count(anchor)}")\ns = s.replace(anchor, replacement, 1)\n\nold = """            if (allohaCapturedUrl == null || candidatePriority > allohaCapturedPriority) {
+anchor = """        boolean accepted = false;
+        synchronized (allohaCaptureLock) {"""
+replacement = """        boolean accepted = false;
+        boolean manifestChanged = false;
+        synchronized (allohaCaptureLock) {"""
+if s.count(anchor) != 1:
+    raise SystemExit(f"Build419 scope anchor expected once, found {s.count(anchor)}")
+s = s.replace(anchor, replacement, 1)
+
+old = """            if (allohaCapturedUrl == null || candidatePriority > allohaCapturedPriority) {
                 allohaCapturedUrl = raw;"""
 new = """            manifestChanged = allohaCapturedUrl == null || !raw.equals(allohaCapturedUrl);
             if (allohaCapturedUrl == null || candidatePriority >= allohaCapturedPriority) {
