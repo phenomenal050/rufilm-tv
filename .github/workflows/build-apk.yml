@@ -1,10 +1,10 @@
-name: RuFilmTV Build406 passive WebView diagnostics
+name: RuFilmTV Build407 shared Media3 lifecycle
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-webview-diagnostics406']
+    branches: ['experiment/media3-shared-lifecycle407']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -96,6 +96,7 @@ jobs:
           install -D patches/NativePlayerTest403.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerTest403.java
           python3 patches/add_diagnostic_bridge405.py
           python3 patches/add_webview_diagnostics406.py
+          python3 patches/add_shared_lifecycle407.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -108,7 +109,7 @@ jobs:
           mkdir -p rufilm-tv-2.9/app/src/main/assets
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'testsrc2=size=640x360:rate=25' -f lavfi -i 'sine=frequency=440:sample_rate=44100' -t 20 -c:v libx264 -preset fast -crf 27 -pix_fmt yuv420p -c:a aac -af volume=0.08 -movflags +faststart rufilm-tv-2.9/app/src/main/assets/media3-test403.mp4
           test -s rufilm-tv-2.9/app/src/main/assets/media3-test403.mp4
-      - name: Verify isolated Media3 player and public HLS without WebView integration
+      - name: Verify Media3 shared lifecycle and unchanged request handling
         working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
@@ -130,7 +131,11 @@ jobs:
           grep -F 'RuFilmTV-Test406' "$SRC/MainActivity.java"
           grep -E 'diagnosticHttp406\([[:alnum:]_]+, [[:alnum:]_]+\.getStatusCode\(\)\);' "$SRC/MainActivity.java"
           grep -E 'diagnosticLoad406\([[:alnum:]_]+, [[:alnum:]_]+\.getErrorCode\(\)\);' "$SRC/MainActivity.java"
-          if grep -E 'addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
+          grep -F 'sharedPlayer407 = new androidx.media3.exoplayer.ExoPlayer.Builder(this).build();' "$SRC/MainActivity.java"
+          grep -F 'startSharedPlayer407();' "$SRC/MainActivity.java"
+          grep -F 'stopSharedPlayer407();' "$SRC/MainActivity.java"
+          grep -F 'sharedPlayer407.release();' "$SRC/MainActivity.java"
+          if grep -E 'sharedPlayer407\.(setMediaItem|setMediaSource|prepare|play|setPlayWhenReady)|addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
@@ -161,14 +166,14 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish passive WebView diagnostics Build406
-        if: github.ref == 'refs/heads/experiment/media3-webview-diagnostics406'
+      - name: Publish shared Media3 lifecycle Build407
+        if: github.ref == 'refs/heads/experiment/media3-shared-lifecycle407'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p release406
-          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release406/RuFilmTV-4.0.0-test406.apk
-          cd release406
-          sha256sum RuFilmTV-4.0.0-test406.apk > RuFilmTV-4.0.0-test406.apk.sha256
-          gh release create media3-webview-diagnostics406 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 passive WebView diagnostics Build406" --notes "From working Build405: add passive WebView error callbacks and top-level page load state diagnostics. Logs only status codes and coarse source category; no URL, headers, cookies, request rewriting, media extraction, proxy or native handoff. Existing functions retained. Same package and persistent signing. VersionCode 202. Device playback unverified." --prerelease
+          mkdir -p release407
+          cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk release407/RuFilmTV-4.0.0-test407.apk
+          cd release407
+          sha256sum RuFilmTV-4.0.0-test407.apk > RuFilmTV-4.0.0-test407.apk.sha256
+          gh release create media3-shared-lifecycle407 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV 4.0.0 shared Media3 lifecycle Build407" --notes "From working Build406: initialize an idle Media3 ExoPlayer in the actual MainActivity while the original WebView is active, release on pause. No media source, preparation, playback or request changes in the shared player. Existing original playback, test menu and passive diagnostics retained. Same package and persistent signing. VersionCode 203. Device playback unverified." --prerelease
