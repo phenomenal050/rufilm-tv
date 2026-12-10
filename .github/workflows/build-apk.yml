@@ -86,11 +86,14 @@ jobs:
           python3 patches/patch_okru_extractor.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
       - name: Remove native media integration from exact stable source
         run: |
-          python3 patches/remove_media3_401.py
           python3 patches/patch_clean_alloha_webview416.py
           SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
+          python3 patches/strip_legacy_crossframe_injection421.py "$SRC"
           grep -F 'moreButton=button("Ещё",false)' "$SRC"
-          grep -F 'videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());' "$SRC"
+          grep -F 'videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());' "$SRC"
+          grep -F 'private void captureMediaRequest(WebResourceRequest request)' "$SRC"
+          grep -F 'private void startMedia3FromFullscreenButton()' "$SRC"
+          grep -F 'web.addJavascriptInterface(new PlayerBridge(), "RuFilmPlayer");' "$SRC"
           grep -F 'showAdFilterDialog();' "$SRC"
           grep -F 'AppUpdateManager.check(MainActivity.this);' "$SRC"
           python3 patches/add_isolated_player403.py
