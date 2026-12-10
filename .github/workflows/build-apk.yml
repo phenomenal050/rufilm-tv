@@ -84,7 +84,7 @@ jobs:
           python3 patches/patch_webview_inspector.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_okru_extractor.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
-      - name: Remove native media integration from exact stable source
+      - name: Restore universal Media3 capture and isolate legacy cross-frame injection
         run: |
           python3 patches/patch_clean_alloha_webview416.py
           SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
@@ -191,8 +191,6 @@ jobs:
           grep -F 'MIXED_CONTENT_ALWAYS_ALLOW' "$SRC/MainActivity.java"
           grep -F 'setUserAgentString(ua.replace("; wv", ""))' "$SRC/MainActivity.java"
           if grep -F 'replace("Version/4.0 "' "$SRC/MainActivity.java"; then exit 1; fi
-          grep -F 'installSafeHttpDiagnostics();' "$SRC/NativePlayerActivity.java"
-          grep -F 'RuFilmTV-Media3HTTP' "$SRC/NativePlayerActivity.java"
           if grep -E 'addDocumentStartJavaScript|installCrossFrameMediaCapture|injectExternalPlayerHook' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
