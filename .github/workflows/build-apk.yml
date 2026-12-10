@@ -4,7 +4,7 @@ name: RuFilmTV Build412 audio focus and decoder diagnostics
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412']
+    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -102,6 +102,13 @@ jobs:
           python3 patches/add_shared_hls410.py
           python3 patches/add_lifecycle_sync411.py
           python3 patches/add_audio_decoder_diagnostics412.py
+          # Restore the native Media3 player after the Build412 WebView-only cleanup.
+          install -D patches/NativePlayerActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
+          install -D patches/LocalStreamProxy.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalStreamProxy.java
+          install -D patches/OkRuExtractor.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/OkRuExtractor.java
+          python3 patches/patch_network_security.py
+          python3 patches/route_alloha_direct414.py
+          python3 patches/add_alloha_capture414.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -124,7 +131,8 @@ jobs:
           done
           if grep 'androidx.media3.*FAILED' "$RUNNER_TEMP/runtime-dependencies.txt"; then exit 1; fi
           SRC=app/src/main/java/tv/rufilm/app
-          for name in NativePlayerActivity LocalStreamProxy OkRuExtractor; do test ! -e "$SRC/$name.java"; done
+          for name in NativePlayerActivity LocalStreamProxy OkRuExtractor; do test -s "$SRC/$name.java"; done
+          grep -F 'android:name=".NativePlayerActivity"' app/src/main/AndroidManifest.xml
           test -s "$SRC/NativePlayerTest403.java"
           grep -F 'NativePlayerTest403.class' "$SRC/MainActivity.java"
           grep -F 'putExtra("test_hls", true)' "$SRC/MainActivity.java"
@@ -159,7 +167,10 @@ jobs:
           grep -F 'onVideoDecoderInitialized(' "$SRC/MainActivity.java"
           grep -F 'RuFilmTV-Test412' "$SRC/MainActivity.java"
           grep -F 'https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8' "$SRC/MainActivity.java"
-          if grep -E 'addDocumentStartJavaScript|captureMediaRequest|installCrossFrameMediaCapture' "$SRC/MainActivity.java"; then exit 1; fi
+          grep -F 'captureAllohaManifestRequest(request);' "$SRC/MainActivity.java"
+          grep -F 'startMedia3FromAllohaCapture()' "$SRC/MainActivity.java"
+          grep -F 'videoFullscreenButton.setOnClickListener(v->startMedia3FromAllohaCapture());' "$SRC/MainActivity.java"
+          if grep -E 'addDocumentStartJavaScript|installCrossFrameMediaCapture|injectExternalPlayerHook|class PlayerBridge' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
