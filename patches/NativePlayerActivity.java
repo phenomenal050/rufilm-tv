@@ -43,6 +43,7 @@ import java.util.Map;
 public class NativePlayerActivity extends Activity {
     public static final String EXTRA_URL = "media_url";
     public static final String EXTRA_AUDIO_URL = "media_audio_url";
+    public static final String EXTRA_VK_WEBM_PAIR = "media_vk_webm_pair";
     public static final String EXTRA_MIME_TYPE = "media_mime_type";
     public static final String EXTRA_REFERER = "media_referer";
     public static final String EXTRA_USER_AGENT = "media_user_agent";
@@ -358,14 +359,23 @@ public class NativePlayerActivity extends Activity {
             }
             String videoPlaybackUrl = dualTrackUrls[0];
             String audioPlaybackUrl = dualTrackUrls[1];
-            // VK signed tracks can be WebM even when the CDN labels both responses
-            // as video/webm. Do not force MP4 MIME types here: let Media3 sniff each
-            // independent container and discover its actual audio/video codecs.
-            MediaItem videoItem = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl)).build();
-            MediaItem audioItem = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl)).build();
+            boolean vkWebmPair = getIntent().getBooleanExtra(EXTRA_VK_WEBM_PAIR, false);
+            MediaItem.Builder videoItemBuilder = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl));
+            MediaItem.Builder audioItemBuilder = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl));
+            if (!vkWebmPair) {
+                // Preserve the existing OK.ru MP4 handling unchanged.
+                videoItemBuilder.setMimeType("video/mp4");
+                audioItemBuilder.setMimeType("audio/mp4");
+            }
+            // VK CDN responses are WebM. Let Media3 sniff the independent containers
+            // instead of incorrectly forcing MP4 MIME types onto the signed tracks.
+            MediaItem videoItem = videoItemBuilder.build();
+            MediaItem audioItem = audioItemBuilder.build();
             ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(this, httpFactory));
             player.setMediaSource(new MergingMediaSource(pf.createMediaSource(videoItem), pf.createMediaSource(audioItem)));
-            android.util.Log.i("RuFilmTV", "Dual-track handoff: Media3 container sniffing enabled for separate signed tracks");
+            android.util.Log.i("RuFilmTV", vkWebmPair
+                ? "VK dual-track handoff: Media3 WebM container sniffing enabled"
+                : "OK dual-track handoff: separate signed MP4 tracks");
         } else {
             String explicitMime = getIntent().getStringExtra(EXTRA_MIME_TYPE);
             boolean adaptiveManifest = MimeTypes.APPLICATION_M3U8.equals(explicitMime) ||
