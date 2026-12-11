@@ -362,13 +362,17 @@ public class NativePlayerActivity extends Activity {
             boolean vkWebmPair = getIntent().getBooleanExtra(EXTRA_VK_WEBM_PAIR, false);
             MediaItem.Builder videoItemBuilder = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl));
             MediaItem.Builder audioItemBuilder = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl));
-            if (!vkWebmPair) {
+            if (vkWebmPair) {
+                // The VK audio URL is a separate audio-only WebM stream. Do not let
+                // the CDN's generic video/webm response header misclassify it.
+                videoItemBuilder.setMimeType("video/webm");
+                audioItemBuilder.setMimeType("audio/webm");
+                android.util.Log.i("RuFilmTV", "VK WebM A/V pair: explicit video/webm + audio/webm MIME types");
+            } else {
                 // Preserve the existing OK.ru MP4 handling unchanged.
                 videoItemBuilder.setMimeType("video/mp4");
                 audioItemBuilder.setMimeType("audio/mp4");
             }
-            // VK CDN responses are WebM. Let Media3 sniff the independent containers
-            // instead of incorrectly forcing MP4 MIME types onto the signed tracks.
             MediaItem videoItem = videoItemBuilder.build();
             MediaItem audioItem = audioItemBuilder.build();
             ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(this, httpFactory));
