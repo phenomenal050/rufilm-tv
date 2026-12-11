@@ -1,10 +1,10 @@
-name: RuFilmTV 4.0.0 Build430 VK signed-track diagnostics
+name: RuFilmTV 4.0.0 Build431 VK episode resource classification
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418']
+    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -122,6 +122,7 @@ jobs:
           python3 patches/patch_vk_handoff426.py
           python3 patches/patch_vk_audio429.py
           python3 patches/patch_vk_stream_diag430.py
+          python3 patches/patch_vk_capture_diag431.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
