@@ -378,7 +378,11 @@ public final class LocalStreamProxy {
         try {
             Uri u = Uri.parse(target); String host = u.getHost();
             String normalizedHost = host == null ? "" : host.toLowerCase(Locale.ROOT);
-            return (normalizedHost.endsWith(".vkuser.net") || normalizedHost.endsWith(".okcdn.ru")) &&
+            boolean vkCdn = normalizedHost.equals("vkuser.net") || normalizedHost.endsWith(".vkuser.net") ||
+                normalizedHost.equals("vkuseraudio.net") || normalizedHost.endsWith(".vkuseraudio.net") ||
+                normalizedHost.equals("vk-cdn.net") || normalizedHost.endsWith(".vk-cdn.net") ||
+                normalizedHost.equals("mycdn.me") || normalizedHost.endsWith(".mycdn.me");
+            return (vkCdn || normalizedHost.equals("okcdn.ru") || normalizedHost.endsWith(".okcdn.ru")) &&
                 u.getQueryParameter("bytes") != null && u.getQueryParameter("sig") != null &&
                 u.getQueryParameter("id") != null &&
                 ("2".equals(u.getQueryParameter("type")) || "3".equals(u.getQueryParameter("type")) || "4".equals(u.getQueryParameter("type")));
