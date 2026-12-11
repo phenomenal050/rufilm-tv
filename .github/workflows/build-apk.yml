@@ -4,7 +4,7 @@ name: RuFilmTV 4.0.0 Build431 VK episode resource classification
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431', 'experiment/stable400-vk-episode432']
+    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431', 'experiment/stable400-vk-episode432', 'experiment/stable400-vk-episode433']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -175,12 +175,14 @@ jobs:
           grep -F 'private void startGenericFullscreenHandoff()' "$SRC/MainActivity.java"
           grep -F 'Fresh selected-frame handshake accepted; arming Media3 capture' "$SRC/MainActivity.java"
           grep -F 'Ignored secondary JS audio type=' "$SRC/MainActivity.java"
-          # VK WebM tracks are sniffed; existing OK.ru MP4 MIME handling remains unchanged.
+          # VK audio/video are separate WebM streams; keep the OK.ru MP4 path unchanged.
           grep -F 'EXTRA_VK_WEBM_PAIR, vkWebmPair' "$SRC/MainActivity.java"
           grep -F 'getBooleanExtra(EXTRA_VK_WEBM_PAIR, false)' "$SRC/NativePlayerActivity.java"
-          grep -F 'if (!vkWebmPair)' "$SRC/NativePlayerActivity.java"
-          grep -F 'VK dual-track handoff: Media3 WebM container sniffing enabled' "$SRC/NativePlayerActivity.java"
+          grep -F 'videoItemBuilder.setMimeType("video/webm")' "$SRC/NativePlayerActivity.java"
+          grep -F 'audioItemBuilder.setMimeType("audio/webm")' "$SRC/NativePlayerActivity.java"
           grep -F 'OK dual-track handoff: separate signed MP4 tracks' "$SRC/NativePlayerActivity.java"
+          grep -F 'host.endsWith(".vkuseraudio.net")' "$SRC/MainActivity.java"
+          grep -F 'normalizedHost.endsWith(".vkuseraudio.net")' "$SRC/LocalStreamProxy.java"
           grep -F "'okcdn.ru'" "$SRC/MainActivity.java"
           grep -F 'normalizedHost.endsWith(".okcdn.ru")' "$SRC/LocalStreamProxy.java"
           grep -F 'if(activeHandoffToken){lastSent={};sentCount=0;}' "$SRC/MainActivity.java"
