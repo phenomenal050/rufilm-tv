@@ -1,4 +1,4 @@
-name: RuFilmTV 4.0.0 Build425 selected VK A/V correlation
+name: RuFilmTV 4.0.0 Build426 VK fresh A/V handoff
 # Build workflow — persistent release signing is mandatory
 
 on:
@@ -119,6 +119,7 @@ jobs:
           python3 patches/patch_alloha_episode_switch420.py
           python3 patches/patch_fullscreen_provider_dispatch421.py
           python3 patches/patch_vk_selected_frame425.py
+          python3 patches/patch_vk_handoff426.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -167,6 +168,11 @@ jobs:
           if grep -F 'replace("Version/4.0 "' "$SRC/MainActivity.java"; then exit 1; fi
           grep -F 'installSelectedVkFrameCapture(web);' "$SRC/MainActivity.java"
           grep -F 'selectedVkFrameUrl.equals(frameUrl)' "$SRC/MainActivity.java"
+          grep -F 'private void startVkFullscreenHandoff()' "$SRC/MainActivity.java"
+          grep -F 'Fresh selected-frame handshake accepted; arming Media3 capture' "$SRC/MainActivity.java"
+          grep -F 'String page = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
+          grep -F 'String activePage = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
+          if grep -F 'try { if (web != null) page = web.getUrl(); }' "$SRC/MainActivity.java"; then exit 1; fi
           grep -F 'WebViewCompat.addDocumentStartJavaScript(target, js, Collections.singleton("*"));' "$SRC/MainActivity.java"
           if grep -E 'installCrossFrameMediaCapture|injectExternalPlayerHook' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
