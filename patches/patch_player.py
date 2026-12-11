@@ -467,6 +467,13 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         runOnUiThread(() -> {
             try {
                 Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
+                String mediaHost = Uri.parse(url).getHost();
+                String normalizedMediaHost = mediaHost == null ? "" : mediaHost.toLowerCase(Locale.ROOT);
+                boolean vkWebmPair = normalizedMediaHost.endsWith(".vkuser.net") ||
+                    normalizedMediaHost.endsWith(".vk-cdn.net") ||
+                    normalizedMediaHost.endsWith(".vkuseraudio.net") ||
+                    normalizedMediaHost.endsWith(".mycdn.me");
+                intent.putExtra(NativePlayerActivity.EXTRA_VK_WEBM_PAIR, vkWebmPair);
                 intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
                 if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);
                 intent.putExtra(NativePlayerActivity.EXTRA_REFERER, referer);
