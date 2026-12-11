@@ -133,7 +133,12 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         try {
             Uri u=Uri.parse(rawUrl); String h=u.getHost();
             String type=u.getQueryParameter("type");
-            return h!=null&&h.toLowerCase(Locale.ROOT).endsWith(".vkuser.net")&&
+            String host = h == null ? "" : h.toLowerCase(Locale.ROOT);
+            boolean vkCdn = host.equals("vkuser.net") || host.endsWith(".vkuser.net") ||
+                host.equals("vkuseraudio.net") || host.endsWith(".vkuseraudio.net") ||
+                host.equals("vk-cdn.net") || host.endsWith(".vk-cdn.net") ||
+                host.equals("mycdn.me") || host.endsWith(".mycdn.me");
+            return (vkCdn || host.equals("okcdn.ru") || host.endsWith(".okcdn.ru")) &&
                 u.getQueryParameter("bytes")!=null&&u.getQueryParameter("sig")!=null&&u.getQueryParameter("id")!=null&&
                 ("2".equals(type)||"3".equals(type)||"4".equals(type));
         } catch(Exception ignored){return false;}
