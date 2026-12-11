@@ -4,7 +4,7 @@ name: RuFilmTV 4.0.0 Build431 VK episode resource classification
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431']
+    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431', 'experiment/stable400-vk-episode432']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -175,6 +175,10 @@ jobs:
           grep -F 'private void startGenericFullscreenHandoff()' "$SRC/MainActivity.java"
           grep -F 'Fresh selected-frame handshake accepted; arming Media3 capture' "$SRC/MainActivity.java"
           grep -F 'Ignored secondary JS audio type=' "$SRC/MainActivity.java"
+          # VK/OK dual tracks must be container-sniffed; never force MP4 for WebM CDN responses.
+          if grep -F '.setMimeType("audio/mp4")' "$SRC/NativePlayerActivity.java"; then exit 1; fi
+          if grep -F '.setMimeType("video/mp4")' "$SRC/NativePlayerActivity.java"; then exit 1; fi
+          grep -F 'Media3 container sniffing enabled for separate signed tracks' "$SRC/NativePlayerActivity.java"
           grep -F "'okcdn.ru'" "$SRC/MainActivity.java"
           grep -F 'normalizedHost.endsWith(".okcdn.ru")' "$SRC/LocalStreamProxy.java"
           grep -F 'if(activeHandoffToken){lastSent={};sentCount=0;}' "$SRC/MainActivity.java"
