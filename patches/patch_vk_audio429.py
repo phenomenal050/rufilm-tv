@@ -16,7 +16,11 @@ s = once(s,
 '''            return h!=null&&h.toLowerCase(Locale.ROOT).endsWith(".vkuser.net")&&
                 u.getQueryParameter("bytes")!=null&&u.getQueryParameter("sig")!=null&&u.getQueryParameter("id")!=null&&''',
 '''            String host = h == null ? "" : h.toLowerCase(Locale.ROOT);
-            return (host.endsWith(".vkuser.net") || host.endsWith(".okcdn.ru"))&&
+            boolean vkCdn = host.equals("vkuser.net") || host.endsWith(".vkuser.net") ||
+                host.equals("vkuseraudio.net") || host.endsWith(".vkuseraudio.net") ||
+                host.equals("vk-cdn.net") || host.endsWith(".vk-cdn.net") ||
+                host.equals("mycdn.me") || host.endsWith(".mycdn.me");
+            return (vkCdn || host.equals("okcdn.ru") || host.endsWith(".okcdn.ru"))&&
                 u.getQueryParameter("bytes")!=null&&u.getQueryParameter("sig")!=null&&u.getQueryParameter("id")!=null&&''',
 "MainActivity signed CDN host allowlist")
 s = once(s,
