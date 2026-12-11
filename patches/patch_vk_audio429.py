@@ -69,7 +69,8 @@ s = once(s, old, new, "JavaScript audio preference")
 MAIN.write_text(s, encoding="utf-8")
 
 p = PROXY.read_text(encoding="utf-8")
-p = once(p,
+if 'normalizedHost.endsWith(".okcdn.ru")' not in p:
+    p = once(p,
 '''            return host != null && host.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") &&
                 u.getQueryParameter("bytes") != null && u.getQueryParameter("sig") != null &&''',
 '''            String normalizedHost = host == null ? "" : host.toLowerCase(Locale.ROOT);
