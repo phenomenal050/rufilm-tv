@@ -123,7 +123,7 @@ once("""            if (!(mediaUrl.startsWith("https://") || mediaUrl.startsWith
 once(r"var selected=false,selectedAt=0,lastSent={},sentCount=0;\nfunction send(o)",
      r"var selected=false,selectedAt=0,lastSent={},sentCount=0,activeHandoffToken=0;\nfunction send(o)", "JS token state")
 once(r"function mark(){selected=true;selectedAt=Date.now();send({kind:'selected',frameUrl:String(location.href||'')});\ntry{performance.getEntriesByType('resource').slice(-120).forEach(function(x){candidate(x.name,'buffered-resource');});}catch(e){}}",
-     r"function mark(token){selected=true;selectedAt=Date.now();activeHandoffToken=Number(token)||0;send({kind:'selected',frameUrl:String(location.href||''),handoffToken:activeHandoffToken});\ntry{performance.getEntriesByType('resource').slice(-120).forEach(function(x){candidate(x.name,'buffered-resource');});}catch(e){}}", "JS selected token")
+     r"function mark(token){selected=true;selectedAt=Date.now();activeHandoffToken=Number(token)||0;if(activeHandoffToken){lastSent={};sentCount=0;}send({kind:'selected',frameUrl:String(location.href||''),handoffToken:activeHandoffToken});\ntry{performance.getEntriesByType('resource').slice(-120).forEach(function(x){candidate(x.name,'buffered-resource');});}catch(e){}}", "JS selected token")
 once("send({kind:'media',frameUrl:String(location.href||''),url:u,userAgent:String(navigator.userAgent||''),source:kind||'resource'});",
      "send({kind:'media',frameUrl:String(location.href||''),url:u,userAgent:String(navigator.userAgent||''),source:kind||'resource',handoffToken:activeHandoffToken});", "JS media token")
 once("document.addEventListener('click',function(e){var t=e.target;if(t&&document.documentElement.contains(t))mark();},true);",

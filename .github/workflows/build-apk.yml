@@ -1,4 +1,4 @@
-name: RuFilmTV 4.0.0 Build427 VK handoff and generic-route preservation
+name: RuFilmTV 4.0.0 Build428 VK rescan dedup fix
 # Build workflow — persistent release signing is mandatory
 
 on:
@@ -171,6 +171,7 @@ jobs:
           grep -F 'private void startVkFullscreenHandoff()' "$SRC/MainActivity.java"
           grep -F 'private void startGenericFullscreenHandoff()' "$SRC/MainActivity.java"
           grep -F 'Fresh selected-frame handshake accepted; arming Media3 capture' "$SRC/MainActivity.java"
+          grep -F 'if(activeHandoffToken){lastSent={};sentCount=0;}' "$SRC/MainActivity.java"
           grep -F 'String page = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
           grep -F 'String activePage = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
           if grep -F 'try { if (web != null) page = web.getUrl(); }' "$SRC/MainActivity.java"; then exit 1; fi
