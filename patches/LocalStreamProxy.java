@@ -377,7 +377,8 @@ public final class LocalStreamProxy {
     private static boolean isOkChunkUrl(String target) {
         try {
             Uri u = Uri.parse(target); String host = u.getHost();
-            return host != null && host.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") &&
+            String normalizedHost = host == null ? "" : host.toLowerCase(Locale.ROOT);
+            return (normalizedHost.endsWith(".vkuser.net") || normalizedHost.endsWith(".okcdn.ru")) &&
                 u.getQueryParameter("bytes") != null && u.getQueryParameter("sig") != null &&
                 u.getQueryParameter("id") != null &&
                 ("2".equals(u.getQueryParameter("type")) || "3".equals(u.getQueryParameter("type")) || "4".equals(u.getQueryParameter("type")));

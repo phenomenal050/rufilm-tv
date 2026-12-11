@@ -1,4 +1,4 @@
-name: RuFilmTV 4.0.0 Build428 VK rescan dedup fix
+name: RuFilmTV 4.0.0 Build429 VK audio priority and OK CDN capture
 # Build workflow — persistent release signing is mandatory
 
 on:
@@ -120,6 +120,7 @@ jobs:
           python3 patches/patch_fullscreen_provider_dispatch421.py
           python3 patches/patch_vk_selected_frame425.py
           python3 patches/patch_vk_handoff426.py
+          python3 patches/patch_vk_audio429.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -171,6 +172,9 @@ jobs:
           grep -F 'private void startVkFullscreenHandoff()' "$SRC/MainActivity.java"
           grep -F 'private void startGenericFullscreenHandoff()' "$SRC/MainActivity.java"
           grep -F 'Fresh selected-frame handshake accepted; arming Media3 capture' "$SRC/MainActivity.java"
+          grep -F 'Ignored secondary JS audio type=' "$SRC/MainActivity.java"
+          grep -F "'okcdn.ru'" "$SRC/MainActivity.java"
+          grep -F 'normalizedHost.endsWith(".okcdn.ru")' "$SRC/LocalStreamProxy.java"
           grep -F 'if(activeHandoffToken){lastSent={};sentCount=0;}' "$SRC/MainActivity.java"
           grep -F 'String page = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
           grep -F 'String activePage = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
