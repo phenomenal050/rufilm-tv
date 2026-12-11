@@ -84,5 +84,6 @@ proxy_check = PROXY.read_text(encoding="utf-8")
 for marker in ["host.endsWith(\".okcdn.ru\")", "Ignored secondary OK audio type=", "Ignored secondary JS audio type=", "'okcdn.ru'"]:
     if marker not in main_check:
         raise SystemExit("Build429 MainActivity verification failed: " + marker)
-if "normalizedHost.endsWith(\".okcdn.ru\")" not in proxy_check:    raise SystemExit("Build429 LocalStreamProxy verification failed: okcdn.ru")
+if "normalizedHost.endsWith(\".okcdn.ru\")" not in proxy_check:
+    raise SystemExit("Build429 LocalStreamProxy verification failed: okcdn.ru")
 print("Build429: VK primary audio preference and signed okcdn.ru media capture applied.")
