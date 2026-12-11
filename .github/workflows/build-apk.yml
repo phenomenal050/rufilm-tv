@@ -175,10 +175,12 @@ jobs:
           grep -F 'private void startGenericFullscreenHandoff()' "$SRC/MainActivity.java"
           grep -F 'Fresh selected-frame handshake accepted; arming Media3 capture' "$SRC/MainActivity.java"
           grep -F 'Ignored secondary JS audio type=' "$SRC/MainActivity.java"
-          # VK/OK dual tracks must be container-sniffed; never force MP4 for WebM CDN responses.
-          if grep -F '.setMimeType("audio/mp4")' "$SRC/NativePlayerActivity.java"; then exit 1; fi
-          if grep -F '.setMimeType("video/mp4")' "$SRC/NativePlayerActivity.java"; then exit 1; fi
-          grep -F 'Media3 container sniffing enabled for separate signed tracks' "$SRC/NativePlayerActivity.java"
+          # VK WebM tracks are sniffed; existing OK.ru MP4 MIME handling remains unchanged.
+          grep -F 'EXTRA_VK_WEBM_PAIR, vkWebmPair' "$SRC/MainActivity.java"
+          grep -F 'getBooleanExtra(EXTRA_VK_WEBM_PAIR, false)' "$SRC/NativePlayerActivity.java"
+          grep -F 'if (!vkWebmPair)' "$SRC/NativePlayerActivity.java"
+          grep -F 'VK dual-track handoff: Media3 WebM container sniffing enabled' "$SRC/NativePlayerActivity.java"
+          grep -F 'OK dual-track handoff: separate signed MP4 tracks' "$SRC/NativePlayerActivity.java"
           grep -F "'okcdn.ru'" "$SRC/MainActivity.java"
           grep -F 'normalizedHost.endsWith(".okcdn.ru")' "$SRC/LocalStreamProxy.java"
           grep -F 'if(activeHandoffToken){lastSent={};sentCount=0;}' "$SRC/MainActivity.java"
