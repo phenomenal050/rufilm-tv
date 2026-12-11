@@ -46,14 +46,20 @@ old = """    private void startMedia3FromFullscreenButton() {
 """
 new = r'''    private void startMedia3FromFullscreenButton() {
         if (nativePlayerLaunching || vkFullscreenHandoffPending) return;
-        if (web == null) { startOkRuExtractorOrFallback(); return; }
+        if (web == null) { startGenericFullscreenHandoff(); return; }
         final String probe = "(function(){try{var hs=['vk.com','vk.ru','vkvideo.ru'];function isVk(u){try{var h=new URL(u,location.href).hostname.toLowerCase();return hs.some(function(x){return h===x||h.endsWith('.'+x);});}catch(e){return false;}}if(isVk(location.href))return 'vk';var fs=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){return isVk(f.src||f.getAttribute('src')||'');});return fs.length?'vk':'other';}catch(e){return 'other';}})()";
         web.evaluateJavascript(probe, value -> {
             if (isFinishing() || isDestroyed()) return;
             String provider = "other";
             try { Object d = new org.json.JSONTokener(value == null ? "\"other\"" : value).nextValue(); if (d instanceof String) provider = (String)d; } catch (Exception ignored) { }
-            if ("vk".equals(provider)) startVkFullscreenHandoff(); else startOkRuExtractorOrFallback();
+            if ("vk".equals(provider)) startVkFullscreenHandoff(); else startGenericFullscreenHandoff();
         });
+    }
+
+    private void startGenericFullscreenHandoff() {
+        mxOfferTriggered = false;
+        synchronized (mediaCaptureLock) { capturedMediaMimeType = null; }
+        startOkRuExtractorOrFallback();
     }
 
     private void startVkFullscreenHandoff() {
@@ -130,7 +136,8 @@ once("""            nativePlayerLaunching = true;
             vkFullscreenHandoffPending = false;
             lastNativePlayerLaunchAt = now;""", "clear pending after launch")
 
-checks = ["private void startVkFullscreenHandoff()", "VK handoff waiting for fresh selected-frame video/audio pair",
+checks = ["private void startVkFullscreenHandoff()",
+          "private void startGenericFullscreenHandoff()", "VK handoff waiting for fresh selected-frame video/audio pair",
           "Fresh selected-frame handshake accepted; arming Media3 capture", "handoffToken:activeHandoffToken",
           "__rufilmVkRescan", "private volatile String mediaCaptureCurrentPageUrl = null;",
           "String page = mediaCaptureCurrentPageUrl;", "String activePage = mediaCaptureCurrentPageUrl;",
