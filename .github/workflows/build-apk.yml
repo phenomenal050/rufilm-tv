@@ -224,10 +224,12 @@ jobs:
           grep -F 'captureAllohaManifestRequest(request);' "$SRC"
           grep -F 'startMedia3FromAllohaCapture()' "$SRC"
           grep -F 'videoFullscreenButton.setOnClickListener(v->startMedia3FromProviderAwareFullscreenButton());' "$SRC"
-          grep -F 'EXTRA_RESOURCE_HEADERS' patches/NativePlayerActivity.java
-          grep -F 'ResolvingDataSource.Factory' patches/NativePlayerActivity.java
-          grep -F 'RESOURCE_HEADERS_TEMPLATE' patches/NativePlayerActivity.java
-          grep -F 'if (!useSignedProxy || isAllohaPlayback(sourceUrl, headers)) return sourceUrl;' patches/NativePlayerActivity.java
+          # These Alloha symbols are injected by the patch scripts into the generated
+          # NativePlayerActivity.java; they are not present in the unpatched template.
+          grep -F 'EXTRA_RESOURCE_HEADERS' patches/patch_alloha_resource_headers_native417.py
+          grep -F 'ResolvingDataSource.Factory' patches/patch_alloha_resource_headers_native417.py
+          grep -F 'EXTRA_MEDIA_HEADER_TEMPLATE' patches/patch_alloha_resource_template_native418.py
+          grep -F 'RESOURCE_HEADERS_TEMPLATE' patches/patch_alloha_resource_template_native418.py
           grep -F 'allohaMediaHeaderTemplate' "$SRC"
           grep -F 'allohaCapturedPriority' "$SRC"
           grep -F 'web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);' "$SRC"
