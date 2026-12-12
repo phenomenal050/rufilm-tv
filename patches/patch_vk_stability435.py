@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build435: reduce VK selected-frame bridge churn and make same-episode audio fallback CDN-safe."""
 from pathlib import Path
+import re
 
 MAIN = Path("rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java")
 PLAYER = Path("rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java")
