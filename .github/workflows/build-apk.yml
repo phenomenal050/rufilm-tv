@@ -1,10 +1,10 @@
-name: RuFilmTV 4.0.0 Build431 VK episode resource classification
+name: RuFilmTV 4.0.0 Build434 VK track role validation
 # Build workflow — persistent release signing is mandatory
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431', 'experiment/stable400-vk-episode432', 'experiment/stable400-vk-episode433']
+    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431', 'experiment/stable400-vk-episode432', 'experiment/stable400-vk-episode433', 'experiment/stable400-vk-audio434']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -123,6 +123,7 @@ jobs:
           python3 patches/patch_vk_audio429.py
           python3 patches/patch_vk_stream_diag430.py
           python3 patches/patch_vk_capture_diag431.py
+          python3 patches/patch_vk_track_validation434.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -175,7 +176,13 @@ jobs:
           grep -F 'private void startGenericFullscreenHandoff()' "$SRC/MainActivity.java"
           grep -F 'Fresh selected-frame handshake accepted; arming Media3 capture' "$SRC/MainActivity.java"
           grep -F 'Ignored secondary JS audio type=' "$SRC/MainActivity.java"
-          # VK audio/video are separate WebM streams; keep the OK.ru MP4 path unchanged.
+          # Confirm that VK role validation is isolated and legacy provider handling is retained.
+          grep -F 'capturedVkAlternateAudioUrl = null;' "$SRC/MainActivity.java"
+          grep -F 'EXTRA_VK_TRACK_VALIDATION, vkTrackValidation' "$SRC/MainActivity.java"
+          grep -F 'EXTRA_VK_ALTERNATE_AUDIO_URL, alternateAudioUrl' "$SRC/MainActivity.java"
+          grep -F 'new FilteringMediaSource(factory.createMediaSource(audio), C.TRACK_TYPE_AUDIO)' "$SRC/NativePlayerActivity.java"
+          grep -F 'sameVkEpisodeAlternate(rawUrl, audioRawUrl, vkAlternateUrl)' "$SRC/NativePlayerActivity.java"
+          grep -F 'VK primary has no audio; validating same-episode alternate' "$SRC/NativePlayerActivity.java"
           grep -F 'EXTRA_VK_WEBM_PAIR, vkWebmPair' "$SRC/MainActivity.java"
           grep -F 'getBooleanExtra(EXTRA_VK_WEBM_PAIR, false)' "$SRC/NativePlayerActivity.java"
           grep -F 'videoItemBuilder.setMimeType("video/webm")' "$SRC/NativePlayerActivity.java"
