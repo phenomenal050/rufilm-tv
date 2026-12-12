@@ -277,10 +277,6 @@ factoryOld = """        currentHeaders.putAll(headers);
         DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(
             new DefaultDataSource.Factory(this, httpFactory));"""
 factoryNew = """        boolean allohaPlayback = isAllohaPlayback(rawUrl, headers);
-        if (allohaPlayback) {
-            removeAllohaHeaderIgnoreCase(headers, "Accepts-Controls");
-            removeAllohaHeaderIgnoreCase(headers, "Authorizations");
-        }
         currentHeaders.putAll(headers);
         currentHeaders.put("User-Agent", effectiveUa);
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
@@ -292,6 +288,9 @@ factoryNew = """        boolean allohaPlayback = isAllohaPlayback(rawUrl, header
         DefaultDataSource.Factory upstreamFactory = new DefaultDataSource.Factory(this, httpFactory);
         ResolvingDataSource.Factory resolvingFactory = new ResolvingDataSource.Factory(
             upstreamFactory, dataSpec -> {
+                // Exact 4.0.0 test422 behavior: Alloha uses the direct URL and
+                // default captured headers; do not rewrite individual requests.
+                if (allohaPlayback) return dataSpec;
                 String path = dataSpec.uri.getPath();
                 HashMap<String, String> exact = currentResourceHeaders.get(path);
                 String host = dataSpec.uri.getHost();
@@ -322,8 +321,14 @@ factoryNew = """        boolean allohaPlayback = isAllohaPlayback(rawUrl, header
                     " authorizations=" + hasAllohaHeader(exact, "Authorizations"));
                 return dataSpec.buildUpon().setHttpRequestHeaders(merged).build();
             });
-        DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(resolvingFactory);"""
+        DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(
+            allohaPlayback ? upstreamFactory : resolvingFactory);"""
 p = once(p, factoryOld, factoryNew, "Media3 resolving data source")
+
+p = once(p,
+    "            String playbackUrl = (renPublicMp4) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);",
+    "            // Alloha must never enter LocalStreamProxy: test422 used the original URL directly.\n            String playbackUrl = (renPublicMp4 || allohaPlayback) ? rawUrl :\n                createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);\n            android.util.Log.i(\"RuFilmTV-DIAG\", \"NATIVE_ALLOHA_ROUTE=\" +\n                (allohaPlayback ? \"DIRECT_TEST422\" : \"STANDARD\"));",
+    "force Alloha direct URL instead of local proxy")
 
 extraHelpers = r'''
     private static boolean isNativeAllohaMediaHost(String host) {
@@ -361,4 +366,4 @@ p = once(p, "    private boolean hasVideoTracks() {",
     "Alloha Media3 helpers")
 
 player.write_text(p, encoding="utf-8")
-print("Build369 Alloha port: exact resource headers, same-host media template fallback, manifest priority and episode-state reset installed; generic provider handoff preserved.")
+print("Build370 Alloha: exact test422 direct Media3 transport; no LocalStreamProxy or resource-header rewrite; other provider paths preserved.")
