@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'experiment/native-alloha-434-port-374', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -157,6 +157,10 @@ jobs:
           grep -F 'boolean vkTypeZeroAudio = "VK".equalsIgnoreCase(nativeSelectedProvider) && "0".equals(type);' patches/patch_player.py
           grep -F '(vkRequest && "0".equals(type))' patches/patch_player.py
           grep -F 'boolean vkTypeZeroAudio = vkReferer && "0".equals(type);' patches/LocalStreamProxy.java
+          grep -F 'beginSession(headers);' patches/LocalStreamProxy.java
+          grep -F 'startPair(String videoUrl, String audioUrl' patches/LocalStreamProxy.java
+          grep -F 'LocalStreamProxy.startPair(rawUrl, audioRawUrl, headers)' patches/NativePlayerActivity.java
+          grep -F 'NATIVE_ALLOHA_ROUTE=' patches/NativePlayerActivity.java
           grep -F 'videoItemBuilder.setMimeType("video/mp4");' patches/NativePlayerActivity.java
           grep -F 'audioItemBuilder.setMimeType("audio/mp4");' patches/NativePlayerActivity.java
           grep -F 'MediaItem video = new MediaItem.Builder().setUri(Uri.parse(v)).build();' patches/NativePlayerActivity.java
