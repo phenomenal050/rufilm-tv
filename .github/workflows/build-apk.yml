@@ -300,12 +300,13 @@ jobs:
               if m:
                   assert "FAILED" not in line and (m.group(2) or m.group(1)) == "1.11.1", line
           PY
-      - name: Build APK with persistent signing key
+      - name: Build APK with configured signing (debug-only for CI validation)
         working-directory: rufilm-tv-2.9
         run: gradle --no-daemon assembleDebug
       - name: Verify APK package metadata, signing and SHA-256
         run: |
           set -euo pipefail
+          ALLOHA_SIGNING_READY="${ALLOHA_SIGNING_READY:-false}"
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='$APP_ID' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           if [[ "$APP_ID" == "tv.rufilm.native.alloha" ]]; then
