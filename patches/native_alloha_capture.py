@@ -75,6 +75,17 @@ helpers = r'''
             allohaMediaHeaderHost = "";
             allohaCapturedAt = 0L;
         }
+        synchronized (mediaCaptureLock) {
+            if (isAllohaManifestUrl(capturedMediaUrl)) {
+                capturedMediaUrl = null;
+                capturedMediaReferer = null;
+                capturedMediaUserAgent = null;
+                capturedMediaHeaders.clear();
+                capturedMediaMimeType = null;
+                capturedMediaAt = 0L;
+                capturedMediaPriority = 0;
+            }
+        }
     }
 
     // Passive observation only: the original WebView request and response are untouched.
@@ -162,6 +173,11 @@ helpers = r'''
                     }
                     allohaCapturedAt = System.currentTimeMillis();
                 }
+            }
+        }
+        if (media) {
+            synchronized (mediaCaptureLock) {
+                if (isAllohaManifestUrl(capturedMediaUrl)) capturedMediaAt = System.currentTimeMillis();
             }
         }
         if (manifest) {
