@@ -27,7 +27,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tv.rufilm.native"
+        applicationId = "tv.rufilm.native43151"
         minSdk = 23
         targetSdk = 28
         versionCode = 368
