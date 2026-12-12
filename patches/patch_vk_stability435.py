@@ -32,10 +32,11 @@ new_mark = (
     "if(!bufferedScanned){bufferedScanned=true;"
     "try{performance.getEntriesByType('resource').slice(-48).forEach(function(x){candidate(x.name,'buffered-resource');});}catch(e){}}}"
 )
-mark_pattern = re.compile(r"function mark\\(token\\)\\{.*?catch\\(e\\)\\{\\}\\}", re.DOTALL)
-s, mark_count = mark_pattern.subn(new_mark, s, count=1)
-if mark_count != 1:
-    raise SystemExit(f"Build435 VK mark/rescan: expected one function, found {mark_count}")
+mark_start = s.find("function mark(token){")
+mark_end = s.find("function isMedia(u){", mark_start)
+if mark_start < 0 or mark_end < 0:
+    raise SystemExit("Build435 VK mark/rescan: function boundaries not found")
+s = s[:mark_start] + new_mark + r"\\n" + s[mark_end:]
 s = replace_once(s, "if(sentCount>=80)return;", "if(sentCount>=48)return;", "VK bridge message cap")
 s = replace_once(
     s,
