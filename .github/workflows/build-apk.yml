@@ -243,6 +243,8 @@ jobs:
           PLAYER="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java"
           grep -F 'captureAllohaResourceRequest(request);' "$SRC"
           grep -F 'allohaResourceHeaders.clear();' "$SRC"
+          grep -F 'allohaResourceHeaders.put(path, transportHeaders);' "$SRC"
+          grep -F 'private HashMap<String, String> allohaTransportHeaders' "$SRC"
           grep -F 'candidatePriority >= allohaCapturedPriority' "$SRC"
           grep -F 'allohaCapturedPriority = 0;' "$SRC"
           grep -F 'EXTRA_RESOURCE_HEADERS' "$PLAYER"
