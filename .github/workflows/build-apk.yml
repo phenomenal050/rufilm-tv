@@ -124,6 +124,7 @@ jobs:
           python3 patches/native_tv_topbar.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/launcher_appearance.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/native_vk_readiness.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_alloha_capture.py
           python3 patches/gallery_luxe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_luxe_refine.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/diagnostics_menu.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
@@ -216,6 +217,14 @@ jobs:
           grep -F 'vkEpisodeCaption(f)' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
+          grep -F 'captureAllohaResourceRequest(request);' "$SRC"
+          grep -F 'HLS manifest selected' "$SRC"
+          grep -F 'allohaResourceHeaders.clear();' "$SRC"
+          grep -F 'EXTRA_RESOURCE_HEADERS' patches/NativePlayerActivity.java
+          grep -F 'createPlaybackDataSourceFactory' patches/NativePlayerActivity.java
+          grep -F 'new ResolvingDataSource.Factory' patches/NativePlayerActivity.java
+          grep -F 'mediaHeaderTemplate' patches/NativePlayerActivity.java
+          grep -F 'userplay.live' patches/NativePlayerActivity.java
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
