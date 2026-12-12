@@ -33,8 +33,8 @@ for source in ("url", "rawUrl"):
 ''' + old
     once(old, new, "retain alternate " + source)
 
-once("final String url, referer, userAgent, audioUrl;",
-     "final String url, referer, userAgent, audioUrl, alternateAudioUrl;", "handoff declaration")
+once("final String url, referer, userAgent, audioUrl, mimeType;",
+     "final String url, referer, userAgent, audioUrl, mimeType, alternateAudioUrl;", "handoff declaration")
 once('''            referer = capturedMediaReferer;
             userAgent = capturedMediaUserAgent;''',
      '''            referer = capturedMediaReferer;
