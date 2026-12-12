@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'experiment/native-alloha-434-port-374', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'experiment/native-alloha-434-port-374', 'experiment/native-alloha-434-port-375', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -127,6 +127,13 @@ jobs:
           python3 patches/gallery_luxe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_luxe_refine.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/diagnostics_menu.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          # Port the complete Build434 Alloha HLS handoff: direct Media3 URL plus request-scoped headers.
+          python3 patches/route_alloha_direct_native414.py
+          python3 patches/add_alloha_capture_native414.py
+          python3 patches/patch_alloha_resource_headers_native417.py
+          python3 patches/patch_alloha_resource_template_native418.py
+          python3 patches/patch_alloha_episode_switch_native420.py
+          python3 patches/patch_fullscreen_provider_dispatch_native421.py
       - name: Remove obsolete offline codec diagnostic assets
         run: rm -rf rufilm-tv-2.9/app/src/main/assets/rf-codec-test
       - name: Prepare pinned independent Opus decoder
@@ -220,6 +227,15 @@ jobs:
           grep -F 'vkEpisodeCaption(f)' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
+          grep -F 'captureAllohaManifestRequest(request);' "$SRC"
+          grep -F 'startMedia3FromAllohaCapture()' "$SRC"
+          grep -F 'videoFullscreenButton.setOnClickListener(v->startMedia3FromProviderAwareFullscreenButton());' "$SRC"
+          grep -F 'EXTRA_RESOURCE_HEADERS' patches/NativePlayerActivity.java
+          grep -F 'ResolvingDataSource.Factory' patches/NativePlayerActivity.java
+          grep -F 'RESOURCE_HEADERS_TEMPLATE' patches/NativePlayerActivity.java
+          grep -F 'if (!useSignedProxy || isAllohaPlayback(sourceUrl, headers)) return sourceUrl;' patches/NativePlayerActivity.java
+          grep -F 'allohaMediaHeaderTemplate' "$SRC"
+          grep -F 'allohaCapturedPriority' "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
