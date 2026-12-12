@@ -246,6 +246,7 @@ jobs:
           grep -F 'candidatePriority >= allohaCapturedPriority' "$SRC"
           grep -F 'allohaCapturedPriority = 0;' "$SRC"
           grep -F 'EXTRA_RESOURCE_HEADERS' "$PLAYER"
+          grep -F 'EXTRA_MIME_TYPE, androidx.media3.common.MimeTypes.APPLICATION_M3U8' "$SRC"
           grep -F 'createPlaybackDataSourceFactory' "$PLAYER"
           grep -F 'new ResolvingDataSource.Factory' "$PLAYER"
           grep -F 'mediaHeaderTemplate' "$PLAYER"
@@ -310,6 +311,11 @@ jobs:
           fi
           python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); assert all("lib/"+abi+"/libopusV2JNI.so" in names for abi in ("armeabi-v7a","arm64-v8a","x86","x86_64")), "Missing Opus decoder ABI"' "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/.*SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [[ "$APP_ID" == "tv.rufilm.native.alloha" && "$CERT_SHA" != "4f8383c63dc20649a5849f401dbf2cfc0b2b2b95cafb524229d1881a5bbf7584" ]]; then
+            echo "::error::Alloha APK is not signed with the dedicated Alloha certificate."
+            exit 1
+          fi
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
