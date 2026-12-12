@@ -52,7 +52,7 @@ helpers = r'''
         try {
             Uri u = Uri.parse(value);
             String path = u.getPath();
-            return "https".equalsIgnoreCase(u.getScheme()) && isAllohaHost(u.getHost()) &&
+            return isAllohaHost(u.getHost()) &&
                    path != null && path.toLowerCase(Locale.ROOT).endsWith(".m3u8");
         } catch (Exception ignored) { return false; }
     }
@@ -92,7 +92,7 @@ helpers = r'''
 
     // Passive observation only: the original WebView request and response are untouched.
     private void captureAllohaResourceRequest(WebResourceRequest request) {
-        if (request == null || request.getUrl() == null ||
+        if (request == null || request.isForMainFrame() || request.getUrl() == null ||
                 !"GET".equalsIgnoreCase(request.getMethod())) return;
         Uri uri = request.getUrl();
         if (!isAllohaHost(uri.getHost())) return;
