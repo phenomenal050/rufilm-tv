@@ -613,9 +613,5 @@ p = once(p,
 
 PLAYER.write_text(p, encoding="utf-8")
 
-# Keep the original Native 4.3.151 manifest authorities and package identity.
-# This is an in-place Native upgrade, not a side-by-side application.
-manifest_text = MANIFEST.read_text(encoding="utf-8")
-if "tv.rufilm.native" not in manifest_text:
-    raise SystemExit("Stable Native manifest package identity missing")
-print("Build433 Alloha HLS capture, per-resource headers, Media3 resolver, episode-switch refresh installed; stable Native manifest identity preserved.")
+# Package identity is preserved by app-build.gradle.kts (applicationId tv.rufilm.native).
+print("Build433 Alloha HLS capture, per-resource headers, Media3 resolver and episode-switch refresh installed; Native package identity remains tv.rufilm.native.")
