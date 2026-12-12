@@ -64,6 +64,25 @@ helpers = r'''
         return null;
     }
 
+    private HashMap<String, String> allohaTransportHeaders(Map<String, String> source) {
+        HashMap<String, String> out = new HashMap<>();
+        if (source == null) return out;
+        for (Map.Entry<String, String> entry : source.entrySet()) {
+            String key = entry.getKey();
+            String value = entry.getValue();
+            if (key == null || value == null) continue;
+            String lower = key.toLowerCase(Locale.ROOT);
+            if (lower.equals("accept") || lower.equals("accepts-controls") ||
+                lower.equals("authorizations") || lower.equals("origin") ||
+                lower.equals("referer") || lower.equals("user-agent") ||
+                lower.equals("range") || lower.equals("cache-control") ||
+                lower.equals("pragma") || lower.equals("accept-language")) {
+                out.put(key, value);
+            }
+        }
+        return out;
+    }
+
     private void resetAllohaCaptureForPage(String pageUrl) {
         allohaCurrentPageUrl = pageUrl == null ? "" : pageUrl;
         synchronized (allohaCaptureLock) {
@@ -148,11 +167,14 @@ helpers = r'''
         if (ua == null || ua.isEmpty()) ua = cachedWebViewUserAgent;
         if (ua != null && !ua.isEmpty()) headers.put("User-Agent", ua);
 
+        HashMap<String, String> transportHeaders = allohaTransportHeaders(headers);
         boolean accepted = false;
         boolean changed = false;
         int candidatePriority = manifest ?
             (lower.endsWith("/master.m3u8") || lower.equals("master.m3u8") ? 2 : 1) : 0;
         synchronized (allohaCaptureLock) {
+            // Preserve exact request headers for master/child playlists and each media URL.
+            allohaResourceHeaders.put(path, transportHeaders);
             if (manifest) {
                 boolean manifestChanged = allohaCapturedUrl == null || !raw.equals(allohaCapturedUrl);
                 if (allohaCapturedUrl == null || candidatePriority >= allohaCapturedPriority) {
@@ -161,6 +183,7 @@ helpers = r'''
                         allohaMediaHeaderTemplate.clear();
                         allohaMediaHeaderHost = "";
                     }
+                    allohaResourceHeaders.put(path, transportHeaders);
                     allohaCapturedUrl = raw;
                     allohaCapturedReferer = referer;
                     allohaCapturedUserAgent = ua;
@@ -173,15 +196,14 @@ helpers = r'''
             } else if (allohaCapturedUrl != null) {
                 String capturedHost = Uri.parse(allohaCapturedUrl).getHost();
                 if (capturedHost != null && capturedHost.equalsIgnoreCase(uri.getHost())) {
-                    allohaResourceHeaders.put(path, new HashMap<>(headers));
-                    String authorizations = allohaHeader(headers, "Authorizations");
-                    String controls = allohaHeader(headers, "Accepts-Controls");
-                    if (authorizations != null && !authorizations.isEmpty() &&
+                    String authorizations = allohaHeader(transportHeaders, "Authorizations");
+                    String controls = allohaHeader(transportHeaders, "Accepts-Controls");
+                    if (media && authorizations != null && !authorizations.isEmpty() &&
                             controls != null && !controls.isEmpty()) {
-                        allohaMediaHeaderTemplate = new HashMap<>(headers);
+                        allohaMediaHeaderTemplate = new HashMap<>(transportHeaders);
                         allohaMediaHeaderHost = uri.getHost();
                     }
-                    allohaCapturedAt = System.currentTimeMillis();
+                    if (media) allohaCapturedAt = System.currentTimeMillis();
                 }
             }
         }
