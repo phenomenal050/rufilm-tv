@@ -4,7 +4,7 @@ name: RuFilmTV 4.0.0 Build434 VK track role validation
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431', 'experiment/stable400-vk-episode432', 'experiment/stable400-vk-episode433', 'experiment/stable400-vk-audio434']
+    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431', 'experiment/stable400-vk-episode432', 'experiment/stable400-vk-episode433', 'experiment/stable400-vk-audio434', 'experiment/build434-sidecar']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -45,26 +45,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Configure persistent signing key (required)
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Create separate Build434 sidecar signing key
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Persistent Android signing secrets are missing. Refusing to create an APK with a temporary debug key."
-            exit 1
-          fi
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/rufilm-release.jks"
-          test -s "$RUNNER_TEMP/rufilm-release.jks"
-          keytool -list -v -keystore "$RUNNER_TEMP/rufilm-release.jks" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-release.jks" >> "$GITHUB_ENV"
-          echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          echo "Persistent RuFilmTV signing key loaded and validated."
+          STORE_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -noprompt -v \
+            -keystore "$RUNNER_TEMP/rufilm-build434-sidecar.jks" \
+            -storetype JKS -storepass "$STORE_PASS" -keypass "$STORE_PASS" \
+            -alias rufilm434sidecar -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=RuFilmTV Build434 Sidecar, OU=Test, O=RuFilmTV, C=KZ"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-build434-sidecar.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=rufilm434sidecar" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
+          echo "Dedicated sidecar signing key generated."
       - name: Install RuFilmTV branding and Android TV assets
         run: |
           python3 -m pip install --quiet pillow cairosvg
@@ -220,7 +214,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.app' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.app.build434' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
@@ -239,7 +233,7 @@ jobs:
           cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "direct-release/$APK_NAME"
           cd direct-release
           sha256sum "$APK_NAME" > "$APK_NAME.sha256"
-          gh release create "v${APP_VERSION_NAME}" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV ${APP_VERSION_NAME}" --notes "Signed RuFilmTV APK. Package: tv.rufilm.app. Version code: ${APP_VERSION_CODE}. Download the .apk asset directly; no ZIP extraction required. SHA-256 checksum is provided as a separate asset." --prerelease
+          gh release create "v${APP_VERSION_NAME}" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV ${APP_VERSION_NAME}" --notes "Signed RuFilmTV APK. Package: tv.rufilm.app.build434. Version code: ${APP_VERSION_CODE}. Download the .apk asset directly; no ZIP extraction required. SHA-256 checksum is provided as a separate asset." --prerelease
       - name: Publish audio and decoder diagnostics Build412
         if: github.ref == 'refs/heads/experiment/media3-audio-decoders412'
         env:
