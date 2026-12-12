@@ -74,6 +74,25 @@ p = once(p, fallback_anchor, fallback_block + fallback_anchor, "capture master f
 
 old_resolver = """                String path = dataSpec.uri.getPath();
                 HashMap<String, String> exact = currentResourceHeaders.get(path);
+                String host = dataSpec.uri.getHost();
+                boolean knownAllohaHost = host != null &&
+                    (host.equals("userplay.live") || host.endsWith(".userplay.live") ||
+                     host.equals("stravers.live") || host.endsWith(".stravers.live"));
+                boolean isMediaResource = path != null &&
+                    (path.endsWith(".m4s") || path.endsWith(".mp4"));
+                boolean sameCapturedHost = mediaHeaderHost.isEmpty() ||
+                    (host != null && mediaHeaderHost.equalsIgnoreCase(host));
+                boolean templateFallback = isMediaResource && knownAllohaHost &&
+                    sameCapturedHost &&
+                    hasHeader(mediaHeaderTemplate, "Accepts-Controls") &&
+                    hasHeader(mediaHeaderTemplate, "Authorizations") &&
+                    (!hasHeader(exact, "Accepts-Controls") ||
+                     !hasHeader(exact, "Authorizations"));
+                if (templateFallback) {
+                    HashMap<String, String> combined = new HashMap<>(mediaHeaderTemplate);
+                    if (exact != null) combined.putAll(exact);
+                    exact = combined;
+                }
                 if (exact == null || exact.isEmpty()) {
                     android.util.Log.w("RuFilmTV-Media3HTTP", "RESOURCE_HEADERS_MISS file=" +
                         safeMediaFile(dataSpec.uri));
@@ -82,8 +101,9 @@ old_resolver = """                String path = dataSpec.uri.getPath();
                 HashMap<String, String> merged = new HashMap<>();
                 if (dataSpec.httpRequestHeaders != null) merged.putAll(dataSpec.httpRequestHeaders);
                 merged.putAll(exact);
-                android.util.Log.i("RuFilmTV-Media3HTTP", "RESOURCE_HEADERS_MATCH file=" +
-                    safeMediaFile(dataSpec.uri) + " acceptsControls=" +
+                android.util.Log.i("RuFilmTV-Media3HTTP",
+                    (templateFallback ? "RESOURCE_HEADERS_TEMPLATE" : "RESOURCE_HEADERS_MATCH") +
+                    " file=" + safeMediaFile(dataSpec.uri) + " acceptsControls=" +
                     hasHeader(exact, "Accepts-Controls") + " authorizations=" +
                     hasHeader(exact, "Authorizations"));
                 return dataSpec.buildUpon().setHttpRequestHeaders(merged).build();"""
@@ -100,6 +120,25 @@ new_resolver = """                String path = dataSpec.uri.getPath();
                             break;
                         }
                     }
+                }
+                String host = dataSpec.uri.getHost();
+                boolean knownAllohaHost = host != null &&
+                    (host.equals("userplay.live") || host.endsWith(".userplay.live") ||
+                     host.equals("stravers.live") || host.endsWith(".stravers.live"));
+                boolean isMediaResource = path != null &&
+                    (path.endsWith(".m4s") || path.endsWith(".mp4"));
+                boolean sameCapturedHost = mediaHeaderHost.isEmpty() ||
+                    (host != null && mediaHeaderHost.equalsIgnoreCase(host));
+                boolean templateFallback = isMediaResource && knownAllohaHost &&
+                    sameCapturedHost &&
+                    hasHeader(mediaHeaderTemplate, "Accepts-Controls") &&
+                    hasHeader(mediaHeaderTemplate, "Authorizations") &&
+                    (!hasHeader(exact, "Accepts-Controls") ||
+                     !hasHeader(exact, "Authorizations"));
+                if (templateFallback) {
+                    HashMap<String, String> combined = new HashMap<>(mediaHeaderTemplate);
+                    if (exact != null) combined.putAll(exact);
+                    exact = combined;
                 }
                 boolean masterFallback = false;
                 String lowerPath = path == null ? "" : path.toLowerCase(Locale.ROOT);
@@ -119,11 +158,13 @@ new_resolver = """                String path = dataSpec.uri.getPath();
                 merged.putAll(exact);
                 android.util.Log.i("RuFilmTV-Media3HTTP",
                     (masterFallback ? "RESOURCE_HEADERS_MASTER_FALLBACK" :
+                     templateFallback ? "RESOURCE_HEADERS_TEMPLATE" :
                      normalizedMatch ? "RESOURCE_HEADERS_NORMALIZED_MATCH" : "RESOURCE_HEADERS_MATCH") +
                     " file=" + safeMediaFile(dataSpec.uri) + " acceptsControls=" +
                     hasHeader(exact, "Accepts-Controls") + " authorizations=" +
                     hasHeader(exact, "Authorizations"));
                 return dataSpec.buildUpon().setHttpRequestHeaders(merged).build();"""
+
 p = once(p, old_resolver, new_resolver, "robust resource header resolution")
 player.write_text(p, encoding="utf-8")
 print("Build379: authenticated repeated master request refreshes the selected manifest; Media3 logs safe handoff counts and resolves normalized resource paths with a master-playlist-only fallback.")
