@@ -269,7 +269,6 @@ jobs:
           echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
           echo "ALLOHA_SIGNING_READY=true" >> "$GITHUB_ENV"
           echo "Dedicated Alloha Native signing key loaded and validated."
-
       - name: Resolve app version
         run: |
           set -euo pipefail
