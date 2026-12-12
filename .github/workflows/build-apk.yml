@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'experiment/media3-alloha-direct-test422-370', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'experiment/media3-alloha-build434-371', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -54,7 +54,7 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Align Android Gradle plugin for compileSdk 36 (isolated Media3 experiment)
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-direct-test422-370'
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-build434-371'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -222,6 +222,9 @@ jobs:
           grep -F 'ALLOHA_RESOURCE_HEADERS_MATCH' rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
           grep -F 'ALLOHA_RESOURCE_HEADERS_TEMPLATE' rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
           grep -F 'NATIVE_ALLOHA_ROUTE=' rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
+          grep -F 'BUILD434_LOCAL_PROXY' rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
+          grep -F 'beginSession(headers);' patches/LocalStreamProxy.java
+          grep -F 'startPair(String videoUrl, String audioUrl' patches/LocalStreamProxy.java
           grep -F 'allohaPlayback ? upstreamFactory : resolvingFactory' patches/patch_native_alloha_resources.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
@@ -240,7 +243,7 @@ jobs:
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "APK_ARTIFACT_NAME=RuFilmTV-Native-$VERSION_NAME-APK" >> "$GITHUB_ENV"
       - name: Verify resolved Media3 runtime dependencies
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-direct-test422-370'
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-build434-371'
         working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
@@ -275,7 +278,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish Native test build to the in-app updater
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1' && github.ref != 'refs/heads/experiment/media3-alloha-direct-test422-370'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1' && github.ref != 'refs/heads/experiment/media3-alloha-build434-371'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -317,7 +320,7 @@ jobs:
           echo "Updated the direct pointer used by the in-app test updater."
 
       - name: Publish isolated Media3 1.11.1 experiment
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-direct-test422-370')
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-build434-371')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -333,7 +336,7 @@ jobs:
           gh release create "$RELEASE_TAG" "$RELEASE_NAME" "$RELEASE_NAME.sha256" --title "RuFilmTV Media3 1.11.1 (build ${APP_VERSION_CODE})" --notes "Media3 test build; publication to native test channel follows verification." --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
 
       - name: Promote successful Media3 build to native test channel
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-direct-test422-370')
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-build434-371')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
