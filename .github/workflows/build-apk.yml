@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'experiment/native-alloha-433', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -76,10 +76,10 @@ jobs:
           PY
       - name: Configure persistent signing key (required)
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_NATIVE_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_NATIVE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ github.ref == 'refs/heads/experiment/native-alloha-433' && secrets.ANDROID_ALLOHA_SIGNING_KEYSTORE_BASE64 || secrets.ANDROID_NATIVE_SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/experiment/native-alloha-433' && secrets.ANDROID_ALLOHA_KEYSTORE_PASSWORD || secrets.ANDROID_NATIVE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ github.ref == 'refs/heads/experiment/native-alloha-433' && secrets.ANDROID_ALLOHA_KEY_ALIAS || secrets.ANDROID_NATIVE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ github.ref == 'refs/heads/experiment/native-alloha-433' && secrets.ANDROID_ALLOHA_KEY_PASSWORD || secrets.ANDROID_NATIVE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
@@ -231,6 +231,9 @@ jobs:
           test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
           echo "APP_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          APP_ID="$(sed -n 's/^[[:space:]]*applicationId = "\([^"]*\)".*/\1/p' patches/app-build.gradle.kts | head -n 1)"
+          test -n "$APP_ID"
+          echo "APP_ID=$APP_ID" >> "$GITHUB_ENV"
           echo "APK_ARTIFACT_NAME=RuFilmTV-Native-$VERSION_NAME-APK" >> "$GITHUB_ENV"
       - name: Verify resolved Media3 runtime dependencies
         if: github.ref == 'refs/heads/experiment/media3-1.11.1'
@@ -257,7 +260,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.native' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='$APP_ID' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); assert all("lib/"+abi+"/libopusV2JNI.so" in names for abi in ("armeabi-v7a","arm64-v8a","x86","x86_64")), "Missing Opus decoder ABI"' "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
