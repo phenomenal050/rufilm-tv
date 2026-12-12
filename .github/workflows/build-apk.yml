@@ -135,6 +135,7 @@ jobs:
           python3 patches/patch_alloha_resource_headers_native417.py
           python3 patches/patch_alloha_resource_template_native418.py
           python3 patches/patch_alloha_episode_switch_native420.py
+          python3 patches/patch_alloha_authenticated_master_native422.py
           python3 patches/patch_fullscreen_provider_dispatch_native421.py
       - name: Remove obsolete offline codec diagnostic assets
         run: rm -rf rufilm-tv-2.9/app/src/main/assets/rf-codec-test
