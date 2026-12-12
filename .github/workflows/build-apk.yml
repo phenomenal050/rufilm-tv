@@ -74,26 +74,26 @@ jobs:
           if not count:
               raise SystemExit("Android Gradle plugin declaration not found; inspect project layout")
           PY
-      - name: Configure persistent signing key (required)
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_NATIVE_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_NATIVE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEY_PASSWORD }}
+      - name: Generate a unique signing key for this Native test build
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Persistent Android signing secrets are missing. Refusing to create an APK with a temporary debug key."
-            exit 1
-          fi
-          printf '%s\n' "$KEYSTORE_B64" | sed '/^-----/d' | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/rufilm-native.jks"
-          test -s "$RUNNER_TEMP/rufilm-native.jks"
-          keytool -list -v -keystore "$RUNNER_TEMP/rufilm-native.jks" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          echo "ANDROID_NATIVE_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-native.jks" >> "$GITHUB_ENV"
-          echo "ANDROID_NATIVE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          STORE_PASS="$(openssl rand -hex 32)"
+          KEY_ALIAS="rufilm-native-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          KEYSTORE="$RUNNER_TEMP/rufilm-native-${GITHUB_RUN_ID}.jks"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storetype JKS \
+            -storepass "$STORE_PASS" \
+            -keypass "$STORE_PASS" \
+            -alias "$KEY_ALIAS" \
+            -keyalg RSA -keysize 3072 -validity 30 \
+            -dname "CN=RuFilmTV Native Test ${GITHUB_RUN_ID}, OU=Automated Test, O=RuFilmTV, C=KZ"
+          echo "ANDROID_NATIVE_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEYSTORE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
           echo "ANDROID_NATIVE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          echo "Dedicated RuFilmTV Native signing key loaded and validated."
+          echo "ANDROID_NATIVE_KEY_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
+          echo "Generated a fresh, one-build-only Native signing certificate."
+          keytool -list -v -keystore "$KEYSTORE" -storetype JKS -storepass "$STORE_PASS" -alias "$KEY_ALIAS" | grep -E 'SHA256:|SHA-256:'
       - name: Install RuFilmTV branding and Android TV assets
         run: |
           python3 -m pip install --quiet pillow cairosvg
