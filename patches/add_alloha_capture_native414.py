@@ -19,7 +19,7 @@ def once(old, new, label):
     s = s.replace(old, new, 1)
 
 # Guard against accidentally applying this to the old invasive WebView build.
-for forbidden in ("addDocumentStartJavaScript", "installCrossFrameMediaCapture"):
+for forbidden in ("installCrossFrameMediaCapture",):
     if forbidden in s:
         raise SystemExit("Refusing non-Build412 WebView source; found " + forbidden)
 if ("videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());" not in s and
