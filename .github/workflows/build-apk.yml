@@ -238,7 +238,7 @@ jobs:
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "APK_ARTIFACT_NAME=RuFilmTV-Native-$VERSION_NAME-APK" >> "$GITHUB_ENV"
       - name: Verify resolved Media3 runtime dependencies
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1'
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-test422-369'
         working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
@@ -315,7 +315,7 @@ jobs:
           echo "Updated the direct pointer used by the in-app test updater."
 
       - name: Publish isolated Media3 1.11.1 experiment
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/media3-1.11.1'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-test422-369')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -331,7 +331,7 @@ jobs:
           gh release create "$RELEASE_TAG" "$RELEASE_NAME" "$RELEASE_NAME.sha256" --title "RuFilmTV Media3 1.11.1 (build ${APP_VERSION_CODE})" --notes "Media3 test build; publication to native test channel follows verification." --prerelease --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
 
       - name: Promote successful Media3 build to native test channel
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/media3-1.11.1'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/experiment/media3-alloha-test422-369')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
