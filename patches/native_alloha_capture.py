@@ -202,9 +202,10 @@ m = once(m, '        String url = request.getUrl().toString();',
 
 # Reset the dedicated state on top-level navigation, not on episode selection.
 if "resetAllohaCaptureForPage(url);" not in m:
-    m = once(m, "                MainActivity.this.cachedWebViewUrl = url;",
-             "                MainActivity.this.cachedWebViewUrl = url;\n                MainActivity.this.resetAllohaCaptureForPage(url);",
-             "Alloha page lifecycle")
+    page_anchor = "                MainActivity.this.cachedWebViewUrl = url;"
+    if page_anchor not in m:
+        raise SystemExit("Alloha page lifecycle anchor missing")
+    m = m.replace(page_anchor, page_anchor + "\\n                MainActivity.this.resetAllohaCaptureForPage(url);", 1)
 
 # Return the provider-aware snapshot to NativePlayerActivity, including per-resource headers.
 snap_anchor = '                result.put("generation", a.mediaCaptureGeneration);\n                return result.toString();'
