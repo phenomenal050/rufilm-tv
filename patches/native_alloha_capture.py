@@ -253,7 +253,7 @@ method = m[method_start:method_end]
 url_anchor = '        String url = request.getUrl().toString();'
 if method.count(url_anchor) != 1:
     raise SystemExit(f"observe Alloha requests inside captureMediaRequest: expected one anchor, found {method.count(url_anchor)}")
-method = method.replace(url_anchor, url_anchor + "\\n        captureAllohaResourceRequest(request);", 1)
+method = method.replace(url_anchor, url_anchor + "\n        captureAllohaResourceRequest(request);", 1)
 m = m[:method_start] + method + m[method_end:]
 
 # Reset the dedicated state on top-level navigation, not on episode selection.
