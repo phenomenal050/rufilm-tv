@@ -32,6 +32,8 @@ s = once(s, anchor, refresh + anchor, "refresh authenticated repeat master reque
 # Emit only safe counts/names; never print signed URLs or header values.
 snapshot_anchor = """            for (Map.Entry<String, HashMap<String, String>> entry : allohaResourceHeaders.entrySet())
                 resourceHeaders.put(entry.getKey(), new HashMap<>(entry.getValue()));
+            mediaHeaderTemplate = new HashMap<>(allohaMediaHeaderTemplate);
+            mediaHeaderHost = allohaMediaHeaderHost;
         }"""
 snapshot_new = """            for (Map.Entry<String, HashMap<String, String>> entry : allohaResourceHeaders.entrySet())
                 resourceHeaders.put(entry.getKey(), new HashMap<>(entry.getValue()));
