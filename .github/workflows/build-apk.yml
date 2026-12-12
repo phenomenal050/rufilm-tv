@@ -53,8 +53,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Align Android Gradle plugin for compileSdk 36 (isolated Media3 experiment)
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1'
+      - name: Align Android Gradle plugin for compileSdk 36 (Native Alloha port)
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/port/native-alloha-4.3.151'
         run: |
           python3 - <<'PY'
           from pathlib import Path
