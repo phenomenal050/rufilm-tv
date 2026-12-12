@@ -29,6 +29,7 @@ fields = """    private final Object allohaCaptureLock = new Object();
     private final HashMap<String, HashMap<String, String>> allohaResourceHeaders = new HashMap<>();
     private HashMap<String, String> allohaMediaHeaderTemplate = new HashMap<>();
     private String allohaMediaHeaderHost = "";
+    private int allohaCapturedPriority = 0;
     private volatile String allohaCurrentPageUrl = "";
     private long allohaCapturedAt = 0L;
     private static final long ALLOHA_CAPTURE_TTL_MS = 5L * 60L * 1000L;
@@ -73,6 +74,7 @@ helpers = r'''
             allohaResourceHeaders.clear();
             allohaMediaHeaderTemplate.clear();
             allohaMediaHeaderHost = "";
+            allohaCapturedPriority = 0;
             allohaCapturedAt = 0L;
         }
         synchronized (mediaCaptureLock) {
@@ -149,17 +151,22 @@ helpers = r'''
         boolean changed = false;
         synchronized (allohaCaptureLock) {
             if (manifest) {
-                changed = allohaCapturedUrl == null || !raw.equals(allohaCapturedUrl);
-                if (changed) {
-                    allohaResourceHeaders.clear();
-                    allohaMediaHeaderTemplate.clear();
-                    allohaMediaHeaderHost = "";
+                int candidatePriority = lower.endsWith("/master.m3u8") || lower.equals("master.m3u8") ? 2 : 1;
+                boolean manifestChanged = allohaCapturedUrl == null || !raw.equals(allohaCapturedUrl);
+                if (allohaCapturedUrl == null || candidatePriority >= allohaCapturedPriority) {
+                    if (manifestChanged && allohaCapturedUrl != null) {
+                        allohaResourceHeaders.clear();
+                        allohaMediaHeaderTemplate.clear();
+                        allohaMediaHeaderHost = "";
+                    }
+                    allohaCapturedUrl = raw;
+                    allohaCapturedReferer = referer;
+                    allohaCapturedUserAgent = ua;
+                    allohaCapturedHeaders = new HashMap<>(headers);
+                    allohaCapturedAt = System.currentTimeMillis();
+                    allohaCapturedPriority = candidatePriority;
+                    changed = true;
                 }
-                allohaCapturedUrl = raw;
-                allohaCapturedReferer = referer;
-                allohaCapturedUserAgent = ua;
-                allohaCapturedHeaders = new HashMap<>(headers);
-                allohaCapturedAt = System.currentTimeMillis();
             } else if (allohaCapturedUrl != null) {
                 String capturedHost = Uri.parse(allohaCapturedUrl).getHost();
                 if (capturedHost != null && capturedHost.equalsIgnoreCase(uri.getHost())) {
