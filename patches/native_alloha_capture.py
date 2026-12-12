@@ -506,4 +506,15 @@ p = once(p,
 "episode switch resolving source factory")
 
 PLAYER.write_text(p, encoding="utf-8")
-print("Native Alloha HLS capture, per-resource headers, same-host header template, direct Media3 resolver, and episode-switch refresh installed.")
+
+# Android package identity must be isolated beyond applicationId: AndroidX and
+# FileProvider authorities/permissions are process-global across installed apps.
+MANIFEST = Path("rufilm-tv-2.9/app/src/main/AndroidManifest.xml")
+if not MANIFEST.exists():
+    raise SystemExit("AndroidManifest.xml missing; cannot guarantee side-by-side installation")
+manifest_text = MANIFEST.read_text(encoding="utf-8")
+manifest_text = manifest_text.replace("tv.rufilm.native", "tv.rufilm.native.alloha")
+if "tv.rufilm.native." in manifest_text:
+    raise SystemExit("Original Native manifest authority/permission remains in Alloha variant")
+MANIFEST.write_text(manifest_text, encoding="utf-8")
+print("Native Alloha HLS capture, per-resource headers, same-host header template, direct Media3 resolver, episode-switch refresh, and isolated manifest identities installed.")
