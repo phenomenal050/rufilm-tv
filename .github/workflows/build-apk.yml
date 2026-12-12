@@ -187,7 +187,8 @@ jobs:
           grep -F 'launchCapturedMedia()' patches/patch_player.py
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
-          grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
+          grep -F '.setTitle("Обновления Alloha Native")' "$UPD"
+          grep -F '.setPositiveButton("Проверить"' "$UPD"
           grep -F 'TEST_RELEASE_POINTER_URL' "$UPD"
           grep -F 'release-metadata/test-channel.json' "$UPD"
           grep -F 'json = new JSONObject(response);' "$UPD"
