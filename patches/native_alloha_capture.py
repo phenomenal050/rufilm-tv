@@ -416,6 +416,11 @@ p = once(p,
                context.contains("userplay.live");''',
 "Alloha direct host classification")
 
+# The Native player must not route Alloha HLS through the signed CDN proxy.
+p = once(p, "        if (!useSignedProxy) return sourceUrl;",
+         "        if (isAllohaPlayback(sourceUrl, headers)) return sourceUrl;\\n        if (!useSignedProxy) return sourceUrl;",
+         "Alloha direct Media3 route")
+
 # Use the resolver for the initial item. Other providers retain the original data source.
 p = once(p,
 '''        DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(
