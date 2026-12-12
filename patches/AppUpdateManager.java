@@ -37,7 +37,7 @@ public final class AppUpdateManager {
         "https://api.github.com/repos/phenomenal050/rufilm-tv/releases/latest";
     // Avoid stale paginated GitHub release listings for the test channel.
     private static final String TEST_RELEASE_POINTER_URL =
-        "https://raw.githubusercontent.com/phenomenal050/rufilm-tv/experiment/native-tv/release-metadata/test-channel.json";
+        "https://raw.githubusercontent.com/phenomenal050/rufilm-tv/experiment/native-alloha-433/release-metadata/test-channel.json";
     private static final String USER_AGENT = "RuFilmTV-Android-Updater";
     private static final int REQUEST_UNKNOWN_SOURCES = 7421;
     private static final int REQUEST_INSTALL = 7422;
