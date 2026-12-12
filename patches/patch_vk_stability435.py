@@ -36,7 +36,7 @@ mark_start = s.find("function mark(token){")
 mark_end = s.find("function isMedia(u){", mark_start)
 if mark_start < 0 or mark_end < 0:
     raise SystemExit("Build435 VK mark/rescan: function boundaries not found")
-s = s[:mark_start] + new_mark + r"\\n" + s[mark_end:]
+s = s[:mark_start] + new_mark + r"\n" + s[mark_end:]
 s = replace_once(s, "if(sentCount>=80)return;", "if(sentCount>=48)return;", "VK bridge message cap")
 s = replace_once(
     s,
