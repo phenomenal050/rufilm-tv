@@ -240,14 +240,15 @@ jobs:
           grep -F 'vkEpisodeCaption(f)' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
+          PLAYER="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java"
           grep -F 'captureAllohaResourceRequest(request);' "$SRC"
-          grep -F 'HLS manifest selected' "$SRC"
           grep -F 'allohaResourceHeaders.clear();' "$SRC"
-          grep -F 'EXTRA_RESOURCE_HEADERS' patches/NativePlayerActivity.java
-          grep -F 'createPlaybackDataSourceFactory' patches/NativePlayerActivity.java
-          grep -F 'new ResolvingDataSource.Factory' patches/NativePlayerActivity.java
-          grep -F 'mediaHeaderTemplate' patches/NativePlayerActivity.java
-          grep -F 'userplay.live' patches/NativePlayerActivity.java
+          grep -F 'EXTRA_RESOURCE_HEADERS' "$PLAYER"
+          grep -F 'createPlaybackDataSourceFactory' "$PLAYER"
+          grep -F 'new ResolvingDataSource.Factory' "$PLAYER"
+          grep -F 'mediaHeaderTemplate' "$PLAYER"
+          grep -F 'userplay.live' "$PLAYER"
+          grep -F 'if (isAllohaPlayback(sourceUrl, headers)) return sourceUrl;' "$PLAYER"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
