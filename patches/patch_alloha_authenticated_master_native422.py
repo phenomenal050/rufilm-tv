@@ -44,6 +44,8 @@ snapshot_new = """            for (Map.Entry<String, HashMap<String, String>> en
             }
             android.util.Log.i("RuFilmTV-Alloha", "HLS handoff resourceCount=" +
                 resourceHeaders.size() + " authenticatedResourceCount=" + authenticatedResourceCount);
+            mediaHeaderTemplate = new HashMap<>(allohaMediaHeaderTemplate);
+            mediaHeaderHost = allohaMediaHeaderHost;
         }"""
 s = once(s, snapshot_anchor, snapshot_new, "diagnose resource header handoff")
 main.write_text(s, encoding="utf-8")
