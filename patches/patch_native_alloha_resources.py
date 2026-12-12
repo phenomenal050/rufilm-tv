@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Port the Build417-422 Alloha resource-header handoff to Native Media3 only."""
+"""Keep Alloha Media3 HLS/DASH on the proven Build434 LocalStreamProxy transport."""
 from pathlib import Path
 import sys
 
@@ -288,8 +288,8 @@ factoryNew = """        boolean allohaPlayback = isAllohaPlayback(rawUrl, header
         DefaultDataSource.Factory upstreamFactory = new DefaultDataSource.Factory(this, httpFactory);
         ResolvingDataSource.Factory resolvingFactory = new ResolvingDataSource.Factory(
             upstreamFactory, dataSpec -> {
-                // Exact 4.0.0 test422 behavior: Alloha uses the direct URL and
-                // default captured headers; do not rewrite individual requests.
+                // Alloha is transported by the Build434 loopback proxy. Its child requests
+                // receive host/path-scoped WebView cookies in LocalStreamProxy.
                 if (allohaPlayback) return dataSpec;
                 String path = dataSpec.uri.getPath();
                 HashMap<String, String> exact = currentResourceHeaders.get(path);
@@ -327,8 +327,8 @@ p = once(p, factoryOld, factoryNew, "Media3 resolving data source")
 
 p = once(p,
     "            String playbackUrl = (renPublicMp4) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);",
-    "            // Alloha must never enter LocalStreamProxy: test422 used the original URL directly.\n            String playbackUrl = (renPublicMp4 || allohaPlayback) ? rawUrl :\n                createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);\n            android.util.Log.i(\"RuFilmTV-DIAG\", \"NATIVE_ALLOHA_ROUTE=\" +\n                (allohaPlayback ? \"DIRECT_TEST422\" : \"STANDARD\"));",
-    "force Alloha direct URL instead of local proxy")
+    "            // Build434's verified Alloha path sends HLS/DASH through LocalStreamProxy.\\n            // VK's own DASH path and public REN MP4 remain unchanged.\\n            boolean useLocalProxy = adaptiveManifest && !vkManifest;\\n            String playbackUrl = renPublicMp4 ? rawUrl :\\n                createPlaybackUrl(rawUrl, headers, useLocalProxy);\\n            android.util.Log.i(\\\"RuFilmTV-DIAG\\\", \\\"NATIVE_ALLOHA_ROUTE=\\\" +\\n                (allohaPlayback ? (useLocalProxy ? \\\"BUILD434_LOCAL_PROXY\\\" : \\\"DIRECT_NON_ADAPTIVE\\\") :\\n                    (useLocalProxy ? \\\"STANDARD_LOCAL_PROXY\\\" : \\\"STANDARD_DIRECT\\\")));",
+    "restore Build434 Alloha LocalStreamProxy route")
 
 extraHelpers = r'''
     private static boolean isNativeAllohaMediaHost(String host) {
@@ -366,4 +366,4 @@ p = once(p, "    private boolean hasVideoTracks() {",
     "Alloha Media3 helpers")
 
 player.write_text(p, encoding="utf-8")
-print("Build370 Alloha: exact test422 direct Media3 transport; no LocalStreamProxy or resource-header rewrite; other provider paths preserved.")
+print("Build371 Alloha: restored Build434 LocalStreamProxy transport for HLS/DASH; VK DASH and REN MP4 routes preserved.")
