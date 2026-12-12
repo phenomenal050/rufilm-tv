@@ -129,13 +129,13 @@ jobs:
           python3 patches/diagnostics_menu.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           # Port the complete Build434 Alloha HLS handoff: direct Media3 URL plus request-scoped headers.
           python3 patches/patch_native_alloha_webview_profile.py
+          python3 patches/patch_native_alloha_skip_legacy_capture.py
           python3 patches/route_alloha_direct_native414.py
           python3 patches/add_alloha_capture_native414.py
           python3 patches/patch_alloha_resource_headers_native417.py
           python3 patches/patch_alloha_resource_template_native418.py
           python3 patches/patch_alloha_episode_switch_native420.py
           python3 patches/patch_fullscreen_provider_dispatch_native421.py
-          python3 patches/patch_alloha_resource_capture_native376.py
       - name: Remove obsolete offline codec diagnostic assets
         run: rm -rf rufilm-tv-2.9/app/src/main/assets/rf-codec-test
       - name: Prepare pinned independent Opus decoder
@@ -223,6 +223,9 @@ jobs:
           grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
           grep -F 'captureAllohaManifestRequest(request);' "$SRC"
+          grep -F "h.indexOf('alloha')>=0" "$SRC"
+          grep -F 'allohaResourceHeaders.put(uri.getPath(), transportHeaders);' patches/patch_alloha_resource_headers_native417.py
+          grep -F 'currentResourceHeaders.get(path)' patches/patch_alloha_resource_headers_native417.py
           grep -F 'startMedia3FromAllohaCapture()' "$SRC"
           grep -F 'videoFullscreenButton.setOnClickListener(v->startMedia3FromProviderAwareFullscreenButton());' "$SRC"
           # These Alloha symbols are injected by the patch scripts into the generated
@@ -232,10 +235,6 @@ jobs:
           grep -F 'EXTRA_MEDIA_HEADER_TEMPLATE' patches/patch_alloha_resource_template_native418.py
           grep -F 'RESOURCE_HEADERS_TEMPLATE' patches/patch_alloha_resource_template_native418.py
           grep -F 'allohaMediaHeaderTemplate' "$SRC"
-          grep -F 'allohaResourceHeaders.put(uri.toString(), transportHeaders);' patches/patch_alloha_resource_capture_native376.py
-          grep -F 'currentResourceHeaders.get(dataSpec.uri.toString())' patches/patch_alloha_resource_capture_native376.py
-          grep -F 'p.endsWith(".ts")' patches/patch_alloha_resource_capture_native376.py
-          grep -F 'path.endsWith(".cmfa")' patches/patch_alloha_resource_capture_native376.py
           grep -F 'allohaCapturedPriority' "$SRC"
           grep -F 'web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);' "$SRC"
           grep -F 'ua = ua.replace("; wv", "");' "$SRC"
