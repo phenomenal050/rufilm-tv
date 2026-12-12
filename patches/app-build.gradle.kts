@@ -1,14 +1,14 @@
-// Test updater direct metadata pointer
+// Isolated Native Build434 Alloha test: unique package ID and one-run signing certificate.
 plugins { id("com.android.application") }
 
-val stableKeystorePath = System.getenv("ANDROID_NATIVE_KEYSTORE_PATH")
-val stableKeystorePassword = System.getenv("ANDROID_NATIVE_KEYSTORE_PASSWORD")
-val stableKeyAlias = System.getenv("ANDROID_NATIVE_KEY_ALIAS")
-val stableKeyPassword = System.getenv("ANDROID_NATIVE_KEY_PASSWORD")
-val hasStableSigning = !stableKeystorePath.isNullOrBlank() &&
-    !stableKeystorePassword.isNullOrBlank() &&
-    !stableKeyAlias.isNullOrBlank() &&
-    !stableKeyPassword.isNullOrBlank()
+val testKeystorePath = System.getenv("ANDROID_NATIVE_KEYSTORE_PATH")
+val testKeystorePassword = System.getenv("ANDROID_NATIVE_KEYSTORE_PASSWORD")
+val testKeyAlias = System.getenv("ANDROID_NATIVE_KEY_ALIAS")
+val testKeyPassword = System.getenv("ANDROID_NATIVE_KEY_PASSWORD")
+val hasTestSigning = !testKeystorePath.isNullOrBlank() &&
+    !testKeystorePassword.isNullOrBlank() &&
+    !testKeyAlias.isNullOrBlank() &&
+    !testKeyPassword.isNullOrBlank()
 
 android {
     namespace = "tv.rufilm.app"
@@ -27,11 +27,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tv.rufilm.native"
+        applicationId = "tv.rufilm.native.test"
         minSdk = 23
         targetSdk = 28
-        versionCode = 379
-        versionName = "4.3.162"
+        versionCode = 380
+        versionName = "4.3.163"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"
@@ -42,24 +42,24 @@ android {
         }
     }
 
-    if (hasStableSigning) {
-        signingConfigs {
-            create("native") {
-                storeFile = file(stableKeystorePath!!)
-                storePassword = stableKeystorePassword
-                keyAlias = stableKeyAlias
-                keyPassword = stableKeyPassword
+    signingConfigs {
+        create("nativeTest") {
+            if (hasTestSigning) {
+                storeFile = file(testKeystorePath!!)
+                storePassword = testKeystorePassword
+                keyAlias = testKeyAlias
+                keyPassword = testKeyPassword
             }
         }
     }
 
     buildTypes {
         getByName("debug") {
-            if (hasStableSigning) signingConfig = signingConfigs.getByName("native")
+            if (hasTestSigning) signingConfig = signingConfigs.getByName("nativeTest")
         }
         getByName("release") {
             isMinifyEnabled = false
-            if (hasStableSigning) signingConfig = signingConfigs.getByName("native")
+            if (hasTestSigning) signingConfig = signingConfigs.getByName("nativeTest")
         }
     }
 }
@@ -75,7 +75,4 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.11.1")
 }
 
-// Native test build: separate package ID and dedicated signing key.
-// Stable RuFilmTV (tv.rufilm.app) remains untouched.
-
-// Route Alloha episode requests through the browser iframe before handing the manifest to Media3.
+// Deliberately separate from tv.rufilm.native and the untouched Build434 Sidecar.
