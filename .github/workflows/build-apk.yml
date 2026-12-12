@@ -256,8 +256,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Dedicated Alloha Native signing secrets are missing. Refusing to sign with the original Native key or a temporary debug key."
-            exit 1
+            echo "ALLOHA_SIGNING_READY=false" >> "$GITHUB_ENV"
+            echo "::warning::Dedicated Alloha secrets are not configured. CI will compile and validate sources with the Android debug certificate only; no APK artifact or release will be published."
+            exit 0
           fi
           printf '%s\\n' "$KEYSTORE_B64" | sed '/^-----/d' | tr -d '\\r\\n ' | base64 --decode > "$RUNNER_TEMP/rufilm-native.jks"
           test -s "$RUNNER_TEMP/rufilm-native.jks"
@@ -266,6 +267,7 @@ jobs:
           echo "ANDROID_NATIVE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_NATIVE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "ALLOHA_SIGNING_READY=true" >> "$GITHUB_ENV"
           echo "Dedicated Alloha Native signing key loaded and validated."
 
       - name: Resolve app version
@@ -321,19 +323,20 @@ jobs:
           python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); assert all("lib/"+abi+"/libopusV2JNI.so" in names for abi in ("armeabi-v7a","arm64-v8a","x86","x86_64")), "Missing Opus decoder ABI"' "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           CERT_SHA="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/.*SHA-256 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-          if [[ "$APP_ID" == "tv.rufilm.native.alloha" && "$CERT_SHA" != "4f8383c63dc20649a5849f401dbf2cfc0b2b2b95cafb524229d1881a5bbf7584" ]]; then
+          if [[ "$APP_ID" == "tv.rufilm.native.alloha" && "$ALLOHA_SIGNING_READY" == "true" && "$CERT_SHA" != "4f8383c63dc20649a5849f401dbf2cfc0b2b2b95cafb524229d1881a5bbf7584" ]]; then
             echo "::error::Alloha APK is not signed with the dedicated Alloha certificate."
             exit 1
           fi
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/experiment/native-alloha-433' || env.ALLOHA_SIGNING_READY == 'true'
         with:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
       - name: Publish Native test build to the in-app updater
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1' && (github.ref != 'refs/heads/experiment/native-alloha-433' || env.ALLOHA_SIGNING_READY == 'true')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -359,7 +362,7 @@ jobs:
           echo "Published prerelease $RELEASE_TAG for the in-app test updater."
 
       - name: Update isolated Alloha Native test release pointer
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/native-alloha-433'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/native-alloha-433' && env.ALLOHA_SIGNING_READY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
