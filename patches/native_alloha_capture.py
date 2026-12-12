@@ -306,6 +306,7 @@ m = once(m,
                 if (web != null) {''',
 '''                intent.putExtra(NativePlayerActivity.EXTRA_HEADERS, headers);
                 if (allohaLaunch) {
+                    intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE, androidx.media3.common.MimeTypes.APPLICATION_M3U8);
                     intent.putExtra(NativePlayerActivity.EXTRA_RESOURCE_HEADERS, allohaResources);
                     intent.putExtra(NativePlayerActivity.EXTRA_MEDIA_HEADER_TEMPLATE, allohaTemplate);
                     intent.putExtra(NativePlayerActivity.EXTRA_MEDIA_HEADER_HOST, allohaHost[0]);
