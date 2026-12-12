@@ -95,28 +95,6 @@ jobs:
           echo "ANDROID_NATIVE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
           echo "Dedicated RuFilmTV Native signing key loaded and validated."
-      - name: Configure dedicated Alloha Native signing key (required)
-        if: github.ref == 'refs/heads/experiment/native-alloha-433'
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_ALLOHA_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_ALLOHA_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_ALLOHA_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_ALLOHA_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Dedicated Alloha Native signing secrets are missing. Refusing to sign with the original Native key or a temporary debug key."
-            exit 1
-          fi
-          printf '%s\\n' "$KEYSTORE_B64" | sed '/^-----/d' | tr -d '\\r\\n ' | base64 --decode > "$RUNNER_TEMP/rufilm-native.jks"
-          test -s "$RUNNER_TEMP/rufilm-native.jks"
-          keytool -list -v -keystore "$RUNNER_TEMP/rufilm-native.jks" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          echo "ANDROID_NATIVE_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-native.jks" >> "$GITHUB_ENV"
-          echo "ANDROID_NATIVE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "ANDROID_NATIVE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          echo "Dedicated Alloha Native signing key loaded and validated."
-
       - name: Install RuFilmTV branding and Android TV assets
         run: |
           python3 -m pip install --quiet pillow cairosvg
@@ -255,12 +233,41 @@ jobs:
           grep -F 'userplay.live' "$PLAYER"
           grep -F 'if (isAllohaPlayback(sourceUrl, headers)) return sourceUrl;' "$PLAYER"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
+          PLAYER="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java"
+          MANIFEST="rufilm-tv-2.9/app/src/main/AndroidManifest.xml"
+          cp "$PLAYER" "$RUNNER_TEMP/RuFilmTV-patched-NativePlayerActivity.java"
+          cp "$MANIFEST" "$RUNNER_TEMP/RuFilmTV-patched-AndroidManifest.xml"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
           name: RuFilmTV-patched-source-inspection
-          path: ${{ runner.temp }}/RuFilmTV-patched-MainActivity.java
+          path: |
+            ${{ runner.temp }}/RuFilmTV-patched-MainActivity.java
+            ${{ runner.temp }}/RuFilmTV-patched-NativePlayerActivity.java
+            ${{ runner.temp }}/RuFilmTV-patched-AndroidManifest.xml
           if-no-files-found: error
+      - name: Configure dedicated Alloha Native signing key (required)
+        if: github.ref == 'refs/heads/experiment/native-alloha-433'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_ALLOHA_SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_ALLOHA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_ALLOHA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_ALLOHA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Dedicated Alloha Native signing secrets are missing. Refusing to sign with the original Native key or a temporary debug key."
+            exit 1
+          fi
+          printf '%s\\n' "$KEYSTORE_B64" | sed '/^-----/d' | tr -d '\\r\\n ' | base64 --decode > "$RUNNER_TEMP/rufilm-native.jks"
+          test -s "$RUNNER_TEMP/rufilm-native.jks"
+          keytool -list -v -keystore "$RUNNER_TEMP/rufilm-native.jks" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "ANDROID_NATIVE_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-native.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "Dedicated Alloha Native signing key loaded and validated."
+
       - name: Resolve app version
         run: |
           set -euo pipefail
