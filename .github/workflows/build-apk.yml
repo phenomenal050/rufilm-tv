@@ -296,6 +296,18 @@ jobs:
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='$APP_ID' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          if [[ "$APP_ID" == "tv.rufilm.native.alloha" ]]; then
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/alloha-manifest.txt"
+            grep -F 'tv.rufilm.native.alloha.fileprovider' "$RUNNER_TEMP/alloha-manifest.txt"
+            grep -F 'tv.rufilm.native.alloha.androidx-startup' "$RUNNER_TEMP/alloha-manifest.txt"
+            grep -F 'tv.rufilm.native.alloha.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION' "$RUNNER_TEMP/alloha-manifest.txt"
+            if grep -F 'tv.rufilm.native.fileprovider' "$RUNNER_TEMP/alloha-manifest.txt" ||
+               grep -F 'tv.rufilm.native.androidx-startup' "$RUNNER_TEMP/alloha-manifest.txt" ||
+               grep -F 'tv.rufilm.native.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION' "$RUNNER_TEMP/alloha-manifest.txt"; then
+              echo "::error::Original Native manifest authority or permission remains in Alloha APK."
+              exit 1
+            fi
+          fi
           python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); assert all("lib/"+abi+"/libopusV2JNI.so" in names for abi in ("armeabi-v7a","arm64-v8a","x86","x86_64")), "Missing Opus decoder ABI"' "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
