@@ -64,6 +64,11 @@ helpers = r'''
         return null;
     }
 
+    private static boolean hasAllohaHeader(Map<String, String> values, String wanted) {
+        String value = allohaHeader(values, wanted);
+        return value != null && !value.trim().isEmpty();
+    }
+
     private HashMap<String, String> allohaTransportHeaders(Map<String, String> source) {
         HashMap<String, String> out = new HashMap<>();
         if (source == null) return out;
@@ -175,12 +180,29 @@ helpers = r'''
         boolean changed = false;
         int candidatePriority = manifest ?
             (lower.endsWith("/master.m3u8") || lower.equals("master.m3u8") ? 2 : 1) : 0;
+        boolean candidateHasAuthorizations = hasAllohaHeader(headers, "Authorizations");
+        boolean candidateHasControls = hasAllohaHeader(headers, "Accepts-Controls");
+        int candidateHeaderQuality = (candidateHasAuthorizations ? 1 : 0) +
+                                     (candidateHasControls ? 1 : 0);
+        int capturedHeaderQuality = 0;
+        String decision = "resource";
         synchronized (allohaCaptureLock) {
-            // Preserve exact request headers for master/child playlists and each media URL.
-            allohaResourceHeaders.put(path, transportHeaders);
             if (manifest) {
                 boolean manifestChanged = allohaCapturedUrl == null || !raw.equals(allohaCapturedUrl);
-                if (allohaCapturedUrl == null || candidatePriority >= allohaCapturedPriority) {
+                capturedHeaderQuality =
+                    (hasAllohaHeader(allohaCapturedHeaders, "Authorizations") ? 1 : 0) +
+                    (hasAllohaHeader(allohaCapturedHeaders, "Accepts-Controls") ? 1 : 0);
+                String capturedPath = null;
+                try { if (allohaCapturedUrl != null) capturedPath = Uri.parse(allohaCapturedUrl).getPath(); }
+                catch (RuntimeException ignored) { }
+                boolean sameCapturedPath = path.equals(capturedPath);
+                // A same-priority request may refresh the selected manifest only when
+                // it is at least as complete as the current URL/header snapshot.
+                boolean qualityAllowsReplacement = candidatePriority > allohaCapturedPriority ||
+                    (candidatePriority == allohaCapturedPriority &&
+                     candidateHeaderQuality >= capturedHeaderQuality);
+                boolean shouldAccept = allohaCapturedUrl == null || qualityAllowsReplacement;
+                if (shouldAccept) {
                     if (manifestChanged && allohaCapturedUrl != null) {
                         allohaResourceHeaders.clear();
                         allohaMediaHeaderTemplate.clear();
@@ -195,18 +217,28 @@ helpers = r'''
                     allohaCapturedPriority = candidatePriority;
                     accepted = true;
                     changed = manifestChanged;
+                    decision = "accepted";
+                } else {
+                    // Keep headers for other child manifests, but never overwrite the
+                    // selected URL's exact header entry with a weaker repeat request.
+                    if (!sameCapturedPath) allohaResourceHeaders.put(path, transportHeaders);
+                    decision = "kept-stronger-snapshot";
                 }
-            } else if (allohaCapturedUrl != null) {
-                String capturedHost = Uri.parse(allohaCapturedUrl).getHost();
-                if (capturedHost != null && capturedHost.equalsIgnoreCase(uri.getHost())) {
-                    String authorizations = allohaHeader(transportHeaders, "Authorizations");
-                    String controls = allohaHeader(transportHeaders, "Accepts-Controls");
-                    if (media && authorizations != null && !authorizations.isEmpty() &&
-                            controls != null && !controls.isEmpty()) {
-                        allohaMediaHeaderTemplate = new HashMap<>(transportHeaders);
-                        allohaMediaHeaderHost = uri.getHost();
+            } else {
+                // Preserve exact headers for child playlists and media resources.
+                allohaResourceHeaders.put(path, transportHeaders);
+                if (allohaCapturedUrl != null) {
+                    String capturedHost = Uri.parse(allohaCapturedUrl).getHost();
+                    if (capturedHost != null && capturedHost.equalsIgnoreCase(uri.getHost())) {
+                        String authorizations = allohaHeader(transportHeaders, "Authorizations");
+                        String controls = allohaHeader(transportHeaders, "Accepts-Controls");
+                        if (media && authorizations != null && !authorizations.isEmpty() &&
+                                controls != null && !controls.isEmpty()) {
+                            allohaMediaHeaderTemplate = new HashMap<>(transportHeaders);
+                            allohaMediaHeaderHost = uri.getHost();
+                        }
+                        if (media) allohaCapturedAt = System.currentTimeMillis();
                     }
-                    if (media) allohaCapturedAt = System.currentTimeMillis();
                 }
             }
         }
@@ -218,7 +250,11 @@ helpers = r'''
         if (manifest) {
             android.util.Log.i("RuFilmTV-Alloha", "HLS manifest " +
                 (accepted ? (changed ? "selected" : "refreshed") : "ignored") +
-                " priority=" + candidatePriority + " host=" + uri.getHost());
+                " priority=" + candidatePriority + " headerQuality=" + candidateHeaderQuality +
+                " previousQuality=" + capturedHeaderQuality +
+                " acceptsControls=" + candidateHasControls +
+                " authorizations=" + candidateHasAuthorizations +
+                " decision=" + decision + " host=" + uri.getHost());
         } else {
             android.util.Log.i("RuFilmTV-Alloha", "HLS resource captured file=" +
                 path.substring(path.lastIndexOf('/') + 1) +

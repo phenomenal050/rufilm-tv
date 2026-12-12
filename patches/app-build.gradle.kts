@@ -30,8 +30,8 @@ android {
         applicationId = "tv.rufilm.native.alloha"
         minSdk = 23
         targetSdk = 28
-        versionCode = 370
-        versionName = "4.3.152-alloha433"
+        versionCode = 371
+        versionName = "4.3.153-alloha433"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"
