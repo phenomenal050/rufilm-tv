@@ -193,7 +193,10 @@ jobs:
           grep -F 'normalizedHost.endsWith(".vkuseraudio.net")' "$SRC/LocalStreamProxy.java"
           grep -F "'okcdn.ru'" "$SRC/MainActivity.java"
           grep -F 'normalizedHost.endsWith(".okcdn.ru")' "$SRC/LocalStreamProxy.java"
-          grep -F 'if(activeHandoffToken){lastSent={};sentCount=0;}' "$SRC/MainActivity.java"
+          grep -F 'bufferedScanned=true;' "$SRC/MainActivity.java"
+          grep -F 'if(sentCount>=48)return;' "$SRC/MainActivity.java"
+          grep -F 'isVkCdnHost(a.getHost())' "$SRC/NativePlayerActivity.java"
+          grep -F 'VK primary startup failed; retrying validated same-ID type-4 audio once' "$SRC/NativePlayerActivity.java"
           grep -F 'String page = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
           grep -F 'String activePage = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
           if grep -F 'try { if (web != null) page = web.getUrl(); }' "$SRC/MainActivity.java"; then exit 1; fi
