@@ -128,6 +128,7 @@ jobs:
           python3 patches/gallery_luxe_refine.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/diagnostics_menu.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           # Port the complete Build434 Alloha HLS handoff: direct Media3 URL plus request-scoped headers.
+          python3 patches/patch_native_alloha_webview_profile.py
           python3 patches/route_alloha_direct_native414.py
           python3 patches/add_alloha_capture_native414.py
           python3 patches/patch_alloha_resource_headers_native417.py
@@ -236,6 +237,8 @@ jobs:
           grep -F 'if (!useSignedProxy || isAllohaPlayback(sourceUrl, headers)) return sourceUrl;' patches/NativePlayerActivity.java
           grep -F 'allohaMediaHeaderTemplate' "$SRC"
           grep -F 'allohaCapturedPriority' "$SRC"
+          grep -F 'web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);' "$SRC"
+          grep -F 'ua = ua.replace("; wv", "");' "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
