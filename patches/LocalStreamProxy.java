@@ -42,9 +42,7 @@ public final class LocalStreamProxy {
 
     private LocalStreamProxy() {}
 
-    public static synchronized String start(String sourceUrl, Map<String, String> headers) throws IOException {
-        if (sourceUrl == null || !(sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://")))
-            throw new IOException("Unsupported media URL");
+    private static void ensureServer() throws IOException {
         if (server == null || server.isClosed()) {
             ServerSocket socket = new ServerSocket(0, 24, InetAddress.getByName("127.0.0.1"));
             server = socket;
@@ -53,21 +51,42 @@ public final class LocalStreamProxy {
             acceptThread.setDaemon(true);
             acceptThread.start();
         }
-        // Video and audio tracks belonging to one Media3 handoff must share
-        // the same authenticated session. Reuse the token until explicitly invalidated.
-        boolean reusedSession = sessionToken != null;
-        if (sessionToken == null) {
-            sessionToken = UUID.randomUUID().toString().replace("-", "");
-            sessionHeaders = new ConcurrentHashMap<>();
-        }
+    }
+
+    private static void beginSession(Map<String, String> headers) {
+        // Build434 starts each new playback with a clean token and header snapshot.
+        sessionToken = UUID.randomUUID().toString().replace("-", "");
+        sessionHeaders = new ConcurrentHashMap<>();
         if (headers != null) sessionHeaders.putAll(headers);
-        Log.i(TAG, "Prepared Media3 proxy URL; sessionReused=" + reusedSession +
-                " sourceHost=" + safeHost(sourceUrl));
+    }
+
+    public static synchronized String start(String sourceUrl, Map<String, String> headers) throws IOException {
+        if (sourceUrl == null || !(sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://")))
+            throw new IOException("Unsupported media URL");
+        ensureServer();
+        beginSession(headers);
+        Log.i(TAG, "Prepared fresh Media3 proxy session sourceHost=" + safeHost(sourceUrl));
         return makeProxyUrl(sourceUrl);
     }
 
+    // Video and audio tracks for the same handoff must share one fresh session.
+    public static synchronized String[] startPair(String videoUrl, String audioUrl,
+                                                   Map<String, String> headers) throws IOException {
+        if (videoUrl == null || audioUrl == null ||
+                !(videoUrl.startsWith("http://") || videoUrl.startsWith("https://")) ||
+                !(audioUrl.startsWith("http://") || audioUrl.startsWith("https://")))
+            throw new IOException("Unsupported dual-track media URL");
+        ensureServer();
+        beginSession(headers);
+        String token = sessionToken;
+        String videoProxy = makeProxyUrl(videoUrl, token);
+        String audioProxy = makeProxyUrl(audioUrl, token);
+        Log.i(TAG, "Created shared dual-track proxy session");
+        return new String[] { videoProxy, audioProxy };
+    }
+
     public static synchronized void invalidateSession() {
-        sessionToken = null;
+        sessionToken = UUID.randomUUID().toString().replace("-", "");
         sessionHeaders = new ConcurrentHashMap<>();
         Log.i(TAG, "Invalidated previous Media3 proxy session");
     }
@@ -318,13 +337,17 @@ public final class LocalStreamProxy {
     }
 
     private static String makeProxyUrl(String target) throws IOException {
+        return makeProxyUrl(target, sessionToken);
+    }
+
+    private static String makeProxyUrl(String target, String token) throws IOException {
         String encoded = URLEncoder.encode(target, "UTF-8")
                 .replace("%24Number%24", "$Number$")
                 .replace("%24Time%24", "$Time$")
                 .replace("%24RepresentationID%24", "$RepresentationID$")
                 .replace("%24Bandwidth%24", "$Bandwidth$")
                 .replace("%24SubNumber%24", "$SubNumber$");
-        return "http://127.0.0.1:" + localPort + "/" + sessionToken + "?u=" + encoded;
+        return "http://127.0.0.1:" + localPort + "/" + token + "?u=" + encoded;
     }
 
     private static byte[] readLimited(InputStream in, int limit) throws IOException {
