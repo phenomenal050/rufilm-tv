@@ -42,9 +42,7 @@ public final class LocalStreamProxy {
 
     private LocalStreamProxy() {}
 
-    public static synchronized String start(String sourceUrl, Map<String, String> headers) throws IOException {
-        if (sourceUrl == null || !(sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://")))
-            throw new IOException("Unsupported media URL");
+    private static void ensureServer() throws IOException {
         if (server == null || server.isClosed()) {
             ServerSocket socket = new ServerSocket(0, 24, InetAddress.getByName("127.0.0.1"));
             server = socket;
@@ -53,21 +51,42 @@ public final class LocalStreamProxy {
             acceptThread.setDaemon(true);
             acceptThread.start();
         }
-        // Video and audio tracks belonging to one Media3 handoff must share
-        // the same authenticated session. Reuse the token until explicitly invalidated.
-        boolean reusedSession = sessionToken != null;
-        if (sessionToken == null) {
-            sessionToken = UUID.randomUUID().toString().replace("-", "");
-            sessionHeaders = new ConcurrentHashMap<>();
-        }
+    }
+
+    private static void beginSession(Map<String, String> headers) {
+        sessionToken = UUID.randomUUID().toString().replace("-", "");
+        sessionHeaders = new ConcurrentHashMap<>();
         if (headers != null) sessionHeaders.putAll(headers);
-        Log.i(TAG, "Prepared Media3 proxy URL; sessionReused=" + reusedSession +
-                " sourceHost=" + safeHost(sourceUrl));
+    }
+
+    // Match Build434: each single-manifest handoff starts with a clean token
+    // and a fresh header snapshot, preventing stale episode cookies/headers.
+    public static synchronized String start(String sourceUrl, Map<String, String> headers) throws IOException {
+        if (sourceUrl == null || !(sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://")))
+            throw new IOException("Unsupported media URL");
+        ensureServer();
+        beginSession(headers);
+        Log.i(TAG, "Prepared fresh Media3 proxy session sourceHost=" + safeHost(sourceUrl));
         return makeProxyUrl(sourceUrl);
     }
 
+    // Video and audio tracks in one handoff intentionally share one fresh session.
+    public static synchronized String[] startPair(String videoUrl, String audioUrl,
+                                                   Map<String, String> headers) throws IOException {
+        if (videoUrl == null || audioUrl == null ||
+                !(videoUrl.startsWith("http://") || videoUrl.startsWith("https://")) ||
+                !(audioUrl.startsWith("http://") || audioUrl.startsWith("https://")))
+            throw new IOException("Unsupported dual-track media URL");
+        ensureServer();
+        beginSession(headers);
+        String videoProxy = makeProxyUrl(videoUrl);
+        String audioProxy = makeProxyUrl(audioUrl);
+        Log.i(TAG, "Created shared dual-track proxy session");
+        return new String[] { videoProxy, audioProxy };
+    }
+
     public static synchronized void invalidateSession() {
-        sessionToken = null;
+        sessionToken = UUID.randomUUID().toString().replace("-", "");
         sessionHeaders = new ConcurrentHashMap<>();
         Log.i(TAG, "Invalidated previous Media3 proxy session");
     }
