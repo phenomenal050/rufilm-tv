@@ -75,11 +75,11 @@ public final class AppUpdateManager {
         android.content.SharedPreferences prefs = activity.getSharedPreferences("rufilm_tv_settings", Activity.MODE_PRIVATE);
         int selected = prefs.getInt("update_channel", 0);
         new AlertDialog.Builder(activity)
-            .setTitle("Канал обновлений")
-            .setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}, selected, (dialog, which) -> {
-                prefs.edit().putInt("update_channel", which).apply();
-                dialog.dismiss();
-                checkChannel(activity, which == 1);
+            .setTitle("Обновления Alloha Native")
+            .setMessage("Для этой отдельной сборки доступны только собственные тестовые обновления.")
+            .setPositiveButton("Проверить", (dialog, which) -> {
+                prefs.edit().putInt("update_channel", 1).apply();
+                checkChannel(activity, true);
             })
             .setNegativeButton("Отмена", null)
             .show();
