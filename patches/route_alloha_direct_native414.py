@@ -1,7 +1,9 @@
 from pathlib import Path
 p = Path("rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java")
 s = p.read_text(encoding="utf-8")
-old = "        if (!useOkProxy) return sourceUrl;"
+old = "        // Alloha streams use the original HLS URL and captured WebView headers.
+        // The authenticated loopback proxy remains reserved for other signed CDN paths.
+        if (!useSignedProxy || isAllohaPlayback(sourceUrl, headers)) return sourceUrl;"
 new = """        // Alloha streams must use the original signed URL and captured WebView headers.
         // The authenticated loopback proxy is reserved for the OK.ru split-track path.
         if (!useOkProxy || isAllohaPlayback(sourceUrl, headers)) return sourceUrl;"""
