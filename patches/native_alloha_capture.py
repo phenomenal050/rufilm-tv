@@ -537,7 +537,12 @@ if not MANIFEST.exists():
     raise SystemExit("AndroidManifest.xml missing; cannot guarantee side-by-side installation")
 manifest_text = MANIFEST.read_text(encoding="utf-8")
 manifest_text = manifest_text.replace("tv.rufilm.native", "tv.rufilm.native.alloha")
-if "tv.rufilm.native." in manifest_text:
+old_manifest_ids = (
+    "tv.rufilm.native.fileprovider",
+    "tv.rufilm.native.androidx-startup",
+    "tv.rufilm.native.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+)
+if any(value in manifest_text for value in old_manifest_ids):
     raise SystemExit("Original Native manifest authority/permission remains in Alloha variant")
 MANIFEST.write_text(manifest_text, encoding="utf-8")
 print("Native Alloha HLS capture, per-resource headers, same-host header template, direct Media3 resolver, episode-switch refresh, and isolated manifest identities installed.")
