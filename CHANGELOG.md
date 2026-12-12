@@ -6,7 +6,7 @@
 
 | Build | Изменение / результат |
 |---|---|
-| 434 | 4.0.0-test434, VC230; проверка реальных ролей дорожек, резервный кандидат того же эпизода только при отсутствии аудио. [Коммит](https://github.com/phenomenal050/rufilm-tv/commit/4e61b5aaf53de744b27ad9943e56276fe000046f), [CI](https://github.com/phenomenal050/rufilm-tv/actions/runs/48960306998). APK и тест ТВ ещё не подтверждены. |
+| 434 | 4.0.0-test434, VC230; проверка реальных ролей дорожек, резервный кандидат того же эпизода только при отсутствии аудио. [Коммит](https://github.com/phenomenal050/rufilm-tv/commit/363f5ec3b43e7b7ae8b92c5b1104b0614f13f6ea), [CI](https://github.com/phenomenal050/rufilm-tv/actions/runs/48960462570). Первый CI 48960306998 не прошёл этап применения патча; anchor исправлен. Повторный CI запущен, APK и тест ТВ ещё не подтверждены. |
 | 433 | ТВ: первая серия AV1/WebM с изображением, без аудиодорожки в Media3; вторая — MP4/AAC со звуком. [Лог](https://github.com/phenomenal050/rufilm-tv/blob/docs/screenshots/VK_Build433_Log.txt). Метаданные APK и CI требуют сверки. |
 | 432 | Удалён принудительный VK MP4 fallback, сохранён OK.ru MP4-путь; сборка завершилась по паспорту. |
 | 430 | 4.0.0-test430, VC226; диагностические сетевые метаданные; первая серия со звуком, вторая не запустилась. [CI](https://github.com/phenomenal050/rufilm-tv/actions/runs/48853349448), [лог](https://github.com/phenomenal050/rufilm-tv/blob/docs/screenshots/VK_Build430_Log.txt). |
