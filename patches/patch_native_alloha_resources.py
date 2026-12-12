@@ -220,6 +220,20 @@ p = once(p,
     '    public static final String EXTRA_MEDIA_HEADER_HOST = "media_header_host";',
     "Alloha Media3 intent keys")
 p = once(p,
+    """        String playbackUrl = createPlaybackUrl(url, headers, false);
+        MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
+        String lower = url.toLowerCase(Locale.ROOT);""",
+    """        String lower = url.toLowerCase(Locale.ROOT);
+        boolean allohaAdaptiveSwitch = (isAllohaPlayback(url, headers) ||
+            isNativeAllohaMediaHost(Uri.parse(url).getHost())) &&
+            (lower.contains(".m3u8") || lower.contains(".mpd"));
+        String playbackUrl = createPlaybackUrl(url, headers, allohaAdaptiveSwitch);
+        android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ALLOHA_SWITCH_ROUTE=" +
+            (allohaAdaptiveSwitch ? "BUILD434_LOCAL_PROXY" : "STANDARD"));
+        MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));""",
+    "restore Build434 proxy route on Alloha episode switch")
+
+p = once(p,
     "import androidx.media3.datasource.DefaultHttpDataSource;",
     "import androidx.media3.datasource.DefaultHttpDataSource;\n"
     "import androidx.media3.datasource.DataSpec;\n"
