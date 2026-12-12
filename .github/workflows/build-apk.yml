@@ -223,6 +223,7 @@ jobs:
           grep -F 'ALLOHA_RESOURCE_HEADERS_TEMPLATE' rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
           grep -F 'NATIVE_ALLOHA_ROUTE=' rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
           grep -F 'BUILD434_LOCAL_PROXY' rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
+          grep -F 'NATIVE_ALLOHA_SWITCH_ROUTE=' rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
           grep -F 'beginSession(headers);' patches/LocalStreamProxy.java
           grep -F 'startPair(String videoUrl, String audioUrl' patches/LocalStreamProxy.java
           grep -F 'allohaPlayback ? upstreamFactory : resolvingFactory' patches/patch_native_alloha_resources.py
