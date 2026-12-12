@@ -148,10 +148,12 @@ helpers = r'''
         if (ua == null || ua.isEmpty()) ua = cachedWebViewUserAgent;
         if (ua != null && !ua.isEmpty()) headers.put("User-Agent", ua);
 
+        boolean accepted = false;
         boolean changed = false;
+        int candidatePriority = manifest ?
+            (lower.endsWith("/master.m3u8") || lower.equals("master.m3u8") ? 2 : 1) : 0;
         synchronized (allohaCaptureLock) {
             if (manifest) {
-                int candidatePriority = lower.endsWith("/master.m3u8") || lower.equals("master.m3u8") ? 2 : 1;
                 boolean manifestChanged = allohaCapturedUrl == null || !raw.equals(allohaCapturedUrl);
                 if (allohaCapturedUrl == null || candidatePriority >= allohaCapturedPriority) {
                     if (manifestChanged && allohaCapturedUrl != null) {
@@ -165,7 +167,8 @@ helpers = r'''
                     allohaCapturedHeaders = new HashMap<>(headers);
                     allohaCapturedAt = System.currentTimeMillis();
                     allohaCapturedPriority = candidatePriority;
-                    changed = true;
+                    accepted = true;
+                    changed = manifestChanged;
                 }
             } else if (allohaCapturedUrl != null) {
                 String capturedHost = Uri.parse(allohaCapturedUrl).getHost();
@@ -189,7 +192,8 @@ helpers = r'''
         }
         if (manifest) {
             android.util.Log.i("RuFilmTV-Alloha", "HLS manifest " +
-                (changed ? "selected" : "refreshed") + " host=" + uri.getHost());
+                (accepted ? (changed ? "selected" : "refreshed") : "ignored") +
+                " priority=" + candidatePriority + " host=" + uri.getHost());
         } else {
             android.util.Log.i("RuFilmTV-Alloha", "HLS resource captured file=" +
                 path.substring(path.lastIndexOf('/') + 1) +
@@ -385,9 +389,7 @@ resolver = r'''
                 if (path == null || !isKnownAllohaMediaHost(host)) return dataSpec;
                 HashMap<String, String> exact = currentResourceHeaders.get(path);
                 boolean mediaResource = path.toLowerCase(Locale.ROOT).endsWith(".m4s") ||
-                    path.toLowerCase(Locale.ROOT).endsWith(".mp4") ||
-                    path.toLowerCase(Locale.ROOT).endsWith(".ts") ||
-                    path.toLowerCase(Locale.ROOT).endsWith(".aac");
+                    path.toLowerCase(Locale.ROOT).endsWith(".mp4");
                 boolean sameHost = mediaHeaderHost.isEmpty() ||
                     (host != null && mediaHeaderHost.equalsIgnoreCase(host));
                 boolean missingCustom = exact == null ||
