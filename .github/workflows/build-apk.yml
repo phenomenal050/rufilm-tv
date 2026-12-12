@@ -329,6 +329,14 @@ jobs:
             exit 1
           fi
           sha256sum "$APK"
+      - name: Upload Alloha debug APK for one-time manual testing (not for updates)
+        if: github.ref == 'refs/heads/experiment/native-alloha-433' && env.ALLOHA_SIGNING_READY != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuFilmTV-Native-4.3.151-alloha433-DEBUG-TEST-ONLY
+          path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         if: github.ref != 'refs/heads/experiment/native-alloha-433' || env.ALLOHA_SIGNING_READY == 'true'
         with:
