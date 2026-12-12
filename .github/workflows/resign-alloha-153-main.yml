@@ -1,0 +1,76 @@
+
+name: Re-sign RuFilmTV 4.3.153
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  resign:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Android build tools
+        uses: android-actions/setup-android@v3
+
+      - name: Download original APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/phenomenal050/rufilm-tv/actions/artifacts/16639491537/zip \
+            -o source.zip
+          mkdir source
+          unzip -q source.zip -d source
+          APK="$(find source -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          cp "$APK" unsigned.apk
+
+      - name: Align and sign APK
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "build-tools;35.0.0" >/dev/null
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+
+          "$BT/zipalign" -p -f 4 unsigned.apk aligned.apk
+
+          PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -v \
+            -keystore rufilm-new-signing.jks \
+            -storetype JKS \
+            -storepass "$PASS" \
+            -keypass "$PASS" \
+            -alias rufilmtest \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=RuFilmTV Test, OU=Development, O=RuFilmTV, L=Kyzylorda, ST=Kyzylorda, C=KZ"
+
+          "$BT/apksigner" sign \
+            --ks rufilm-new-signing.jks \
+            --ks-key-alias rufilmtest \
+            --ks-pass "pass:$PASS" \
+            --key-pass "pass:$PASS" \
+            --out RuFilmTV-4.3.153-NEW-SIGNATURE.apk \
+            aligned.apk
+
+          "$BT/apksigner" verify --verbose --print-certs \
+            RuFilmTV-4.3.153-NEW-SIGNATURE.apk
+
+          echo "$PASS" > signing-password.txt
+          sha256sum RuFilmTV-4.3.153-NEW-SIGNATURE.apk > SHA256SUMS.txt
+
+      - name: Upload signed APK and key
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuFilmTV-4.3.153-NEW-SIGNATURE
+          path: |
+            RuFilmTV-4.3.153-NEW-SIGNATURE.apk
+            rufilm-new-signing.jks
+            signing-password.txt
+            SHA256SUMS.txt
+          retention-days: 30
