@@ -229,9 +229,32 @@ if "captureAllohaResourceRequest(WebResourceRequest request)" not in m:
     m = once(m, "    private void captureMediaRequest(WebResourceRequest request) {",
              helpers + "    private void captureMediaRequest(WebResourceRequest request) {",
              "Alloha capture helpers")
-m = once(m, '        String url = request.getUrl().toString();',
-         '        String url = request.getUrl().toString();\n        captureAllohaResourceRequest(request);',
-         "observe Alloha requests")
+# Insert the observer only in the dedicated generic media-capture method.
+# The same URL assignment also occurs in another WebView callback, so a global
+# exact-anchor replacement is ambiguous and can attach capture to the wrong path.
+method_sig = "    private void captureMediaRequest(WebResourceRequest request) {"
+method_start = m.find(method_sig)
+if method_start < 0:
+    raise SystemExit("generic media capture method missing")
+brace_start = m.find("{", method_start)
+depth = 0
+method_end = -1
+for index in range(brace_start, len(m)):
+    if m[index] == "{":
+        depth += 1
+    elif m[index] == "}":
+        depth -= 1
+        if depth == 0:
+            method_end = index + 1
+            break
+if method_end < 0:
+    raise SystemExit("generic media capture method is not balanced")
+method = m[method_start:method_end]
+url_anchor = '        String url = request.getUrl().toString();'
+if method.count(url_anchor) != 1:
+    raise SystemExit(f"observe Alloha requests inside captureMediaRequest: expected one anchor, found {method.count(url_anchor)}")
+method = method.replace(url_anchor, url_anchor + "\\n        captureAllohaResourceRequest(request);", 1)
+m = m[:method_start] + method + m[method_end:]
 
 # Reset the dedicated state on top-level navigation, not on episode selection.
 if "resetAllohaCaptureForPage(url);" not in m:
