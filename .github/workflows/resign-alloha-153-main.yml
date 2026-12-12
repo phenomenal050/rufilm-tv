@@ -12,9 +12,20 @@ jobs:
   resign:
     runs-on: ubuntu-latest
     steps:
-      - name: Install Android build tools
-        uses: android-actions/setup-android@v3
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
+      - name: Install Android SDK Build Tools
+        run: |
+          set -euo pipefail
+          SDK="$ANDROID_HOME"
+          mkdir -p "$SDK/cmdline-tools"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+      
       - name: Download original APK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,10 +45,7 @@ jobs:
       - name: Align and sign APK
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "build-tools;35.0.0" >/dev/null
           BT="$ANDROID_HOME/build-tools/35.0.0"
-
           "$BT/zipalign" -p -f 4 unsigned.apk aligned.apk
 
           PASS="$(openssl rand -hex 24)"
