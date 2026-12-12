@@ -139,7 +139,7 @@ jobs:
         run: rm -rf rufilm-tv-2.9/app/src/main/assets/rf-codec-test
       - name: Prepare pinned independent Opus decoder
         run: bash patches/prepare_opus_decoder.sh
-      - name: Verify original VK player mode, menus and ad-filter toggle
+      - name: Verify 4.3.151 VK behavior and direct Alloha HLS handoff
         run: |
           set -euo pipefail
           SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
@@ -166,14 +166,7 @@ jobs:
           grep -F '(vkRequest && "0".equals(type))' patches/patch_player.py
           grep -F 'boolean vkTypeZeroAudio = vkReferer && "0".equals(type);' patches/LocalStreamProxy.java
           grep -F 'beginSession(headers);' patches/LocalStreamProxy.java
-          grep -F 'startPair(String videoUrl, String audioUrl' patches/LocalStreamProxy.java
-          grep -F 'LocalStreamProxy.startPair(rawUrl, audioRawUrl, headers)' patches/NativePlayerActivity.java
           grep -F 'NATIVE_ALLOHA_ROUTE=' patches/NativePlayerActivity.java
-          grep -F 'videoItemBuilder.setMimeType("video/mp4");' patches/NativePlayerActivity.java
-          grep -F 'audioItemBuilder.setMimeType("audio/mp4");' patches/NativePlayerActivity.java
-          grep -F 'MediaItem video = new MediaItem.Builder().setUri(Uri.parse(v)).build();' patches/NativePlayerActivity.java
-          grep -F 'MediaItem audio = new MediaItem.Builder().setUri(Uri.parse(a)).build();' patches/NativePlayerActivity.java
-          grep -F 'Signed CDN byte-window accepted type=' patches/LocalStreamProxy.java
 
           grep -F 'isKnownAdRequest(requestUrl)' patches/patch_player.py
           grep -F 'replace(/\\s+/g' patches/patch_mx_crossframe.py
