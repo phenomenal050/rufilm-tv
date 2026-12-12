@@ -270,6 +270,24 @@ jobs:
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Update isolated Alloha Native test release pointer
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/native-alloha-433'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-metadata
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/native-v${APP_VERSION_NAME}-${APP_VERSION_CODE}" > release-metadata/test-channel.json
+          jq -e --arg tag "native-v${APP_VERSION_NAME}-${APP_VERSION_CODE}" --arg target "$GITHUB_SHA" '.tag_name == $tag and .target_commitish == $target and .prerelease == true and .draft == false' release-metadata/test-channel.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release-metadata/test-channel.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update isolated Alloha Native test release pointer"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+          echo "Updated the isolated Alloha Native updater pointer."
+
       - name: Publish Native test build to the in-app updater
         if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1'
         env:
