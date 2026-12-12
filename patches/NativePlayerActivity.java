@@ -24,6 +24,8 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MergingMediaSource;
+import androidx.media3.exoplayer.source.FilteringMediaSource;
+import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.trackselection.MappingTrackSelector;
@@ -44,6 +46,8 @@ public class NativePlayerActivity extends Activity {
     public static final String EXTRA_URL = "media_url";
     public static final String EXTRA_AUDIO_URL = "media_audio_url";
     public static final String EXTRA_VK_WEBM_PAIR = "media_vk_webm_pair";
+    public static final String EXTRA_VK_TRACK_VALIDATION = "media_vk_track_validation";
+    public static final String EXTRA_VK_ALTERNATE_AUDIO_URL = "media_vk_alternate_audio_url";
     public static final String EXTRA_MIME_TYPE = "media_mime_type";
     public static final String EXTRA_REFERER = "media_referer";
     public static final String EXTRA_USER_AGENT = "media_user_agent";
@@ -89,6 +93,8 @@ public class NativePlayerActivity extends Activity {
     private long captureBaselineForSelection = 0L;
     private long requestedStartPositionMs = 0L;
     private boolean startPositionApplied = false;
+    private boolean vkAlternateAttempted = false;
+    private boolean vkMissingAudioReported = false;
     private final android.os.Handler syncHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable syncRunnable = new Runnable() { public void run() { if (player != null && !isFinishing()) { MainActivity.syncOriginalPlayback(player.getCurrentPosition(), true); syncHandler.postDelayed(this, 650L); } } };
 
@@ -346,6 +352,9 @@ public class NativePlayerActivity extends Activity {
         showAssistantControls();
 
         String audioRawUrl = getIntent().getStringExtra(EXTRA_AUDIO_URL);
+        final boolean vkTrackValidation = getIntent().getBooleanExtra(EXTRA_VK_TRACK_VALIDATION, false)
+            && audioRawUrl != null;
+        final String vkAlternateUrl = getIntent().getStringExtra(EXTRA_VK_ALTERNATE_AUDIO_URL);
         if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
             String[] dualTrackUrls;
             try {
@@ -362,7 +371,10 @@ public class NativePlayerActivity extends Activity {
             boolean vkWebmPair = getIntent().getBooleanExtra(EXTRA_VK_WEBM_PAIR, false);
             MediaItem.Builder videoItemBuilder = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl));
             MediaItem.Builder audioItemBuilder = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl));
-            if (vkWebmPair) {
+            if (vkTrackValidation) {
+                // Progressive extractors identify the real container, not the provider's numeric type.
+                android.util.Log.i("RuFilmTV-AudioDiag", "VK track role validation enabled; MIME sniffing");
+            } else if (vkWebmPair) {
                 // The VK audio URL is a separate audio-only WebM stream. Do not let
                 // the CDN's generic video/webm response header misclassify it.
                 videoItemBuilder.setMimeType("video/webm");
@@ -376,7 +388,11 @@ public class NativePlayerActivity extends Activity {
             MediaItem videoItem = videoItemBuilder.build();
             MediaItem audioItem = audioItemBuilder.build();
             ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(this, httpFactory));
-            player.setMediaSource(new MergingMediaSource(pf.createMediaSource(videoItem), pf.createMediaSource(audioItem)));
+            if (vkTrackValidation) {
+                player.setMediaSource(vkRoleFilteredPair(pf, videoItem, audioItem));
+            } else {
+                player.setMediaSource(new MergingMediaSource(pf.createMediaSource(videoItem), pf.createMediaSource(audioItem)));
+            }
             android.util.Log.i("RuFilmTV", vkWebmPair
                 ? "VK dual-track handoff: Media3 WebM container sniffing enabled"
                 : "OK dual-track handoff: separate signed MP4 tracks");
@@ -397,6 +413,35 @@ public class NativePlayerActivity extends Activity {
         player.addListener(new Player.Listener() {
             @Override public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_READY && !startPositionApplied) {
+                    if (vkTrackValidation && !hasActualAudioTrack(player.getCurrentTracks())) {
+                        // A successful prepare with video but no audio is not an HTTP error.
+                        // Only the alternate already supplied for this same episode is considered.
+                        if (!vkAlternateAttempted && sameVkEpisodeAlternate(rawUrl, audioRawUrl, vkAlternateUrl)) {
+                            vkAlternateAttempted = true;
+                            requestedStartPositionMs = Math.max(requestedStartPositionMs, player.getCurrentPosition());
+                            player.setPlayWhenReady(false);
+                            player.stop();
+                            try {
+                                String[] urls = LocalStreamProxy.startPair(rawUrl, vkAlternateUrl, headers);
+                                ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(
+                                    new DefaultDataSource.Factory(NativePlayerActivity.this, httpFactory));
+                                player.setMediaSource(vkRoleFilteredPair(pf, MediaItem.fromUri(urls[0]), MediaItem.fromUri(urls[1])));
+                                android.util.Log.i("RuFilmTV-AudioDiag", "VK primary has no audio; validating same-episode alternate");
+                                player.prepare();
+                                return;
+                            } catch (Exception e) {
+                                android.util.Log.w("RuFilmTV-AudioDiag", "VK alternate preparation failed: " + e.getClass().getSimpleName());
+                                Toast.makeText(NativePlayerActivity.this, "Не удалось подготовить звуковую дорожку VK", Toast.LENGTH_LONG).show();
+                                finish();
+                                return;
+                            }
+                        }
+                        if (!vkMissingAudioReported) {
+                            vkMissingAudioReported = true;
+                            android.util.Log.w("RuFilmTV-AudioDiag", "VK source prepared without audio; alternate absent or not audio");
+                            Toast.makeText(NativePlayerActivity.this, "VK: звуковая дорожка не обнаружена", Toast.LENGTH_LONG).show();
+                        }
+                    }
                     startPositionApplied = true;
                     long duration = player.getDuration();
                     long target = requestedStartPositionMs;
@@ -533,6 +578,38 @@ public class NativePlayerActivity extends Activity {
             android.util.Log.e("RuFilmTV-DIAG", "OK LocalStreamProxy startup failed type=" + e.getClass().getName());
             return sourceUrl;
         }
+    }
+
+    private static boolean hasActualAudioTrack(androidx.media3.common.Tracks tracks) {
+        for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() == C.TRACK_TYPE_AUDIO && group.length > 0) return true;
+        }
+        return false;
+    }
+
+    private static boolean sameVkEpisodeAlternate(String video, String primary, String alternate) {
+        if (video == null || primary == null || alternate == null || alternate.equals(primary)) return false;
+        try {
+            Uri v = Uri.parse(video), a = Uri.parse(primary), b = Uri.parse(alternate);
+            String id = v.getQueryParameter("id");
+            String host = v.getHost();
+            return id != null && !id.isEmpty() && id.equals(a.getQueryParameter("id"))
+                && id.equals(b.getQueryParameter("id")) && host != null
+                && host.equalsIgnoreCase(a.getHost()) && host.equalsIgnoreCase(b.getHost())
+                && "https".equalsIgnoreCase(v.getScheme()) && "https".equalsIgnoreCase(a.getScheme())
+                && "https".equalsIgnoreCase(b.getScheme())
+                && "2".equals(v.getQueryParameter("type")) && "3".equals(a.getQueryParameter("type"))
+                && "4".equals(b.getQueryParameter("type"));
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static MediaSource vkRoleFilteredPair(ProgressiveMediaSource.Factory factory,
+            MediaItem video, MediaItem audio) {
+        return new MergingMediaSource(
+            new FilteringMediaSource(factory.createMediaSource(video), C.TRACK_TYPE_VIDEO),
+            new FilteringMediaSource(factory.createMediaSource(audio), C.TRACK_TYPE_AUDIO));
     }
 
     private void syncEpisodeStreamAfterSelection() {
