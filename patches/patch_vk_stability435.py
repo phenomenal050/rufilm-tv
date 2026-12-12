@@ -21,12 +21,6 @@ s = replace_once(
     "var selected=false,selectedAt=0,lastSent={},sentCount=0,activeHandoffToken=0,bufferedScanned=false;",
     "VK capture state",
 )
-old_mark = (
-    "function mark(token){selected=true;selectedAt=Date.now();activeHandoffToken=Number(token)||0;"
-    "if(activeHandoffToken){lastSent={};sentCount=0;}send({kind:'selected',frameUrl:String(location.href||''),"
-    "handoffToken:activeHandoffToken});\\n"
-    "try{performance.getEntriesByType('resource').slice(-120).forEach(function(x){candidate(x.name,'buffered-resource');});}catch(e){}}"
-)
 new_mark = (
     "function mark(token){var nextToken=Number(token)||0,firstSelection=!selected,"
     "newHandoff=nextToken>0&&nextToken!==activeHandoffToken;"
@@ -37,7 +31,10 @@ new_mark = (
     "if(!bufferedScanned){bufferedScanned=true;"
     "try{performance.getEntriesByType('resource').slice(-48).forEach(function(x){candidate(x.name,'buffered-resource');});}catch(e){}}}"
 )
-s = replace_once(s, old_mark, new_mark, "VK mark/rescan")
+mark_pattern = re.compile(r"function mark\\(token\\)\\{.*?catch\\(e\\)\\{\\}\\}", re.DOTALL)
+s, mark_count = mark_pattern.subn(new_mark, s, count=1)
+if mark_count != 1:
+    raise SystemExit(f"Build435 VK mark/rescan: expected one function, found {mark_count}")
 s = replace_once(s, "if(sentCount>=80)return;", "if(sentCount>=48)return;", "VK bridge message cap")
 s = replace_once(
     s,
