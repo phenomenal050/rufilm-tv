@@ -327,7 +327,14 @@ p = once(p, factoryOld, factoryNew, "Media3 resolving data source")
 
 p = once(p,
     "            String playbackUrl = (renPublicMp4) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);",
-    "            // Build434's verified Alloha path sends HLS/DASH through LocalStreamProxy.\\n            // VK's own DASH path and public REN MP4 remain unchanged.\\n            boolean useLocalProxy = adaptiveManifest && !vkManifest;\\n            String playbackUrl = renPublicMp4 ? rawUrl :\\n                createPlaybackUrl(rawUrl, headers, useLocalProxy);\\n            android.util.Log.i(\\\"RuFilmTV-DIAG\\\", \\\"NATIVE_ALLOHA_ROUTE=\\\" +\\n                (allohaPlayback ? (useLocalProxy ? \\\"BUILD434_LOCAL_PROXY\\\" : \\\"DIRECT_NON_ADAPTIVE\\\") :\\n                    (useLocalProxy ? \\\"STANDARD_LOCAL_PROXY\\\" : \\\"STANDARD_DIRECT\\\")));",
+    """            // Build434's verified Alloha path sends HLS/DASH through LocalStreamProxy.
+            // VK's own DASH path and public REN MP4 remain unchanged.
+            boolean useLocalProxy = adaptiveManifest && !vkManifest;
+            String playbackUrl = renPublicMp4 ? rawUrl :
+                createPlaybackUrl(rawUrl, headers, useLocalProxy);
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ALLOHA_ROUTE=" +
+                (allohaPlayback ? (useLocalProxy ? "BUILD434_LOCAL_PROXY" : "DIRECT_NON_ADAPTIVE") :
+                    (useLocalProxy ? "STANDARD_LOCAL_PROXY" : "STANDARD_DIRECT")));""",
     "restore Build434 Alloha LocalStreamProxy route")
 
 extraHelpers = r'''
