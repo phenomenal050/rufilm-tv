@@ -18,10 +18,8 @@ def once(old, new, label):
         raise SystemExit(f"{label}: expected one anchor, found {count}")
     s = s.replace(old, new, 1)
 
-# Guard against accidentally applying this to the old invasive WebView build.
-for forbidden in ("installCrossFrameMediaCapture",):
-    if forbidden in s:
-        raise SystemExit("Refusing non-Build412 WebView source; found " + forbidden)
+# Native 4.3.151 already contains the legacy cross-frame hook. Leave it untouched;
+# Alloha capture below observes normal WebResourceRequest traffic independently.
 if ("videoFullscreenButton.setOnClickListener(v->enterVideoFullscreenMode());" not in s and
         "videoFullscreenButton.setOnClickListener(v->startMedia3FromFullscreenButton());" not in s):
     raise SystemExit("Build412 existing fullscreen button anchor not found")
