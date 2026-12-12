@@ -220,7 +220,10 @@ jobs:
           grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
           PLAYER="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java"
+          PROXY="patches/LocalStreamProxy.java"
           grep -F 'captureAllohaResourceRequest(request);' "$SRC"
+          grep -F 'boolean mainFrame = request.isForMainFrame();' "$SRC"
+          grep -F 'mainFrame=' "$SRC"
           grep -F 'allohaResourceHeaders.clear();' "$SRC"
           grep -F 'allohaResourceHeaders.put(path, transportHeaders);' "$SRC"
           grep -F 'private HashMap<String, String> allohaTransportHeaders' "$SRC"
@@ -232,7 +235,9 @@ jobs:
           grep -F 'new ResolvingDataSource.Factory' "$PLAYER"
           grep -F 'mediaHeaderTemplate' "$PLAYER"
           grep -F 'userplay.live' "$PLAYER"
-          grep -F 'if (isAllohaPlayback(sourceUrl, headers)) return sourceUrl;' "$PLAYER"
+          grep -F 'LocalStreamProxy.startAlloha' "$PLAYER"
+          grep -F 'RESOURCE_HEADERS_MATCH' "$PROXY"
+          grep -F 'RESOURCE_HEADERS_TEMPLATE' "$PROXY"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
           PLAYER="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java"
           MANIFEST="rufilm-tv-2.9/app/src/main/AndroidManifest.xml"
@@ -333,7 +338,7 @@ jobs:
         if: github.ref == 'refs/heads/experiment/native-alloha-433' && env.ALLOHA_SIGNING_READY != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: RuFilmTV-Native-4.3.151-alloha433-DEBUG-TEST-ONLY
+          name: RuFilmTV-Native-4.3.152-alloha433-DEBUG-TEST-ONLY
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 

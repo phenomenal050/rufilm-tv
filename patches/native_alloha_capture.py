@@ -111,8 +111,11 @@ helpers = r'''
 
     // Passive observation only: the original WebView request and response are untouched.
     private void captureAllohaResourceRequest(WebResourceRequest request) {
-        if (request == null || request.isForMainFrame() || request.getUrl() == null ||
+        if (request == null || request.getUrl() == null ||
                 !"GET".equalsIgnoreCase(request.getMethod())) return;
+        // HLS manifests can be loaded as the main document of a provider iframe.
+        // Do not discard them: Build433 observed these requests and their custom headers.
+        boolean mainFrame = request.isForMainFrame();
         Uri uri = request.getUrl();
         if (!isAllohaHost(uri.getHost())) return;
         String path = uri.getPath();
@@ -219,8 +222,9 @@ helpers = r'''
         } else {
             android.util.Log.i("RuFilmTV-Alloha", "HLS resource captured file=" +
                 path.substring(path.lastIndexOf('/') + 1) +
-                " customHeaders=" + (allohaHeader(headers, "Authorizations") != null &&
-                                      allohaHeader(headers, "Accepts-Controls") != null));
+                " mainFrame=" + mainFrame +
+                " acceptsControls=" + (allohaHeader(headers, "Accepts-Controls") != null) +
+                " authorizations=" + (allohaHeader(headers, "Authorizations") != null));
         }
     }
 
@@ -471,10 +475,30 @@ p = once(p,
                context.contains("userplay.live");''',
 "Alloha direct host classification")
 
-# The Native player must not route Alloha HLS through the signed CDN proxy.
-p = once(p, "        if (!useSignedProxy) return sourceUrl;",
-         "        if (isAllohaPlayback(sourceUrl, headers)) return sourceUrl;\n        if (!useSignedProxy) return sourceUrl;",
-         "Alloha direct Media3 route")
+# Match the working Build433 route: authenticated loopback proxy with exact/template headers.
+p = once(p,
+'''        android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" + (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30") +
+            " source=" + diagnosticUrl(sourceUrl) +
+            " refererHost=" + headerHost(headers, "Referer") +
+            " originHost=" + headerHost(headers, "Origin"));
+        if (!useSignedProxy) return sourceUrl;''',
+'''        boolean allohaPlayback = isAllohaPlayback(sourceUrl, headers);
+        android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" +
+            (allohaPlayback ? "OK_LOCAL_PROXY" : (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30")) +
+            " source=" + diagnosticUrl(sourceUrl) +
+            " refererHost=" + headerHost(headers, "Referer") +
+            " originHost=" + headerHost(headers, "Origin"));
+        if (allohaPlayback) {
+            try {
+                return LocalStreamProxy.startAlloha(sourceUrl, headers, currentResourceHeaders,
+                    mediaHeaderTemplate, mediaHeaderHost);
+            } catch (Exception e) {
+                android.util.Log.e("RuFilmTV-DIAG", "Alloha LocalStreamProxy startup failed type=" +
+                    e.getClass().getName());
+            }
+        }
+        if (!useSignedProxy) return sourceUrl;''',
+"Alloha Build433 proxy route")
 
 # Use the resolver for the initial item. Other providers retain the original data source.
 p = once(p,

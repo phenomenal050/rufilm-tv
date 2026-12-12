@@ -39,6 +39,9 @@ public final class LocalStreamProxy {
     private static volatile String sessionToken;
     private static volatile int localPort;
     private static volatile Map<String, String> sessionHeaders = new ConcurrentHashMap<>();
+    private static volatile Map<String, Map<String, String>> sessionResourceHeaders = new ConcurrentHashMap<>();
+    private static volatile Map<String, String> sessionMediaHeaderTemplate = new ConcurrentHashMap<>();
+    private static volatile String sessionMediaHeaderHost = "";
 
     private LocalStreamProxy() {}
 
@@ -66,9 +69,62 @@ public final class LocalStreamProxy {
         return makeProxyUrl(sourceUrl);
     }
 
+    // Build433 Alloha handoff: original WebView headers, exact child-resource headers,
+    // and a same-host fallback for media segments whose request headers are incomplete.
+    public static synchronized String startAlloha(String sourceUrl, Map<String, String> headers,
+            Map<String, ? extends Map<String, String>> resourceHeaders,
+            Map<String, String> mediaHeaderTemplate, String mediaHeaderHost) throws IOException {
+        if (sourceUrl == null || !(sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://")))
+            throw new IOException("Unsupported Alloha media URL");
+        if (server == null || server.isClosed()) {
+            ServerSocket socket = new ServerSocket(0, 24, InetAddress.getByName("127.0.0.1"));
+            server = socket;
+            localPort = socket.getLocalPort();
+            acceptThread = new Thread(() -> acceptLoop(socket), "RuFilmTV-StreamProxy");
+            acceptThread.setDaemon(true);
+            acceptThread.start();
+        }
+        sessionToken = UUID.randomUUID().toString().replace("-", "");
+        sessionHeaders = new ConcurrentHashMap<>();
+        if (headers != null) sessionHeaders.putAll(headers);
+        Map<String, Map<String, String>> copiedResources = new ConcurrentHashMap<>();
+        if (resourceHeaders != null) {
+            for (Map.Entry<String, ? extends Map<String, String>> entry : resourceHeaders.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) continue;
+                Map<String, String> values = new ConcurrentHashMap<>();
+                values.putAll(entry.getValue());
+                copiedResources.put(entry.getKey(), values);
+            }
+        }
+        sessionResourceHeaders = copiedResources;
+        sessionMediaHeaderTemplate = new ConcurrentHashMap<>();
+        if (mediaHeaderTemplate != null) sessionMediaHeaderTemplate.putAll(mediaHeaderTemplate);
+        sessionMediaHeaderHost = mediaHeaderHost == null ? "" : mediaHeaderHost;
+        Log.i(TAG, "Prepared Alloha proxy session resources=" + sessionResourceHeaders.size() +
+                " templateReady=" + hasHeader(sessionMediaHeaderTemplate, "Authorizations") +
+                " controlsReady=" + hasHeader(sessionMediaHeaderTemplate, "Accepts-Controls"));
+        return makeProxyUrl(sourceUrl);
+    }
+
+    private static boolean hasHeader(Map<String, String> values, String wanted) {
+        if (values == null) return false;
+        for (Map.Entry<String, String> entry : values.entrySet())
+            if (entry.getKey() != null && wanted.equalsIgnoreCase(entry.getKey()) &&
+                    entry.getValue() != null && !entry.getValue().isEmpty()) return true;
+        return false;
+    }
+
+    private static String resourceFileName(String path) {
+        if (path == null || path.isEmpty()) return "unknown";
+        return path.substring(path.lastIndexOf('/') + 1);
+    }
+
     public static synchronized void invalidateSession() {
         sessionToken = null;
         sessionHeaders = new ConcurrentHashMap<>();
+        sessionResourceHeaders = new ConcurrentHashMap<>();
+        sessionMediaHeaderTemplate = new ConcurrentHashMap<>();
+        sessionMediaHeaderHost = "";
         Log.i(TAG, "Invalidated previous Media3 proxy session");
     }
 
@@ -136,7 +192,36 @@ public final class LocalStreamProxy {
             upstream.setUseCaches(false);
             upstream.setRequestMethod(method);
             upstream.setRequestProperty("Connection", "close");
-            for (Map.Entry<String, String> h : sessionHeaders.entrySet()) {
+            Map<String, String> requestHeaders = new HashMap<>(sessionHeaders);
+            Uri targetUri = Uri.parse(target);
+            String targetHost = targetUri.getHost();
+            String targetPath = targetUri.getPath();
+            Map<String, String> exactResourceHeaders =
+                    targetPath == null ? null : sessionResourceHeaders.get(targetPath);
+            String lowerPath = targetPath == null ? "" : targetPath.toLowerCase(Locale.ROOT);
+            boolean mediaResource = lowerPath.endsWith(".m4s") || lowerPath.endsWith(".mp4") ||
+                    lowerPath.endsWith(".ts") || lowerPath.endsWith(".aac");
+            boolean sameTemplateHost = sessionMediaHeaderHost.isEmpty() ||
+                    (targetHost != null && sessionMediaHeaderHost.equalsIgnoreCase(targetHost));
+            boolean templateReady = hasHeader(sessionMediaHeaderTemplate, "Authorizations") &&
+                    hasHeader(sessionMediaHeaderTemplate, "Accepts-Controls");
+            if (mediaResource && sameTemplateHost && templateReady)
+                requestHeaders.putAll(sessionMediaHeaderTemplate);
+            if (exactResourceHeaders != null) requestHeaders.putAll(exactResourceHeaders);
+            boolean exactReady = hasHeader(exactResourceHeaders, "Authorizations") &&
+                    hasHeader(exactResourceHeaders, "Accepts-Controls");
+            if (!sessionResourceHeaders.isEmpty() || !sessionMediaHeaderTemplate.isEmpty()) {
+                String details = " file=" + resourceFileName(targetPath) +
+                    " acceptsControls=" + hasHeader(requestHeaders, "Accepts-Controls") +
+                    " authorizations=" + hasHeader(requestHeaders, "Authorizations");
+                if (exactReady)
+                    Log.i("RuFilmTV-Media3HTTP", "RESOURCE_HEADERS_MATCH" + details);
+                else if (mediaResource && sameTemplateHost && templateReady)
+                    Log.i("RuFilmTV-Media3HTTP", "RESOURCE_HEADERS_TEMPLATE" + details);
+                else
+                    Log.i("RuFilmTV-Media3HTTP", "RESOURCE_HEADERS_SESSION" + details);
+            }
+            for (Map.Entry<String, String> h : requestHeaders.entrySet()) {
                 String key = h.getKey();
                 if (key == null || h.getValue() == null) continue;
                 String lower = key.toLowerCase(Locale.ROOT);
