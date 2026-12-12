@@ -24,7 +24,7 @@ s = replace_once(
 old_mark = (
     "function mark(token){selected=true;selectedAt=Date.now();activeHandoffToken=Number(token)||0;"
     "if(activeHandoffToken){lastSent={};sentCount=0;}send({kind:'selected',frameUrl:String(location.href||''),"
-    "handoffToken:activeHandoffToken});\n"
+    "handoffToken:activeHandoffToken});\\n"
     "try{performance.getEntriesByType('resource').slice(-120).forEach(function(x){candidate(x.name,'buffered-resource');});}catch(e){}}"
 )
 new_mark = (
