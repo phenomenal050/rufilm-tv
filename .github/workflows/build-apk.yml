@@ -218,6 +218,27 @@ jobs:
           grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
+      - name: Verify Native Alloha direct handoff and episode readiness
+        run: |
+          set -euo pipefail
+          MAIN="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
+          PLAYER="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java"
+          grep -F 'resetAllohaCaptureForEpisodeSelection(season, episode);' "$MAIN"
+          grep -F 'private boolean isAllohaCaptureReadyForPlayback()' "$MAIN"
+          grep -F 'requestAllohaLaunchWhenReady();' "$MAIN"
+          grep -F 'if (allohaContextForGuard && !isAllohaCaptureReadyForPlayback())' "$MAIN"
+          grep -F 'DIRECT_ALLOHA' "$PLAYER"
+          grep -F 'removeHeaderIgnoreCase(headers, "Accepts-Controls");' "$PLAYER"
+          grep -F 'removeHeaderIgnoreCase(headers, "Authorizations");' "$PLAYER"
+          grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(rawUrl, headers))' "$PLAYER"
+          grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(url, headers))' "$PLAYER"
+          if grep -F 'LocalStreamProxy.startAlloha' "$PLAYER"; then
+            echo "Alloha must use the Build433 direct route, not LocalStreamProxy"
+            exit 1
+          fi
+          grep -F 'applicationId = "tv.rufilm.native"' patches/app-build.gradle.kts
+          grep -F 'versionCode = 373' patches/app-build.gradle.kts
+          grep -F 'versionName = "4.3.155"' patches/app-build.gradle.kts
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
@@ -251,7 +272,7 @@ jobs:
               if m:
                   assert "FAILED" not in line and (m.group(2) or m.group(1)) == "1.11.1", line
           PY
-      - name: Build APK with persistent signing key
+      - name: Build APK with unique one-build signing key
         working-directory: rufilm-tv-2.9
         run: gradle --no-daemon assembleDebug
       - name: Verify APK package metadata, signing and SHA-256
@@ -269,7 +290,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish Native test build to the in-app updater
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1' && github.ref != 'refs/heads/port/native-alloha-4.3.151'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1' && github.ref != 'refs/heads/port/native-alloha-4.3.151' && github.ref != 'refs/heads/fix/native-alloha-direct-handoff'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
