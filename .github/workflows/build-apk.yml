@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'port/native-alloha-4.3.151', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'port/native-alloha-4.3.151', 'port/native-build434-alloha-4.3.159', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -54,7 +54,7 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Align Android Gradle plugin for compileSdk 36 (Native Alloha port)
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/port/native-alloha-4.3.151'
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/port/native-alloha-4.3.151' || github.ref == 'refs/heads/port/native-build434-alloha-4.3.159'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -218,7 +218,7 @@ jobs:
           grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
-      - name: Verify Native Alloha proxy handoff and episode readiness
+      - name: Verify Build434 Alloha direct Media3 handoff and Native episode selection
         run: |
           set -euo pipefail
           MAIN="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
@@ -231,16 +231,18 @@ jobs:
           grep -F 'requestAllohaLaunchWhenReady();' "$MAIN"
           grep -F 'boolean allohaSelectedForGuard = "AllohaTV".equalsIgnoreCase(nativeSelectedProvider)' "$MAIN"
           grep -F 'if ((allohaSelectedForGuard || allohaContextForGuard) &&' "$MAIN"
-          grep -F 'ALLOHA_LOCAL_PROXY' "$PLAYER"
-          grep -F 'String proxyUrl = LocalStreamProxy.startAlloha(sourceUrl,' patches/native_alloha_capture.py
-          grep -F 'currentAllohaProxyHeaders.isEmpty() ? headers : currentAllohaProxyHeaders' patches/native_alloha_capture.py
+          grep -F 'ALLOHA_DIRECT_RESOURCE_HEADERS' "$PLAYER"
+          grep -F 'if (allohaPlayback) return sourceUrl;' patches/native_alloha_capture.py
+          grep -F 'Build434 Alloha direct Media3 route' patches/native_alloha_capture.py
           grep -F 'removeHeaderIgnoreCase(headers, "Accepts-Controls");' "$PLAYER"
           grep -F 'removeHeaderIgnoreCase(headers, "Authorizations");' "$PLAYER"
           grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(rawUrl, headers))' "$PLAYER"
           grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(url, headers))' "$PLAYER"
+          grep -F 'RESOURCE_HEADERS_MATCH' patches/native_alloha_capture.py
+          grep -F 'RESOURCE_HEADERS_TEMPLATE' patches/native_alloha_capture.py
           grep -F 'applicationId = "tv.rufilm.native"' patches/app-build.gradle.kts
-          grep -F 'versionCode = 376' patches/app-build.gradle.kts
-          grep -F 'versionName = "4.3.158"' patches/app-build.gradle.kts
+          grep -F 'versionCode = 377' patches/app-build.gradle.kts
+          grep -F 'versionName = "4.3.159"' patches/app-build.gradle.kts
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
