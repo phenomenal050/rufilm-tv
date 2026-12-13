@@ -15,6 +15,28 @@ once("import java.util.Locale;", "import java.util.Locale;\nimport java.util.Map
 once('    private boolean externalLaunchPending = false;', '''    private boolean externalLaunchPending = false;
     private volatile long mxPlayIntentUntil = 0L;
     private volatile boolean mxOfferTriggered = false;
+    private volatile String nativeSelectedProvider = "";
+    private volatile String nativeVkSelectionToken = "";
+    private volatile String nativeVkSelectedEmbed = "";
+    private volatile String nativeVkMetadataUrl = "";
+    private final java.util.HashSet<String> nativeVkPublicChecks = new java.util.HashSet<>();
+    private volatile String nativeVkSelectionPage = "";
+    private int nativeVkFrameIndex = -1;
+    private volatile boolean nativeVkHandoffStarted = false;
+    private volatile boolean nativeVkFrameIsolated = false;
+    private final java.util.ArrayList<String> nativeVkVideoVariants = new java.util.ArrayList<>();
+    private final java.util.ArrayList<String> nativeVkAudioVariants = new java.util.ArrayList<>();
+    private long nativeVkVariantCollectUntil = 0L;
+    private String nativeVkVariantCollectId = "";
+    private volatile String nativeVgtrkSelectionToken = "";
+    private volatile String nativeOkDashSelectionToken = "";
+    private String nativeOkDashSelectionPage = "";
+    private long nativeOkDashSelectionGeneration = -1L;
+    private boolean nativeOkDashDelivered = false;
+    private boolean nativeOkDashExpired = false;
+    private int nativeOkDashFrameIndex = -1;
+    private boolean nativeOkHandoffStarted = false;
+    private String nativeVgtrkSelectionPage = "";
     private final Object mediaCaptureLock = new Object();
     private String capturedMediaUrl = null;
     private String capturedMediaReferer = null;
@@ -26,9 +48,13 @@ once('    private boolean externalLaunchPending = false;', '''    private boolea
     private long capturedMediaAt = 0L;
     private int capturedMediaPriority = 0; // HLS/DASH manifests outrank individual MP4 fragments.
     private String capturedMediaPageUrl = null;
+    // Cached only from WebView UI-thread callbacks. shouldInterceptRequest and
+    // JavascriptInterface callbacks may execute on worker threads.
+    private volatile String cachedWebViewUrl = null;
+    private volatile String cachedWebViewUserAgent = null;
     private long mediaCaptureGeneration = 0L;
     private long lastNativePlayerLaunchAt = 0L;
-    private boolean nativePlayerLaunching = false;''', "media fields")
+    private volatile boolean nativePlayerLaunching = false;''', "media fields")
 
 anchor = "    // ABP-style network filtering; the cinema origin and ordinary media requests are exempt."
 capture = '''    // Never let the ad filter intercept actual video manifests or media segments.
@@ -41,6 +67,10 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         String host = parsed.getHost();
         if (host == null) return false;
         String h = host.toLowerCase(Locale.ROOT);
+        // Keep the original Smotrim player assets intact; preserve the server response and MIME.
+        if (h.equals("player.vgtrk.com") || h.equals("player.smotrim.ru") ||
+                h.equals("player-api.smotrim.ru") || h.equals("cdn.smotrim.ru") ||
+                h.equals("vod.smotrim.ru")) return true;
         // VK/OK player bootstrap, API and media must never be mistaken for ad requests.
         boolean vkHost = h.equals("vk.com") || h.endsWith(".vk.com") ||
             h.equals("vk.ru") || h.endsWith(".vk.ru") ||
@@ -133,9 +163,18 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         try {
             Uri u=Uri.parse(rawUrl); String h=u.getHost();
             String type=u.getQueryParameter("type");
-            return h!=null&&h.toLowerCase(Locale.ROOT).endsWith(".vkuser.net")&&
-                u.getQueryParameter("bytes")!=null&&u.getQueryParameter("sig")!=null&&u.getQueryParameter("id")!=null&&
-                ("2".equals(type)||"3".equals(type)||"4".equals(type));
+            String host = h == null ? "" : h.toLowerCase(Locale.ROOT);
+            boolean cdnHost = host.endsWith(".vkuser.net") ||
+                host.endsWith(".vkuseraudio.net") || host.endsWith(".vk-cdn.net") ||
+                ("VK".equalsIgnoreCase(nativeSelectedProvider) &&
+                 "https".equalsIgnoreCase(u.getScheme()) &&
+                 host.matches("vkvd[0-9]+[.]okcdn[.]ru") && "/".equals(u.getPath()));
+            // VK's newer episode CDN can expose its companion audio request as
+            // type=0. Keep this opt-in strictly VK-only; type=0 is not an OK.ru track.
+            boolean vkTypeZeroAudio = "VK".equalsIgnoreCase(nativeSelectedProvider) && "0".equals(type);
+            return cdnHost && u.getQueryParameter("bytes")!=null&&
+                u.getQueryParameter("sig")!=null&&u.getQueryParameter("id")!=null&&
+                ("2".equals(type)||"3".equals(type)||"4".equals(type)||vkTypeZeroAudio);
         } catch(Exception ignored){return false;}
     }
 
@@ -152,8 +191,9 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     }
 
     private void resetCapturedMediaForPageIfNeeded() {
-        String page = null;
-        try { if (web != null) page = web.getUrl(); } catch (Exception ignored) { }
+        // Do not call WebView APIs here: this method is also reached from
+        // shouldInterceptRequest / JS bridge worker threads.
+        String page = cachedWebViewUrl;
         if (page == null || page.isEmpty()) return;
         boolean invalidateOkSession = false;
         synchronized (mediaCaptureLock) {
@@ -168,6 +208,10 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 boolean hadOkSession = capturedOkId != null || capturedOkPageUrl != null ||
                         isOkRuPageUrl(capturedMediaReferer) || isOkRuPageUrl(page);
                 capturedMediaPageUrl = page;
+                if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
+                    setNativeSelectedProvider("");
+                    hadOkSession = true;
+                }
                 if (hadOkSession) {
                     capturedMediaUrl = null;
                     capturedMediaReferer = null;
@@ -195,11 +239,26 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         }
     }
 
+    // Deduplicate byte windows for comparison only; retain observed URLs intact.
+    private void rememberVkVariant(java.util.ArrayList<String> variants, String url) {
+        String key = url.replaceAll("([?&]bytes=)[^&]*", "$1");
+        for (String existing : variants) {
+            if (key.equals(existing.replaceAll("([?&]bytes=)[^&]*", "$1"))) return;
+        }
+        if (variants.size() < 3) variants.add(url);
+    }
+
     private void captureMediaRequest(WebResourceRequest request) {
         if (request == null || request.getUrl() == null ||
                 !"GET".equalsIgnoreCase(request.getMethod())) return;
         resetCapturedMediaForPageIfNeeded();
         String url = request.getUrl().toString();
+        // A VK request belongs to exactly one explicitly selected episode.
+        final String requestVkSelection = nativeVkSelectionToken;
+        final boolean vkRequest = "VK".equalsIgnoreCase(nativeSelectedProvider);
+        if ("ВГТРК".equals(nativeSelectedProvider) ||
+                !nativeOkDashSelectionToken.isEmpty() ||
+                "vod.smotrim.ru".equalsIgnoreCase(request.getUrl().getHost())) return;
         String lower = url.toLowerCase(Locale.ROOT);
         String mediaPath = request.getUrl().getPath();
         if (mediaPath != null && mediaPath.toLowerCase(Locale.ROOT).endsWith("/stub.mp4")) {
@@ -211,12 +270,31 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         boolean okChunk = isOkChunkUrl(url);
         Uri requestUri = request.getUrl();
         String requestHost = requestUri.getHost();
-        if (requestHost != null && requestHost.toLowerCase(Locale.ROOT).endsWith(".vkuser.net")) {
+        String requestReferer = request.getRequestHeaders().get("Referer");
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider) && requestHost != null) {
+            String rh = requestHost.toLowerCase(Locale.ROOT);
+            boolean vkRelated = rh.contains("vk") || rh.contains("userapi") || rh.contains("mycdn");
+            String path = requestUri.getPath() == null ? "" : requestUri.getPath();
+            if (vkRelated || lower.contains(".mpd") || lower.contains(".m3u8")) {
+                android.util.Log.i("RuFilmTV-DIAG", "VK REQUEST host=" + requestHost +
+                    " path=" + path + " type=" + requestUri.getQueryParameter("type") +
+                    " bytes=" + (requestUri.getQueryParameter("bytes") != null) +
+                    " sig=" + (requestUri.getQueryParameter("sig") != null) +
+                    " id=" + (requestUri.getQueryParameter("id") != null) +
+                    " refererHost=" + (requestReferer == null ? "" : Uri.parse(requestReferer).getHost()) +
+                    " recognizedChunk=" + okChunk);
+            }
+        }
+        if (requestHost != null && (requestHost.toLowerCase(Locale.ROOT).endsWith(".vkuser.net") ||
+                requestHost.toLowerCase(Locale.ROOT).endsWith(".vkuseraudio.net") ||
+                requestHost.toLowerCase(Locale.ROOT).endsWith(".vk-cdn.net"))) {
             android.util.Log.i("RuFilmTV-DIAG", "OK CDN request host=" + requestHost +
                 " type=" + requestUri.getQueryParameter("type") +
                 " bytes=" + (requestUri.getQueryParameter("bytes") != null) +
                 " sig=" + (requestUri.getQueryParameter("sig") != null) +
                 " id=" + (requestUri.getQueryParameter("id") != null) +
+                " bootstrap=" + "1".equals(requestUri.getQueryParameter("type")) +
+                " selectedProvider=" + nativeSelectedProvider +
                 " recognized=" + okChunk);
         }
         if (!(playlist || directVideo || okChunk) || (isAdRequest(url) && !isRuFilmMediaRequest(url))) return;
@@ -242,22 +320,65 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             String cookie = android.webkit.CookieManager.getInstance().getCookie(url);
             if (cookie != null && !cookie.isEmpty()) safeHeaders.put("Cookie", cookie);
         } catch (Exception ignored) { }
-        if ((userAgent == null || userAgent.isEmpty()) && web != null) {
-            try { userAgent = web.getSettings().getUserAgentString(); } catch (Exception ignored) { }
+        if (userAgent == null || userAgent.isEmpty()) {
+            userAgent = cachedWebViewUserAgent;
+        }
+        if (vkRequest) {
+            if (!requestVkSelection.equals(nativeVkSelectionToken) || !isNativeVkSourceCandidate(url, referer)) {
+                if (okChunk) android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_TRACK_REJECTED selection_or_referer; isolated=" + nativeVkFrameIsolated);
+                return;
+            }
+            // Do not transfer account credentials from the WebView to native playback.
+            for (String key : safeHeaders.keySet()) {
+                if ("Cookie".equalsIgnoreCase(key) || "Authorization".equalsIgnoreCase(key)) {
+                    android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_TRACK_REJECTED credentials_present");
+                    return;
+                }
+            }
+            safeHeaders.keySet().removeIf(key -> key.toLowerCase(Locale.ROOT).startsWith("x-"));
+        }
+        if (!requestVkSelection.equals(nativeVkSelectionToken)) return;
+        if (okChunk && isNativeProviderRefererMismatch(referer)) {
+            android.util.Log.w("RuFilmTV-DIAG", "Discarded stale CDN track from other provider; selected=" +
+                    nativeSelectedProvider + " refererHost=" + Uri.parse(referer).getHost());
+            return;
         }
         if (okChunk) {
             Uri u=Uri.parse(url); String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
             long now=System.currentTimeMillis();
             synchronized(mediaCaptureLock) {
-                if(capturedOkId==null||!capturedOkId.equals(id)){capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;}
+                if (!requestVkSelection.equals(nativeVkSelectionToken) || (vkRequest && !isNativeVkSourceCandidate(url, referer))) return;
+                if(capturedOkId==null||!capturedOkId.equals(id)){
+                    android.util.Log.w("RuFilmTV-DIAG", "OK TRACK ID CHANGE old=" + capturedOkId +
+                        " new=" + id + " incomingType=" + type + " selectedProvider=" + nativeSelectedProvider +
+                        "; clearing prior A/V pair");
+                    capturedOkId=id;capturedOkVideoUrl=null;capturedOkAudioUrl=null;
+                    if (vkRequest) {
+                        nativeVkVideoVariants.clear();
+                        nativeVkAudioVariants.clear();
+                        nativeVkVariantCollectUntil = 0L;
+                        nativeVkVariantCollectId = "";
+                        capturedMediaUrl=null; capturedMediaReferer=null; capturedMediaUserAgent=null;
+                        capturedMediaHeaders.clear(); capturedMediaMimeType=null;
+                    }
+                }
                 if("2".equals(type)){
+                    if (vkRequest) {
+                        rememberVkVariant(nativeVkVideoVariants,url);
+                        url = nativeVkVideoVariants.get(0);
+                    }
                     capturedOkVideoUrl=url;capturedMediaUrl=url;capturedMediaHeaders=safeHeaders;
                     capturedMediaReferer=(referer==null||referer.isEmpty())?BASE+"/":referer;
                     capturedMediaUserAgent=userAgent;
                     android.util.Log.i("RuFilmTV","Captured OK video track id="+id);
-                }else if("3".equals(type)||"4".equals(type)){
+                }else if("3".equals(type)||"4".equals(type)||(vkRequest && "0".equals(type))){
+                    if (vkRequest) {
+                        rememberVkVariant(nativeVkAudioVariants,url);
+                        url = nativeVkAudioVariants.get(0);
+                    }
                     capturedOkAudioUrl=url;
-                    android.util.Log.i("RuFilmTV","Captured OK audio track id="+id+" type="+type);
+                    android.util.Log.i("RuFilmTV","Captured "+(vkRequest?"VK":"OK")+
+                        " audio candidate id="+id+" type="+type);
                 }
                 capturedMediaAt=now;capturedMediaPriority=4;
                 if(mxPlayIntentUntil>now)mxPlayIntentUntil=now+60000L;
@@ -267,6 +388,7 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         }
         int priority = playlist ? 3 : 1;
         synchronized (mediaCaptureLock) {
+            if (!requestVkSelection.equals(nativeVkSelectionToken) || (vkRequest && !isNativeVkSourceCandidate(url, referer))) return;
             long now = System.currentTimeMillis();
             if (capturedMediaMimeType != null && isOkRuPageUrl(capturedMediaReferer) && !isOkRuPageUrl(referer)) {
                 capturedMediaUrl = null; capturedMediaReferer = null; capturedMediaUserAgent = null;
@@ -276,6 +398,11 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                 android.util.Log.i("RuFilmTV-DIAG", "Discarded OK.ru extractor source after switching provider");
             }
             if (capturedOkId != null) {
+                if (vkRequest && capturedOkVideoUrl != null && capturedOkAudioUrl != null) return;
+                if (vkRequest) {
+                    nativeVkVideoVariants.clear(); nativeVkAudioVariants.clear();
+                    nativeVkVariantCollectUntil = 0L; nativeVkVariantCollectId = "";
+                }
                 capturedOkId = null; capturedOkVideoUrl = null; capturedOkAudioUrl = null;
                 capturedMediaPriority = 0;
                 android.util.Log.i("RuFilmTV-DIAG", "Cleared previous OK.ru session before non-OK media capture");
@@ -302,6 +429,205 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
         catch (Exception ignored) { return false; }
     }
 
+    private void setNativeSelectedProvider(String provider) {
+        nativeSelectedProvider = provider == null ? "" : provider.trim();
+        if (!"ВГТРК".equals(nativeSelectedProvider)) nativeVgtrkSelectionToken = "";
+        if (!"OK.ru".equalsIgnoreCase(nativeSelectedProvider)) nativeOkDashSelectionToken = "";
+        if (!"VK".equalsIgnoreCase(nativeSelectedProvider)) {
+            nativeVkSelectionToken = "";
+            nativeVkSelectedEmbed = "";
+            nativeVkMetadataUrl = "";
+            synchronized (nativeVkPublicChecks) { nativeVkPublicChecks.clear(); }
+            nativeVkSelectionPage = "";
+            nativeVkFrameIndex = -1;
+            nativeVkHandoffStarted = false;
+            nativeVkFrameIsolated = false;
+            synchronized (mediaCaptureLock) {
+                nativeVkVideoVariants.clear(); nativeVkAudioVariants.clear();
+                nativeVkVariantCollectUntil = 0L; nativeVkVariantCollectId = "";
+            }
+        }
+        android.util.Log.i("RuFilmTV-DIAG", "Native source capture provider=" + nativeSelectedProvider);
+    }
+
+    // Accept only a successfully loaded public HLS master from the selected official iframe.
+    private void onNativeVgtrkManifest(String url, String token) {
+        runOnUiThread(() -> {
+            if (web == null || nativePlayerLaunching || !"ВГТРК".equals(nativeSelectedProvider) ||
+                    token == null || token.isEmpty() || !token.equals(nativeVgtrkSelectionToken) ||
+                    !java.util.Objects.equals(nativeVgtrkSelectionPage, web.getUrl())) return;
+            Uri manifest = Uri.parse(url);
+            String path = manifest.getPath();
+            if (!"https".equalsIgnoreCase(manifest.getScheme()) ||
+                    !"vod.smotrim.ru".equalsIgnoreCase(manifest.getHost()) ||
+                    path == null || !path.toLowerCase(Locale.ROOT).endsWith(".m3u8")) return;
+            nativeVgtrkSelectionToken = "";
+            synchronized (mediaCaptureLock) {
+                capturedMediaUrl = url;
+                capturedMediaReferer = "https://player.smotrim.ru/";
+                capturedMediaUserAgent = cachedWebViewUserAgent;
+                capturedMediaHeaders = new HashMap<>();
+                capturedMediaHeaders.put("Referer", capturedMediaReferer);
+                capturedMediaHeaders.put("Origin", "https://player.smotrim.ru");
+                if (cachedWebViewUserAgent != null) capturedMediaHeaders.put("User-Agent", cachedWebViewUserAgent);
+                capturedMediaMimeType = null;
+                capturedMediaPageUrl = web.getUrl();
+                capturedMediaAt = System.currentTimeMillis();
+                capturedMediaPriority = 3;
+            }
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VGTRK_MASTER_READY");
+            armMxPlayIntent();
+        });
+    }
+
+    // Native OK selection accepts a successful, unprotected DASH manifest from the selected official iframe.
+    private void onNativeOkDashManifest(String url, String token, String origin) {
+        runOnUiThread(() -> {
+            String reject = null;
+            if (web == null) reject = "web";
+            else if (nativePlayerLaunching || nativeOkDashDelivered) reject = "already-launching";
+            else if (nativeOkDashExpired) reject = "expired";
+            else if (!"OK.ru".equalsIgnoreCase(nativeSelectedProvider)) reject = "provider";
+            else if (token == null || token.isEmpty() || !token.equals(nativeOkDashSelectionToken)) reject = "selection";
+            else if (nativeOkDashSelectionGeneration != mediaCaptureGeneration) reject = "generation";
+            else if (!java.util.Objects.equals(nativeOkDashSelectionPage, web.getUrl())) reject = "page";
+            if (reject != null) {
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_REJECT " + reject);
+                return;
+            }
+            Uri manifest = Uri.parse(url);
+            String host = manifest.getHost();
+            if (!"https".equalsIgnoreCase(manifest.getScheme()) || host == null ||
+                    !host.toLowerCase(Locale.ROOT).endsWith(".okcdn.ru")) {
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_REJECT manifest-host");
+                return;
+            }
+            nativeOkDashDelivered = true;
+            synchronized (mediaCaptureLock) {
+                capturedOkId = null; capturedOkVideoUrl = null; capturedOkAudioUrl = null;
+                capturedMediaUrl = url;
+                capturedMediaMimeType = "application/dash+xml";
+                capturedMediaReferer = origin + "/";
+                capturedMediaUserAgent = cachedWebViewUserAgent;
+                capturedMediaHeaders.clear();
+                capturedMediaHeaders.put("Referer", capturedMediaReferer);
+                capturedMediaHeaders.put("Origin", origin);
+                if (cachedWebViewUserAgent != null) capturedMediaHeaders.put("User-Agent", cachedWebViewUserAgent);
+                capturedMediaPageUrl = web.getUrl();
+                capturedMediaAt = System.currentTimeMillis();
+                capturedMediaPriority = 5;
+            }
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_DASH_READY host=" + host);
+            armMxPlayIntent();
+        });
+    }
+
+    private boolean isNativeVkEmbed(String value) {
+        if (value == null || value.isEmpty()) return false;
+        try {
+            Uri u = Uri.parse(value);
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
+            return "https".equalsIgnoreCase(u.getScheme()) &&
+                (host.equals("vkvideo.ru") || host.endsWith(".vkvideo.ru") ||
+                 host.equals("vk.com") || host.endsWith(".vk.com") ||
+                 host.equals("vk.ru") || host.endsWith(".vk.ru")) &&
+                "/video_ext.php".equals(u.getPath()) &&
+                u.getQueryParameter("oid") != null && u.getQueryParameter("id") != null;
+        } catch (Exception ignored) { return false; }
+    }
+
+    private boolean isNativeVkPublicMediaUrl(String value) {
+        if (value == null || value.isEmpty()) return false;
+        try {
+            Uri u = Uri.parse(value);
+            String h = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
+            return "https".equalsIgnoreCase(u.getScheme()) && u.getUserInfo() == null &&
+                (h.endsWith(".vkuser.net") || h.endsWith(".vk-cdn.net") ||
+                 h.endsWith(".okcdn.ru") || h.endsWith(".userapi.com")) &&
+                u.getQueryParameter("bytes") == null && u.getQueryParameter("range") == null &&
+                !isOkChunkUrl(value);
+        } catch (Exception ignored) { return false; }
+    }
+
+    // Accept only ordinary uncredentialed full-file/manifest requests from
+    // the full selected embed. Never infer a new URL.
+    private boolean isNativeVkStandaloneSource(String url) {
+        if (!isNativeVkPublicMediaUrl(url)) return false;
+        try {
+            Uri u = Uri.parse(url);
+            String path = u.getPath();
+            if (path == null || u.getEncodedQuery() != null || u.getFragment() != null) return false;
+            String lower = path.toLowerCase(Locale.ROOT);
+            return (lower.endsWith(".mp4") || lower.endsWith(".webm") ||
+                    lower.endsWith(".m3u8") || lower.endsWith(".mpd")) &&
+                !lower.endsWith("/stub.mp4") && !lower.endsWith("/init.mp4") &&
+                !lower.contains("/segments/") && !lower.contains("/chunks/");
+        } catch (Exception ignored) { return false; }
+    }
+
+    // Current VK Video delivers DASH manifests on signed path-style URLs such as
+    // vkvdNNN.okcdn.ru/.../ondemand/dash4_....mpd. The browser may send only an
+    // origin-only Referer for those cross-origin requests. Accept only that
+    // specific manifest shape from the isolated, explicitly selected VK embed.
+    private boolean isNativeVkDashManifest(String url) {
+        if (!isNativeVkPublicMediaUrl(url)) return false;
+        try {
+            Uri u = Uri.parse(url);
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
+            String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
+            return "https".equalsIgnoreCase(u.getScheme()) &&
+                host.matches("vkvd[0-9]+[.]okcdn[.]ru") &&
+                path.contains("/ondemand/dash4_") && path.endsWith(".mpd") &&
+                u.getEncodedQuery() == null && u.getFragment() == null;
+        } catch (Exception ignored) { return false; }
+    }
+
+    // Cross-origin requests may contain an origin-only Referer under the browser
+    // referrer policy. Do not demand parameters that the browser does not send.
+    // A full reference to another episode is never accepted.
+    private boolean isNativeVkSourceCandidate(String url, String referer) {
+        if (!"VK".equalsIgnoreCase(nativeSelectedProvider)) return true;
+        String embed = nativeVkSelectedEmbed;
+        if (nativeVkSelectionToken.isEmpty() || nativeVkHandoffStarted || !nativeVkFrameIsolated ||
+                !java.util.Objects.equals(nativeVkSelectionPage, cachedWebViewUrl) ||
+                System.currentTimeMillis() > mxPlayIntentUntil) return false;
+        if (!isNativeVkEmbed(embed) || referer == null || referer.isEmpty() || url == null) return false;
+        try {
+            Uri a = Uri.parse(embed), b = Uri.parse(referer), u = Uri.parse(url);
+            if (!"https".equalsIgnoreCase(b.getScheme()) || b.getUserInfo() != null ||
+                    !java.util.Objects.equals(a.getHost(), b.getHost()) ||
+                    (b.getPort() != -1 && b.getPort() != 443)) return false;
+            boolean fullMatch = isNativeVkEmbed(referer) &&
+                java.util.Objects.equals(a.getQueryParameter("oid"), b.getQueryParameter("oid")) &&
+                java.util.Objects.equals(a.getQueryParameter("id"), b.getQueryParameter("id"));
+            String refPath = b.getPath();
+            boolean originOnly = (refPath == null || refPath.isEmpty() || "/".equals(refPath)) &&
+                b.getEncodedQuery() == null && b.getFragment() == null;
+            boolean acceptedSource = isOkChunkUrl(url) ||
+                (url.equals(nativeVkMetadataUrl) && isNativeVkPublicMediaUrl(url)) ||
+                (fullMatch && isNativeVkStandaloneSource(url)) ||
+                (originOnly && isNativeVkDashManifest(url));
+            return (fullMatch || originOnly) && "https".equalsIgnoreCase(u.getScheme()) && acceptedSource;
+        } catch (Exception ignored) { return false; }
+    }
+
+    private boolean isNativeProviderRefererMismatch(String referer) {
+        String expected = nativeSelectedProvider;
+        if (expected == null || expected.isEmpty() || referer == null || referer.isEmpty()) return false;
+        String host = null;
+        try { host = Uri.parse(referer).getHost(); } catch (Exception ignored) { }
+        if (host == null) return false;
+        host = host.toLowerCase(Locale.ROOT);
+        boolean okHost = host.equals("ok.ru") || host.endsWith(".ok.ru") ||
+                host.equals("odnoklassniki.ru") || host.endsWith(".odnoklassniki.ru");
+        boolean vkHost = host.equals("vk.ru") || host.endsWith(".vk.ru") ||
+                host.equals("vk.com") || host.endsWith(".vk.com") ||
+                host.equals("vkvideo.ru") || host.endsWith(".vkvideo.ru");
+        if ("OK.ru".equalsIgnoreCase(expected) && vkHost) return true;
+        if ("VK".equalsIgnoreCase(expected) && okHost) return true;
+        return false;
+    }
+
     // Arm a short capture window after a deliberate Play/fullscreen gesture.
     private void armMxPlayIntent() {
         mxPlayIntentUntil = System.currentTimeMillis() + 60000L;
@@ -312,14 +638,41 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     private void maybeOfferMxPlayer(long positionMs) {
         if (System.currentTimeMillis() > mxPlayIntentUntil || mxOfferTriggered) return;
         synchronized (mediaCaptureLock) {
+            if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) &&
+                    (nativePlayerLaunching || mxOfferTriggered || System.currentTimeMillis() > mxPlayIntentUntil)) return;
             if (capturedMediaUrl == null || System.currentTimeMillis() - capturedMediaAt > 90000L) return;
             // OK.ru exposes a one-second stub.mp4 before its signed A/V tracks.
             // Never launch Media3 for an OK session until both fresh tracks exist.
             if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
-                android.util.Log.i("RuFilmTV", "Waiting for complete OK.ru A/V pair id=" + capturedOkId +
-                    " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
+                if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
+                    // Progress is recorded by the bounded VK selection timer.
+                    // Do not label a VK wait as OK.ru or log media identifiers.
+                } else {
+                    android.util.Log.i("RuFilmTV", "Waiting for complete OK.ru A/V pair id=" + capturedOkId +
+                        " video=" + (capturedOkVideoUrl != null) + " audio=" + (capturedOkAudioUrl != null));
+                }
                 return;
             }
+            if ("VK".equalsIgnoreCase(nativeSelectedProvider)) {
+                if (nativePlayerLaunching || mxOfferTriggered || nativeVkHandoffStarted || !isNativeVkSourceCandidate(capturedMediaUrl, capturedMediaReferer)) return;
+                if (capturedOkId != null) {
+                    if (capturedOkVideoUrl == null || capturedOkAudioUrl == null) return;
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (nativeVkVariantCollectUntil == 0L || !capturedOkId.equals(nativeVkVariantCollectId)) {
+                        nativeVkVariantCollectId = capturedOkId;
+                        nativeVkVariantCollectUntil = now + 1400L;
+                        final String token = nativeVkSelectionToken;
+                        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                            if (token.equals(nativeVkSelectionToken)) maybeOfferMxPlayer(0L);
+                        }, 1450L);
+                        return;
+                    }
+                    if (now < nativeVkVariantCollectUntil) return;
+                } else if (!isNativeVkStandaloneSource(capturedMediaUrl) &&
+                           !capturedMediaUrl.equals(nativeVkMetadataUrl)) return;
+                mxOfferTriggered = true;
+            }
+            if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) mxOfferTriggered = true;
         }
         mxOfferTriggered = true;
         offerMxPlayer(positionMs);
@@ -328,6 +681,10 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
     private void captureMxMedia(String rawUrl, String referer, String userAgent) {
         resetCapturedMediaForPageIfNeeded();
         if (rawUrl == null || !(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) return;
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider)) return;
+        if ("ВГТРК".equals(nativeSelectedProvider) ||
+                !nativeOkDashSelectionToken.isEmpty() ||
+                "vod.smotrim.ru".equalsIgnoreCase(Uri.parse(rawUrl).getHost())) return;
         String lower = rawUrl.toLowerCase(Locale.ROOT);
         String mediaPath = Uri.parse(rawUrl).getPath();
         if (mediaPath != null && mediaPath.toLowerCase(Locale.ROOT).endsWith("/stub.mp4")) {
@@ -354,6 +711,12 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             String cookie = android.webkit.CookieManager.getInstance().getCookie(rawUrl);
             if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
         } catch (Exception ignored) { }
+        if (!isNativeVkSourceCandidate(rawUrl, referer)) return;
+        if (okChunk && isNativeProviderRefererMismatch(referer)) {
+            android.util.Log.w("RuFilmTV-DIAG", "Discarded stale JS CDN track from other provider; selected=" +
+                    nativeSelectedProvider);
+            return;
+        }
         if (okChunk) {
             Uri u=Uri.parse(rawUrl);
             String id=u.getQueryParameter("id"), type=u.getQueryParameter("type");
@@ -428,13 +791,15 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
 
     // Media3 is the only playback engine. Handoff automatically on HTML5 fullscreen.
     private void offerMxPlayer(long positionMs) {
+        final String offerVkSelection = nativeVkSelectionToken;
         runOnUiThread(() -> {
-            if (nativePlayerLaunching) return;
+            if (nativePlayerLaunching || !offerVkSelection.equals(nativeVkSelectionToken)) return;
             playerMode = "native";
             boolean launched = launchCapturedMedia();
             playerMode = "original";
             if (!launched) {
                 nativePlayerLaunching = false;
+                if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) || "VK".equalsIgnoreCase(nativeSelectedProvider)) mxOfferTriggered = false;
                 Toast.makeText(this, "Не удалось перехватить видео для Media3. Оригинальный плеер оставлен на паузе.", Toast.LENGTH_LONG).show();
             }
         });
@@ -442,6 +807,8 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
 
     private boolean launchCapturedMedia() {
         final String url, referer, userAgent, audioUrl;
+        final String okLaunchSelection, vkLaunchSelection, vkLaunchPage;
+        final java.util.ArrayList<String> vkLaunchVideos, vkLaunchAudios;
         final HashMap<String, String> headers;
         synchronized (mediaCaptureLock) {
             long now = System.currentTimeMillis();
@@ -451,6 +818,10 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                     capturedMediaUrl == null || now - capturedMediaAt > 90000L ||
                     ((capturedOkId != null || isOkRuPageUrl(capturedMediaReferer)) &&
                      capturedMediaPageUrl != null && activePage != null && !capturedMediaPageUrl.equals(activePage))) return false;
+            if (!isNativeVkSourceCandidate(capturedMediaUrl, capturedMediaReferer)) return false;
+            if ("VK".equalsIgnoreCase(nativeSelectedProvider) && !nativeVkConnectionOpen()) return false;
+            if ("VK".equalsIgnoreCase(nativeSelectedProvider) && capturedOkId != null &&
+                    (capturedOkVideoUrl == null || capturedOkAudioUrl == null)) return false;
             if (capturedOkVideoUrl != null && capturedOkAudioUrl == null) {
                 android.util.Log.w("RuFilmTV", "Waiting for OK.ru audio track before Media3 handoff");
                 return false;
@@ -461,20 +832,38 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
             referer = capturedMediaReferer;
             userAgent = capturedMediaUserAgent;
             headers = new HashMap<>(capturedMediaHeaders);
+            okLaunchSelection = "OK.ru".equalsIgnoreCase(nativeSelectedProvider) ? nativeOkDashSelectionToken : "";
+            vkLaunchSelection = "VK".equalsIgnoreCase(nativeSelectedProvider) ? nativeVkSelectionToken : "";
+            vkLaunchPage = nativeVkSelectionPage;
+            vkLaunchVideos = new java.util.ArrayList<>();
+            vkLaunchAudios = new java.util.ArrayList<>();
+            if (!vkLaunchSelection.isEmpty() && audioUrl != null) {
+                vkLaunchVideos.addAll(nativeVkVideoVariants);
+                vkLaunchAudios.addAll(nativeVkAudioVariants);
+                android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_VARIANTS video="+vkLaunchVideos.size()+" audio="+vkLaunchAudios.size());
+            }
             nativePlayerLaunching = true;
+            if (!vkLaunchSelection.isEmpty()) {
+                nativeVkHandoffStarted = true;
+                mxPlayIntentUntil = 0L;
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_HANDOFF_STARTED");
+            }
+            if (!okLaunchSelection.isEmpty()) {
+                nativeOkHandoffStarted = true;
+                mxPlayIntentUntil = 0L;
+                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_HANDOFF_STARTED");
+            }
             lastNativePlayerLaunchAt = now;
         }
         runOnUiThread(() -> {
             try {
                 Intent intent = new Intent(MainActivity.this, NativePlayerActivity.class);
-                String mediaHost = Uri.parse(url).getHost();
-                String normalizedMediaHost = mediaHost == null ? "" : mediaHost.toLowerCase(Locale.ROOT);
-                boolean vkWebmPair = normalizedMediaHost.endsWith(".vkuser.net") ||
-                    normalizedMediaHost.endsWith(".vk-cdn.net") ||
-                    normalizedMediaHost.endsWith(".vkuseraudio.net") ||
-                    normalizedMediaHost.endsWith(".mycdn.me");
-                intent.putExtra(NativePlayerActivity.EXTRA_VK_WEBM_PAIR, vkWebmPair);
                 intent.putExtra(NativePlayerActivity.EXTRA_URL, url);
+                if (!vkLaunchSelection.isEmpty()) {
+                    intent.putExtra(NativePlayerActivity.EXTRA_VK_SELECTION_TOKEN, vkLaunchSelection);
+                    intent.putStringArrayListExtra(NativePlayerActivity.EXTRA_VK_VIDEO_VARIANTS, vkLaunchVideos);
+                    intent.putStringArrayListExtra(NativePlayerActivity.EXTRA_VK_AUDIO_VARIANTS, vkLaunchAudios);
+                }
                 if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);
                 intent.putExtra(NativePlayerActivity.EXTRA_REFERER, referer);
                 intent.putExtra(NativePlayerActivity.EXTRA_USER_AGENT, userAgent);
@@ -508,10 +897,35 @@ capture = '''    // Never let the ad filter intercept actual video manifests or 
                                 " score=" + snapshot.optInt("score", -1));
                         } catch (Exception ignored) { }
                         web.evaluateJavascript("(function(){window.__rufilmNativeActive=true;window.__rufilmOriginalSuspended=true;(function send(w,n){if(n>6)return;try{w.postMessage({__rufilmStopOriginal:true},'*');for(var i=0;i<w.frames.length;i++)send(w.frames[i],n+1);}catch(e){}})(window,0);var docs=[document];try{for(var i=0;i<window.frames.length;i++)try{docs.push(window.frames[i].document);}catch(e){}}catch(e){}docs.forEach(function(d){var w=d.defaultView||window;var v=w.__rufilmActiveVideo;if(!v)return;if(!w.__rufilmSavedPlayerLayout){var nodes=[],n=v;while(n){nodes.push({el:n,style:n.getAttribute('style'),cls:n.getAttribute('class')});if(n===d.documentElement)break;n=n.parentElement;}w.__rufilmSavedPlayerLayout={video:v,nodes:nodes,muted:v.muted,volume:v.volume,paused:v.paused,time:v.currentTime};}v.muted=true;v.volume=0;v.style.opacity='0';v.style.pointerEvents='none';try{v.pause();}catch(e){}});return true;})()", null);
+                        if (!okLaunchSelection.isEmpty()) {
+                            stopNativeOkOriginal();
+                            unloadNativeOkOriginal();
+                        }
+                        if (!vkLaunchSelection.isEmpty()) {
+                            unloadNativeVkOriginal(vkLaunchSelection);
+                            finishNativeVkButton();
+                        }
                         web.postDelayed(() -> {
+                            if (!okLaunchSelection.isEmpty() &&
+                                    (!okLaunchSelection.equals(nativeOkDashSelectionToken) || nativeOkDashExpired ||
+                                     !nativePlayerLaunching || !java.util.Objects.equals(nativeOkDashSelectionPage, web.getUrl()))) {
+                                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_OK_LAUNCH_CANCELLED");
+                                return;
+                            }
+                            if (!vkLaunchSelection.isEmpty() &&
+                                    (!vkLaunchSelection.equals(nativeVkSelectionToken) ||
+                                     !nativePlayerLaunching || !java.util.Objects.equals(vkLaunchPage, web.getUrl()))) {
+                                if (vkLaunchSelection.equals(nativeVkSelectionToken)) nativePlayerLaunching = false;
+                                android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_LAUNCH_CANCELLED");
+                                return;
+                            }
+                            if (!vkLaunchSelection.isEmpty())
+                                launchIntent.putExtra(NativePlayerActivity.EXTRA_START_POSITION_MS, 0L);
                             try { startActivity(launchIntent); }
                             catch (Exception e) {
                                 nativePlayerLaunching = false;
+                                if (!vkLaunchSelection.isEmpty()) reportNativeVkButtonState(vkLaunchSelection, false);
+                                if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider)) mxOfferTriggered = false;
                                 syncOriginalPlayback(0L, false);
                                 android.util.Log.e("RuFilmTV", "Cannot launch native player", e);
                                 Toast.makeText(MainActivity.this, "Не удалось открыть встроенный плеер", Toast.LENGTH_LONG).show();
@@ -601,6 +1015,15 @@ if "installEpisodeSelectorSupport()" not in s:
         raise SystemExit("Could not find insertion point for episode selector support.")
     s = s.replace(anchor, episode_support + anchor, 1)
 
+# Cache WebView state from UI-thread callbacks. Resource interception and JS bridge
+# callbacks may run on worker threads, so they must use only these cached values.
+once('            @Override public void onPageStarted(WebView view,String url,Bitmap icon){',
+     '            @Override public void onPageStarted(WebView view,String url,Bitmap icon){\n                MainActivity.this.cachedWebViewUrl = url;\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }',
+     'cache WebView URL at page start')
+once('            @Override public void onPageFinished(WebView view,String url){',
+     '            @Override public void onPageFinished(WebView view,String url){\n                MainActivity.this.cachedWebViewUrl = url;\n                try { MainActivity.this.cachedWebViewUserAgent = view.getSettings().getUserAgentString(); } catch (Exception ignored) { }',
+     'cache WebView URL at page finish')
+
 if "MainActivity.this.installEpisodeSelectorSupport();\n                MainActivity.this.installPremiumTopNavigation();" not in s:
     page_finished = re.search(
         r'(public\s+void\s+onPageFinished\s*\([^)]*\)\s*\{)',
@@ -677,32 +1100,23 @@ bridge_fields = '''
     private static MainActivity rufilmActiveInstance;
     public static void applyEpisodeSelection(String framePathJson, int index, String value) {
         MainActivity a = rufilmActiveInstance;
-        if (a == null || a.web == null) return;
+        if (a == null || a.web == null || index < 0) return;
         final String quoted = org.json.JSONObject.quote(value == null ? "" : value);
         org.json.JSONArray path;
         try { path = new org.json.JSONArray(framePathJson == null ? "[]" : framePathJson); }
         catch (Exception ignored) { path = new org.json.JSONArray(); }
         final String pathLiteral = path.toString();
-        a.runOnUiThread(() -> a.web.evaluateJavascript("(function(){try{var p=" + pathLiteral + ",w=window;for(var i=0;i<p.length;i++)w=w.frames[p[i]];w.postMessage({__rfEpisodeSelect:{index:" + index + ",value:" + quoted + "}},'*');return true;}catch(e){return false;}})()", null));
+        a.runOnUiThread(() -> a.web.evaluateJavascript("(function(){try{var p=" + pathLiteral + ",w=window;for(var i=0;i<p.length;i++)w=w.frames[p[i]];var s=w.document.querySelectorAll('select')[" + index + "];if(!s)return false;s.value=" + quoted + ";s.dispatchEvent(new w.Event('input',{bubbles:true}));s.dispatchEvent(new w.Event('change',{bubbles:true}));return true;}catch(e){return false;}})()", null));
     }
     public static void refreshEpisodeSelectors(android.webkit.ValueCallback<String> callback) {
         MainActivity a = rufilmActiveInstance;
         if (a == null || a.web == null) { if (callback != null) callback.onReceiveValue("[]"); return; }
-        final String js = "(async function(){try{" +
-            "var ds=[document],ids=[-1];window.__rfEpisodeFrameResults=[];if(!window.__rfEpisodeListener){window.__rfEpisodeListener=true;window.addEventListener('message',function(e){try{if(e.data&&e.data.__rfEpisodeSelectors)window.__rfEpisodeFrameResults=window.__rfEpisodeFrameResults.concat(e.data.__rfEpisodeSelectors);}catch(x){}});}function sendFrames(w,path,depth){if(depth>6)return;try{for(var fi=0;fi<w.frames.length;fi++){var child=w.frames[fi],next=path.concat([fi]);try{child.postMessage({__rfGetEpisodeSelectors:true,framePath:next},'*');}catch(x){}sendFrames(child,next,depth+1);}}catch(x){}}sendFrames(window,[],0);" +
-            "function path(e){if(!e||!e.parentElement)return '';if(e.id)return '#'+CSS.escape(e.id);var a=[],n=e;while(n&&n.nodeType===1&&n!==n.ownerDocument.documentElement){var t=n.tagName.toLowerCase(),k=1,p=n;while((p=p.previousElementSibling))if(p.tagName===n.tagName)k++;a.unshift(t+':nth-of-type('+k+')');n=n.parentElement;}return 'html>'+a.join('>');}" +
-            "function vis(e){if(!e)return false;var r=e.getBoundingClientRect(),s=(e.ownerDocument.defaultView||window).getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';}" +
-            "function txt(e){return (e.innerText||e.textContent||'').replace(/\\\\s+/g,' ').trim();}function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}await wait(900);" +
-            "var out=(window.__rfEpisodeFrameResults||[]).slice();for(var di=0;di<ds.length;di++){var d=ds[di],id=ids[di],sels=[].slice.call(d.querySelectorAll('select'));" +
-            "sels.forEach(function(x,i){if(!x.options||x.options.length<2)return;var p=x.parentElement,meta=[x.name,x.id,x.className,x.getAttribute('aria-label'),x.getAttribute('title'),p?txt(p):''].join(' ').toLowerCase();var o=[].map.call(x.options,function(q){return {text:txt(q),value:q.value,selected:q.selected};});var words=o.map(function(q){return q.text;}).join(' ').toLowerCase();var kind=/season|сезон/.test(meta+' '+words)?'season':(/episode|серия|эпизод/.test(meta+' '+words)?'episode':'');if(kind)out.push({frameIndex:id,index:i,kind:kind,selectedText:o[x.selectedIndex]?o[x.selectedIndex].text:'',options:o});});" +
-            "for(var kind of ['season','episode']){if(out.some(function(x){return x.frameIndex===id&&x.kind===kind;}))continue;var re=kind==='season'?/^сезон\\\\s*[:№]?\\\\s*\\\\d+$/i:/^(серия|эпизод)\\\\s*[:№]?\\\\s*\\\\d+$/i;" +
-            "var triggers=[].slice.call(d.querySelectorAll('button,[role=combobox],[aria-haspopup],[class*=select],[class*=dropdown]')).filter(function(e){return vis(e)&&re.test(txt(e))&&txt(e).length<40;});if(!triggers.length)continue;triggers.sort(function(a,b){return (a.tagName==='BUTTON'?-1:0)-(b.tagName==='BUTTON'?-1:0);});var trigger=triggers[0],selectedText=txt(trigger),triggerPath=path(trigger);try{trigger.click();}catch(e){}await wait(140);" +
-            "var optionRe=/^(?:(?:серия|эпизод)\\\\s*)?\\\\d+(?:\\\\s*(?:серия|эпизод))?$/i;var candidates=[].slice.call(d.querySelectorAll('[role=option],[role=menuitem],li,button,[class*=option],[class*=item],span,div')).filter(function(e){if(!vis(e)||e.children.length>1)return false;var t=txt(e);return t.length<24&&optionRe.test(t);});" +
-            "var parents=[];candidates.forEach(function(e){var p=e.parentElement;if(!p)return;var count=candidates.filter(function(x){return x.parentElement===p;}).length;if(count>=2&&!parents.some(function(x){return x.el===p;}))parents.push({el:p,count:count});});parents.sort(function(a,b){return b.count-a.count;});" +
-            "var pool=parents.length?candidates.filter(function(e){return e.parentElement===parents[0].el;}):candidates;var opts=[];pool.forEach(function(e){var t=txt(e),p=path(e);if(!p||opts.some(function(o){return o.path===p;}))return;var num=(t.match(/\\\\d+/)||[])[0],sel=(selectedText.match(/\\\\d+/)||[])[0];opts.push({text:t,value:num||t,path:p,selected:!!num&&num===sel});});" +
-            "if(opts.length){out.push({frameIndex:id,index:-1,kind:kind,custom:true,selectedText:selectedText,options:opts});}try{trigger.click();}catch(e){}await wait(40);" +
-            "}}var result=[];['season','episode'].forEach(function(k){var a=out.filter(function(x){return x.kind===k;});if(a.length)result.push(a[0]);});return JSON.stringify(result);" +
-            "}catch(e){return '[]';}})()";
+        final String js = "(function(){try{" +
+            "var docs=[];function collect(w,path,depth){if(depth>6)return;try{var d=w.document;docs.push({doc:d,path:path});for(var i=0;i<w.frames.length;i++)collect(w.frames[i],path.concat([i]),depth+1);}catch(e){window.__rfBlockedEpisodeFrames=(window.__rfBlockedEpisodeFrames||0)+1;}}collect(window,[],0);" +
+            "function txt(e){return (e.innerText||e.textContent||'').replace(/\\\\s+/g,' ').trim();}" +
+            "var out=[];docs.forEach(function(entry){var d=entry.doc,path=entry.path;[].slice.call(d.querySelectorAll('select')).forEach(function(x,i){if(!x.options||x.options.length<2)return;var p=x.parentElement,meta=[x.name,x.id,x.className,x.getAttribute('aria-label'),x.getAttribute('title'),p?txt(p):''].join(' ').toLowerCase();var opts=[].map.call(x.options,function(o){return {text:txt(o),value:o.value,selected:o.selected};});var words=opts.map(function(o){return o.text;}).join(' ').toLowerCase();var kind=/season|сезон/.test(meta+' '+words)?'season':(/episode|серия|эпизод/.test(meta+' '+words)?'episode':'');if(kind)out.push({framePath:path,index:i,frameIndex:path.length?path[path.length-1]:-1,kind:kind,selectedText:opts[x.selectedIndex]?opts[x.selectedIndex].text:'',options:opts});});});" +
+            "var result=[];['season','episode'].forEach(function(k){var a=out.filter(function(x){return x.kind===k;});if(a.length)result.push(a[0]);});return JSON.stringify({selectors:result,blockedFrames:window.__rfBlockedEpisodeFrames||0});" +
+            "}catch(e){return JSON.stringify({selectors:[],error:String(e)});}})()";
         a.runOnUiThread(() -> { if (a.web != null) a.web.evaluateJavascript(js, raw -> { android.util.Log.i("RuFilmTV", "Episode selector scan returned " + (raw == null ? -1 : raw.length()) + " chars"); if (callback != null) callback.onReceiveValue(raw); }); else if (callback != null) callback.onReceiveValue("[]"); });
     }
     private void saveOriginalPlayerLayout() {
@@ -742,6 +1156,20 @@ bridge_fields = '''
         if (a == null || a.web == null) return;
         final long syncPositionMs = positionMs;
         a.runOnUiThread(() -> {
+            if ("OK.ru".equalsIgnoreCase(a.nativeSelectedProvider) &&
+                    !a.nativeOkDashSelectionToken.isEmpty() &&
+                    java.util.Objects.equals(a.nativeOkDashSelectionPage, a.web.getUrl())) {
+                if (nativeActive) a.stopNativeOkOriginal();
+                else if (a.nativeOkHandoffStarted) a.unloadNativeOkOriginal();
+                return;
+            }
+            if ("VK".equalsIgnoreCase(a.nativeSelectedProvider) &&
+                    a.nativeVkHandoffStarted &&
+                    java.util.Objects.equals(a.nativeVkSelectionPage, a.web.getUrl())) {
+                // Keep the original embed unloaded after the native handoff.
+                if (!nativeActive) a.unloadNativeVkOriginal(a.nativeVkSelectionToken);
+                return;
+            }
             double seconds = syncPositionMs > 0L ? syncPositionMs / 1000.0 : -1.0;
             String js = "(function(){var active=" + nativeActive + ";var t=" + seconds +
                 ";window.__rufilmNativeActive=active;window.__rufilmOriginalSuspended=active;window.__rufilmNativePosition=t;" +
@@ -780,7 +1208,11 @@ if web_ctor and 'setAcceptThirdPartyCookies(web, true)' not in s:
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         try {
             String ua = web.getSettings().getUserAgentString();
-            if (ua != null) web.getSettings().setUserAgentString(ua.replace("; wv", "").replace("Version/4.0 ", ""));
+            if (ua != null) {
+                ua = ua.replace("; wv", "").replace("Version/4.0 ", "");
+                web.getSettings().setUserAgentString(ua);
+                cachedWebViewUserAgent = ua;
+            }
         } catch (Exception ignored) { }
 '''
     s = s[:web_ctor.end()] + setup + s[web_ctor.end():]
@@ -796,7 +1228,7 @@ resume = re.search(r'((?:public|protected)\s+void\s+onResume\s*\(\s*\)\s*\{)', s
 if resume:
     body_end = resume.end()
     if 'nativePlayerLaunching = false;' not in s[body_end:body_end + 220]:
-        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            synchronized (mediaCaptureLock) {\n                if (capturedOkId != null && capturedOkVideoUrl != null) {\n                    // OK.ru reuses the same buffered video request after Media3 exits.\n                    // Keep that video URL for this content id, but never reuse the old audio URL.\n                    capturedOkAudioUrl = null;\n                    capturedMediaAt = 0L;\n                    android.util.Log.i(\"RuFilmTV\", \"Retained OK video track id=\" + capturedOkId + \"; cleared old audio; waiting for fresh audio track\");\n                } else {\n                    capturedMediaUrl = null;\n                    capturedMediaReferer = null;\n                    capturedMediaUserAgent = null;\n                    capturedMediaHeaders.clear();\n                    capturedOkVideoUrl = null;\n                    capturedOkAudioUrl = null;\n                    capturedOkId = null;\n                    capturedMediaAt = 0L;\n                    capturedMediaPriority = 0;\n                    android.util.Log.i(\"RuFilmTV\", \"Cleared previous non-OK or incomplete media capture\");\n                }\n            }\n            mxPlayIntentUntil = 0L;\n            mxOfferTriggered = false;\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && web != null) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
+        s = s[:body_end] + '\n        boolean returningFromNativePlayer = nativePlayerLaunching;\n        if (web != null) web.onResume();\n        if (returningFromNativePlayer && customView != null) hideCustomView();\n        if (returningFromNativePlayer) {\n            if (\"OK.ru\".equalsIgnoreCase(nativeSelectedProvider)) {\n                nativeOkDashExpired = true;\n                unloadNativeOkOriginal();\n            }\n            synchronized (mediaCaptureLock) {\n                if (!\"OK.ru\".equalsIgnoreCase(nativeSelectedProvider) && !\"VK\".equalsIgnoreCase(nativeSelectedProvider) && capturedOkId != null && capturedOkVideoUrl != null) {\n                    // OK.ru reuses the same buffered video request after Media3 exits.\n                    // Keep that video URL for this content id, but never reuse the old audio URL.\n                    capturedOkAudioUrl = null;\n                    capturedMediaAt = 0L;\n                    android.util.Log.i(\"RuFilmTV\", \"Retained OK video track id=\" + capturedOkId + \"; cleared old audio; waiting for fresh audio track\");\n                } else {\n                    capturedMediaUrl = null;\n                    capturedMediaReferer = null;\n                    capturedMediaUserAgent = null;\n                    capturedMediaHeaders.clear();\n                    capturedOkVideoUrl = null;\n                    capturedOkAudioUrl = null;\n                    capturedOkId = null;\n                    capturedOkPageUrl = null;\n                    capturedMediaMimeType = null;\n                    capturedMediaAt = 0L;\n                    capturedMediaPriority = 0;\n                    if (\"VK\".equalsIgnoreCase(nativeSelectedProvider)) mediaCaptureGeneration++;\n                    android.util.Log.i(\"RuFilmTV\", \"Cleared previous non-OK or incomplete media capture\");\n                }\n            }\n            mxPlayIntentUntil = 0L;\n            mxOfferTriggered = false;\n        }\n        nativePlayerLaunching = false;\n        syncOriginalPlayback(0L, false);\n        applyAudioSyncOffset(getAudioSyncOffsetMs());\n        if (returningFromNativePlayer && \"VK\".equalsIgnoreCase(nativeSelectedProvider)) refreshNativeVkAfterPlayerExit();\n        if (returningFromNativePlayer && web != null && !\"VK\".equalsIgnoreCase(nativeSelectedProvider)) {\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 350L);\n            web.postDelayed(() -> syncOriginalPlayback(0L, false), 1100L);\n        }' + s[body_end:]
 else:
     class_end = s.rfind('}')
     if class_end < 0:
@@ -1547,6 +1979,11 @@ once('''        if (okChunk) {
 once('''    private void armMxPlayIntent() {
         mxPlayIntentUntil = System.currentTimeMillis() + 60000L;''',
      '''    private void armMxPlayIntent() {
+        if ("VK".equalsIgnoreCase(nativeSelectedProvider) &&
+                (nativePlayerLaunching || mxOfferTriggered || nativeVkHandoffStarted ||
+                 nativeVkSelectedEmbed.isEmpty())) return;
+        if ("OK.ru".equalsIgnoreCase(nativeSelectedProvider) &&
+                (nativePlayerLaunching || mxOfferTriggered || nativeOkDashExpired)) return;
         android.util.Log.i("RuFilmTV-DIAG", "Play intent armed; previous capture ageMs=" +
             (capturedMediaAt == 0L ? -1L : System.currentTimeMillis() - capturedMediaAt) +
             " captured=" + (capturedMediaUrl != null));
