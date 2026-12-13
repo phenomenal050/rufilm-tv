@@ -633,8 +633,9 @@ resolver = r'''
                 String host = uri.getHost();
                 if (path == null || !isKnownAllohaMediaHost(host)) return dataSpec;
                 HashMap<String, String> exact = currentResourceHeaders.get(path);
-                boolean mediaResource = path.toLowerCase(Locale.ROOT).endsWith(".m4s") ||
-                    path.toLowerCase(Locale.ROOT).endsWith(".mp4");
+                String lowerPath = path.toLowerCase(Locale.ROOT);
+                boolean mediaResource = lowerPath.endsWith(".m4s") || lowerPath.endsWith(".mp4") ||
+                    lowerPath.endsWith(".ts") || lowerPath.endsWith(".aac");
                 boolean sameHost = mediaHeaderHost.isEmpty() ||
                     (host != null && mediaHeaderHost.equalsIgnoreCase(host));
                 boolean missingCustom = exact == null ||
