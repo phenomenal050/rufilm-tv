@@ -682,13 +682,29 @@ p = once(p,
         if (!useSignedProxy) return sourceUrl;''',
 '''        boolean allohaPlayback = isAllohaPlayback(sourceUrl, headers);
         android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" +
-            (allohaPlayback ? "DIRECT_ALLOHA" : (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30")) +
+            (allohaPlayback ? "ALLOHA_LOCAL_PROXY" : (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30")) +
             " source=" + diagnosticUrl(sourceUrl) +
             " refererHost=" + headerHost(headers, "Referer") +
             " originHost=" + headerHost(headers, "Origin"));
-        // Keep Alloha on the original signed URL. ResolvingDataSource applies the
-        // exact observed headers to each resource without changing request origin.
-        if (allohaPlayback || !useSignedProxy) return sourceUrl;''',
+        // Match the proven Build434 Sidecar route: Media3 reads the loopback URL,
+        // while LocalStreamProxy fetches and rewrites the HLS master/child playlists
+        // and forwards Alloha's exact per-resource headers plus the media template.
+        if (allohaPlayback) {
+            try {
+                String proxyUrl = LocalStreamProxy.startAlloha(sourceUrl, headers,
+                    currentResourceHeaders, mediaHeaderTemplate, mediaHeaderHost);
+                android.util.Log.i("RuFilmTV-Alloha", "Alloha LocalStreamProxy started resources=" +
+                    currentResourceHeaders.size() + " templateReady=" +
+                    (headerFromMap(mediaHeaderTemplate, "Authorizations") != null &&
+                     headerFromMap(mediaHeaderTemplate, "Accepts-Controls") != null));
+                return proxyUrl;
+            } catch (Exception e) {
+                android.util.Log.e("RuFilmTV-Alloha", "Alloha LocalStreamProxy startup failed type=" +
+                    e.getClass().getSimpleName());
+                return sourceUrl;
+            }
+        }
+        if (!useSignedProxy) return sourceUrl;''',
 "Alloha Build433 direct route")
 
 # Keep Alloha's custom authorization headers resource-specific, as in Build433.
