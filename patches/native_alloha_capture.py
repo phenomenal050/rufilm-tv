@@ -428,11 +428,7 @@ m = once(m,
         setNativeSelectedProvider("AllohaTV");''',
 "reset stale Alloha capture on episode selection")
 
-# Keep the fullscreen button from showing a false timeout while Alloha is still preparing.
-m = once(m,
-'''            if (!isFinishing() && !nativePlayerLaunching && !mxOfferTriggered) {''',
-'''            if (!isFinishing() && !nativePlayerLaunching && !mxOfferTriggered && !hasAllohaPlaybackContext()) {''',
-"avoid premature Alloha fullscreen timeout")
+# The Alloha readiness gate below owns the delayed launch; keep the generic fullscreen timeout unchanged.
 
 # Let Alloha wait for a complete selected stream, without depending on the generic capture.
 m = once(m,
