@@ -141,10 +141,17 @@ once('        info.addView(text(title, 25, Color.WHITE, true), new LinearLayout.
 once('                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);','                galleryReleaseOriginal();\n                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);')
 once('    @Override protected void onPause(){\n        galleryPauseHero();','    @Override protected void onPause(){\n        galleryPauseHero();\n        if(galleryOriginal!=null)galleryOriginal.onPause();')
 once('        galleryScheduleHero();\n        boolean returningFromNativePlayer','        galleryScheduleHero();\n        if(galleryOriginal!=null)galleryOriginal.onResume();\n        boolean returningFromNativePlayer')
-once('if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())','if(customView!=null){hideCustomView();return;}if(galleryOriginal!=null&&galleryOriginal.hasFocus()&&gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){gallerySourceButtons.getChildAt(0).requestFocus();return;}if(web!=null&&web.canGoBack())')
+once('if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())','if(customView!=null){hideCustomView();return;}if(galleryOriginal!=null&&nativeFilmDetailLayer!=null&&nativeFilmDetailLayer.getVisibility()==View.VISIBLE&&web!=null&&web.canGoBack()){web.goBack();return;}if(web!=null&&web.canGoBack())')
+# Alloha fullscreen owns a separate display surface without reloading its document.
+once('    @Override public void onBackPressed(){if(videoFullscreenMode)', '    @Override public void onBackPressed(){if(galleryExitFullscreen())return;if(videoFullscreenMode)')
+once('    private void hideCustomView(){','    private void hideCustomView(){\n        if(galleryExitFullscreen())return;')
 # Give the original WebView first access to ordinary Android TV keys.
 # Mouse, touch and hover continue along the original Android input paths.
 once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if(galleryFullscreenOwner!=null){
+            if(event.getKeyCode()==KeyEvent.KEYCODE_BACK){if(event.getAction()==KeyEvent.ACTION_UP)galleryExitFullscreen();return true;}
+            return super.dispatchKeyEvent(event);
+        }
         if(customView==null&&galleryOriginal!=null&&galleryOriginal.hasFocus()){
             int key=event.getKeyCode();
             if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
@@ -159,12 +166,38 @@ once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @O
         }''')
 methods=r'''
     private WebView galleryOriginal;
+    private WebView galleryFullscreenOwner;
+    private int galleryRootVisibility=View.VISIBLE;
+    private boolean galleryFullscreenKeepScreen;
+    private boolean galleryExitFullscreen(){
+        WebView owner=galleryFullscreenOwner;
+        if(owner==null)return false;
+        galleryFullscreenOwner=null;
+        android.webkit.WebChromeClient.CustomViewCallback callback=customViewCallback;
+        customViewCallback=null;customView=null;
+        View decor=getWindow().getDecorView();
+        if(fullscreenContainer!=null){
+            fullscreenContainer.removeAllViews();
+            ((ViewGroup)decor).removeView(fullscreenContainer);
+            fullscreenContainer=null;
+        }
+        rootLayout.setVisibility(galleryRootVisibility);
+        decor.setSystemUiVisibility(previousSystemUiVisibility);
+        if(!galleryFullscreenKeepScreen)getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(callback!=null)callback.onCustomViewHidden();
+        if(galleryOriginal==owner){
+            owner.post(()->{if(galleryOriginal==owner&&galleryFullscreenOwner==null){owner.requestFocus();owner.scrollTo(0,0);}});
+        }
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY_FULLSCREEN_RETURN_SAME_WEBVIEW");
+        return true;
+    }
     private TextView galleryPlayerStatus;
     private String galleryFrameDiagnostic="WAITING_DOCUMENT";
     private FrameLayout galleryOriginalHolder;
     private LinearLayout gallerySourceButtons;
     private String galleryCurrentProvider="";
     private void galleryReleaseOriginal(){
+        if(galleryFullscreenOwner!=null)galleryExitFullscreen();
         if(galleryOriginal!=null){
             WebView old=galleryOriginal;galleryOriginal=null;
             if(old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
@@ -343,7 +376,10 @@ methods=r'''
         });
         player.setWebChromeClient(new android.webkit.WebChromeClient(){
             @Override public void onShowCustomView(View view,CustomViewCallback callback){
-                if(customView!=null){callback.onCustomViewHidden();return;}
+                if(galleryOriginal!=player||customView!=null){callback.onCustomViewHidden();return;}
+                galleryFullscreenOwner=player;
+                galleryRootVisibility=rootLayout.getVisibility();
+                galleryFullscreenKeepScreen=(getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)!=0;
                 customView=view;customViewCallback=callback;
                 View decor=getWindow().getDecorView();
                 previousSystemUiVisibility=decor.getSystemUiVisibility();
@@ -351,11 +387,13 @@ methods=r'''
                 fullscreenContainer.setBackgroundColor(Color.BLACK);
                 fullscreenContainer.addView(view,new FrameLayout.LayoutParams(-1,-1));
                 ((ViewGroup)decor).addView(fullscreenContainer,new ViewGroup.LayoutParams(-1,-1));
-                rootLayout.setVisibility(View.GONE);
+                rootLayout.setVisibility(View.INVISIBLE);
+                view.setFocusable(true);view.setFocusableInTouchMode(true);view.requestFocus();
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_FULLSCREEN_ENTER_SAME_WEBVIEW");
                 decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
-            @Override public void onHideCustomView(){hideCustomView();}
+            @Override public void onHideCustomView(){if(galleryFullscreenOwner==player)galleryExitFullscreen();}
         });
         galleryOriginalHolder.addView(player,new FrameLayout.LayoutParams(-1,-1));
         galleryPlayerStatus=text("Загрузка оригинального плеера…",15,Color.WHITE,true);
