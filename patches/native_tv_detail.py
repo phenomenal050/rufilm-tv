@@ -1029,11 +1029,11 @@ methods = r'''
                 Toast.makeText(this, "Не удалось выбрать OK.ru", Toast.LENGTH_LONG).show();
                 return;
             }
-            startOkRuExtractorOrFallback(frameIndex, selection);
+            startOkRuExtractorOrFallback();
         });
         web.postDelayed(() -> {
             if (!selection.equals(nativeOkDashSelectionToken) || nativeOkDashDelivered || nativeOkHandoffStarted || nativeOkDashExpired) return;
-            failNativeOkMetadataSelection(selection);
+            Toast.makeText(this, "Не удалось получить метаданные OK.ru", Toast.LENGTH_LONG).show();
         }, 75000L);
     }
 
