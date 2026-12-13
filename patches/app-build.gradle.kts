@@ -27,11 +27,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tv.rufilm.exp001"
+        applicationId = "tv.rufilm.native"
         minSdk = 23
         targetSdk = 28
         versionCode = 377
-        versionName = "4.3.159-EXP"
+        versionName = "4.3.159"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"
@@ -75,7 +75,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.11.1")
 }
 
-// Experimental build: separate package ID and one-build signing key.
+// Native test build: separate package ID and dedicated signing key.
 // Stable RuFilmTV (tv.rufilm.app) remains untouched.
 
 // Route Alloha episode requests through the browser iframe before handing the manifest to Media3.
