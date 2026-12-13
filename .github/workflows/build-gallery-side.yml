@@ -1,0 +1,261 @@
+name: Build isolated Gallery concept 1
+# Re-run validation after native TV Java escape fix.
+# Native serial routing build trigger
+# Build workflow — persistent release signing is mandatory
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['experiment/native-gallery-side-menu-368']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract RuFilmTV project
+        run: unzip -o RuFilmTV-3.0.0-project.zip -d .
+      - name: Restrict cleartext traffic to the local Media3 proxy
+        run: python3 patches/patch_network_security.py
+      - name: Export base MainActivity source for inspection
+        run: cp rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java "$RUNNER_TEMP/MainActivity.java"
+      - name: Upload base source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuFilmTV-source-inspection
+          path: ${{ runner.temp }}/MainActivity.java
+          if-no-files-found: error
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Align Android Gradle plugin for compileSdk 36 (isolated Media3 experiment)
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("rufilm-tv-2.9")
+          count = 0
+          for p in (root / "build.gradle.kts", root / "build.gradle", root / "settings.gradle.kts", root / "settings.gradle"):
+              if not p.is_file():
+                  continue
+              s = p.read_text()
+              s, n = re.subn(r'(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?\s*version\s*["\'])\d+\.\d+\.\d+(["\'])', r'\g<1>8.13.2\2', s)
+              s, m = re.subn(r'(com\.android\.tools\.build:gradle:)\d+\.\d+\.\d+', r'\g<1>8.13.2', s)
+              if n + m:
+                  p.write_text(s)
+                  count += n + m
+                  print("Updated AGP in", p)
+          if not count:
+              raise SystemExit("Android Gradle plugin declaration not found; inspect project layout")
+          PY
+      - name: Configure persistent signing key (required)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_NATIVE_SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_NATIVE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Persistent Android signing secrets are missing. Refusing to create an APK with a temporary debug key."
+            exit 1
+          fi
+          printf '%s\n' "$KEYSTORE_B64" | sed '/^-----/d' | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/rufilm-native.jks"
+          test -s "$RUNNER_TEMP/rufilm-native.jks"
+          keytool -list -v -keystore "$RUNNER_TEMP/rufilm-native.jks" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "ANDROID_NATIVE_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-native.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "Dedicated RuFilmTV Native signing key loaded and validated."
+      - name: Install RuFilmTV branding and Android TV assets
+        run: |
+          python3 -m pip install --quiet pillow cairosvg
+          python3 patches/brand_tv.py
+          python3 patches/update_support.py
+          python3 patches/native_tv_brand.py
+      - name: Apply verified Media3 compilation fixes
+        run: |
+          install -D patches/NativePlayerActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
+          install -D patches/RuFilmDiagnostics.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/RuFilmDiagnostics.java
+          install -D patches/HttpsDiagnosticProbe.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/HttpsDiagnosticProbe.java
+          install -D patches/DiagnosticLanTransfer.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/DiagnosticLanTransfer.java
+          install -D patches/rf_native_vk_player.xml rufilm-tv-2.9/app/src/main/res/layout/rf_native_vk_player.xml
+          install -D patches/OkRuExtractor.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/OkRuExtractor.java
+          install -D patches/LocalStreamProxy.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalStreamProxy.java
+          install -D patches/AppUpdateManager.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java
+          install -D patches/app-build.gradle.kts rufilm-tv-2.9/app/build.gradle.kts
+          python3 patches/patch_player.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/patch_vk_clickthrough.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/patch_mx_crossframe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/patch_vk_diagnostics.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/patch_webview_inspector.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/patch_okru_extractor.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_tv_ui.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_tv_catalog.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_tv_detail.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_tv_topbar.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/launcher_appearance.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_vk_readiness.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/gallery_luxe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/gallery_luxe_refine.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/diagnostics_menu.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+      - name: Remove obsolete offline codec diagnostic assets
+        run: rm -rf rufilm-tv-2.9/app/src/main/assets/rf-codec-test
+      - name: Prepare pinned independent Opus decoder
+        run: bash patches/prepare_opus_decoder.sh
+      - name: Verify original VK player mode, menus and ad-filter toggle
+        run: |
+          set -euo pipefail
+          SRC="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
+          UPD="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java"
+          grep -F 'moreButton=button("Ещё",false)' "$SRC"
+          grep -F 'showAdFilterDialog();' "$SRC"
+          grep -F '.setItems(choices' "$SRC"
+          grep -F 'installAdCosmeticFilters();' "$SRC"
+          if grep -F 'MainActivity.this.installVkFirstTapSupport();' "$SRC"; then echo "VK first-tap click hook must stay disabled"; exit 1; fi
+          grep -F 'logVkPointerEvent("ACTIVITY_TOUCH"' "$SRC"
+          grep -F 'logVkPointerEvent("WEBVIEW_TOUCH"' "$SRC"
+          grep -F 'WebView.setWebContentsDebuggingEnabled(true)' "$SRC"
+          grep -F 'videoFullscreenButton=button("⛶",true)' "$SRC"
+          grep -F 'startMedia3FromFullscreenButton()' "$SRC"
+          grep -F 'armMxPlayIntent();' "$SRC"
+          grep -F 'new FrameLayout.LayoutParams(dp(104), dp(58), Gravity.TOP | Gravity.END)' "$SRC"
+          if grep -F 'fullscreenContainer.addView(fullscreenControls, new FrameLayout.LayoutParams(-1, -1))' "$SRC"; then echo "Fullscreen overlay must not cover VK controls"; exit 1; fi
+          if grep -F 'MainActivity.this.installVkFrameSupport();' "$SRC"; then echo "VK frame click retry hook must stay disabled"; exit 1; fi
+          if grep -F 'addFullscreenControls();' patches/patch_player.py; then echo "Custom fullscreen overlay must stay disabled"; exit 1; fi
+          grep -F 'isKnownAdRequest(String url)' patches/patch_player.py
+          grep -F 'private boolean isNativeVkDashManifest(String url)' patches/patch_player.py
+          grep -F '(originOnly && isNativeVkDashManifest(url))' patches/patch_player.py
+          grep -F 'boolean vkTypeZeroAudio = "VK".equalsIgnoreCase(nativeSelectedProvider) && "0".equals(type);' patches/patch_player.py
+          grep -F '(vkRequest && "0".equals(type))' patches/patch_player.py
+          grep -F 'boolean vkTypeZeroAudio = vkReferer && "0".equals(type);' patches/LocalStreamProxy.java
+          grep -F 'videoItemBuilder.setMimeType("video/mp4");' patches/NativePlayerActivity.java
+          grep -F 'audioItemBuilder.setMimeType("audio/mp4");' patches/NativePlayerActivity.java
+          grep -F 'MediaItem video = new MediaItem.Builder().setUri(Uri.parse(v)).build();' patches/NativePlayerActivity.java
+          grep -F 'MediaItem audio = new MediaItem.Builder().setUri(Uri.parse(a)).build();' patches/NativePlayerActivity.java
+          grep -F 'Signed CDN byte-window accepted type=' patches/LocalStreamProxy.java
+
+          grep -F 'isKnownAdRequest(requestUrl)' patches/patch_player.py
+          grep -F 'replace(/\\s+/g' patches/patch_mx_crossframe.py
+          grep -F 'window.__rufilmFrameObserver' patches/patch_player.py
+          grep -F 'function stopOriginal()' patches/patch_mx_crossframe.py
+          grep -F 'function notifyChildFrames()' patches/patch_mx_crossframe.py
+          grep -F 'notifyChildFrames();' patches/patch_mx_crossframe.py
+          grep -F "document.addEventListener('visibilitychange'" patches/patch_mx_crossframe.py
+          grep -F 'framePath:path' patches/patch_player.py
+          grep -F 'x.framePath=fp' patches/patch_mx_crossframe.py
+          grep -F 'window.__rufilmOriginalSuspended=true' patches/patch_player.py
+          grep -F 'window.__rfStopAckSent' patches/patch_mx_crossframe.py
+          grep -F 'originalPlayerStopped' patches/patch_player.py
+          grep -F 'refreshEpisodeSelectors' patches/patch_player.py
+          grep -F 'Episode selector scan returned' patches/patch_player.py
+          grep -F 'function playerNode(e)' patches/patch_player.py
+          grep -F 'restore();return;' patches/patch_player.py
+          grep -F 'playerMode = "original"' patches/patch_player.py
+          grep -F 'Media3 is the only playback engine' patches/patch_player.py
+          grep -F 'MainActivity.this.armMxPlayIntent();' patches/patch_player.py
+          grep -F 'launchCapturedMedia()' patches/patch_player.py
+          grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
+          grep -F 'refreshButton=button("↻",false)' "$SRC"
+          grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
+          grep -F 'TEST_RELEASE_POINTER_URL' "$UPD"
+          grep -F 'release-metadata/test-channel.json' "$UPD"
+          grep -F 'json = new JSONObject(response);' "$UPD"
+          grep -F 'NATIVE_VK_CONNECT_LIMIT_MS = 60000L;' "$SRC"
+          grep -F 'VK: подключение не удалось за 60 секунд' "$SRC"
+          if grep -F 'AV1 + OPUS · ТЕСТ' "$SRC"; then echo "Codec diagnostic button must not be visible"; exit 1; fi
+          if grep -E 'EXTRA_CODEC_TEST|RF_CODEC_TEST|rf-codec-test' rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java; then echo "Obsolete codec diagnostic code remains"; exit 1; fi
+          test ! -d rufilm-tv-2.9/app/src/main/assets/rf-codec-test
+          grep -F 'NATIVE_VK_IO_2008_RETRY same-source-zero' patches/NativePlayerActivity.java
+          grep -F 'NATIVE_VK_IO_2008_FINAL retryAttempted=' patches/NativePlayerActivity.java
+          grep -F 'final int vkColumns=Math.max(1,Math.min(9,gridAvailableWidth/dp(84)));' "$SRC"
+          grep -F 'header.addView(nav,new LinearLayout.LayoutParams(0,-2,1f));' "$SRC"
+          grep -F 'catalogFilterButton.setOnClickListener(v->showCatalogFilterMenu());' "$SRC"
+          grep -F 'else if (which == 6) startMedia3FromFullscreenButton();' "$SRC"
+          if grep -F 'root.addView(nav);' "$SRC"; then echo "Duplicate bottom nav"; exit 1; fi
+          if grep -F 'root.addView(catalogFilters,' "$SRC"; then echo "Duplicate filter strip"; exit 1; fi
+          grep -F 'NATIVE_DETAIL_TIMING domMs=' "$SRC"
+          grep -F 'NATIVE_FRAME_TIMING attempt=' "$SRC"
+          grep -F 'NATIVE_VK_WIDGET_READINESS' "$SRC"
+          grep -F 'frameIsolated=' "$SRC"
+          grep -F 'nativeVkTwoLineLabel(nativeVkStatusLabel, state == 1' "$SRC"
+          grep -F 'NATIVE_VK_DASH_OBSERVED host=' "$SRC"
+          grep -F 'NATIVE_VK_DASH_RESPONSE status=' "$SRC"
+          grep -F 'NATIVE_PROVIDER_GRID_SIZE available=' "$SRC"
+          grep -F 'NATIVE_PROVIDER_EPISODE_GRID columns=' "$SRC"
+          grep -F 'vkGridItem || okGridItem || vgtrkGridItem' "$SRC"
+          grep -F 'NATIVE_VK_EPISODE_GRID columns=' "$SRC"
+          grep -F 'vkEpisodeCaption(f)' "$SRC"
+          grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
+          grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
+          cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
+      - name: Apply isolated Gallery sidebar
+        run: |
+          python3 patches/gallery_sidebar.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          cp rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
+      - name: Upload patched source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: RuFilmTV-patched-source-inspection
+          path: ${{ runner.temp }}/RuFilmTV-patched-MainActivity.java
+          if-no-files-found: error
+      - name: Resolve app version
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' patches/app-build.gradle.kts | head -n 1)"
+          VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' patches/app-build.gradle.kts | head -n 1)"
+          test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
+          echo "APP_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "APK_ARTIFACT_NAME=RuFilmTV-Gallery-$VERSION_NAME-APK" >> "$GITHUB_ENV"
+      - name: Verify resolved Media3 runtime dependencies
+        working-directory: rufilm-tv-2.9
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/media3-dependencies.txt"
+          python3 - <<'PY'
+          import os,re
+          from pathlib import Path
+          s = Path(os.environ["RUNNER_TEMP"], "media3-dependencies.txt").read_text()
+          lines = [l for l in s.splitlines() if "androidx.media3:" in l]
+          print("\n".join(lines))
+          assert lines, "No Media3 runtime dependencies"
+          for line in lines:
+              m = re.search(r'androidx\.media3:[^:\s]+:([^\s]+)(?:\s+->\s+([^\s]+))?', line)
+              if m:
+                  assert "FAILED" not in line and (m.group(2) or m.group(1)) == "1.11.1", line
+          PY
+      - name: Build APK with persistent signing key
+        working-directory: rufilm-tv-2.9
+        run: gradle --no-daemon assembleDebug
+      - name: Verify APK package metadata, signing and SHA-256
+        run: |
+          set -euo pipefail
+          APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.native.alloha' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); assert all("lib/"+abi+"/libopusV2JNI.so" in names for abi in ("armeabi-v7a","arm64-v8a","x86","x86_64")), "Missing Opus decoder ABI"' "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_ARTIFACT_NAME }}
+          path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+

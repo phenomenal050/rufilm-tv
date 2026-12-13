@@ -71,6 +71,10 @@ public final class AppUpdateManager {
     }
 
     public static void check(Activity activity) {
+        if ("tv.rufilm.native.alloha".equals(activity.getPackageName())) {
+            new AlertDialog.Builder(activity).setTitle("RuFilmTV Gallery").setMessage("Обновления этой экспериментальной версии устанавливаются отдельно.").setPositiveButton("OK",null).show();
+            return;
+        }
         if (!isAlive(activity)) return;
         android.content.SharedPreferences prefs = activity.getSharedPreferences("rufilm_tv_settings", Activity.MODE_PRIVATE);
         int selected = prefs.getInt("update_channel", 0);
