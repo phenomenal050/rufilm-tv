@@ -124,7 +124,16 @@ jobs:
           python3 patches/native_tv_topbar.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/launcher_appearance.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/native_vk_readiness.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
-          python3 patches/native_alloha_capture.py
+          # Apply the complete Build434 Alloha sidecar/native handoff stack in its validated order.
+          python3 patches/patch_native_alloha_webview_profile.py
+          python3 patches/patch_native_alloha_skip_legacy_capture.py
+          python3 patches/route_alloha_direct_native414.py
+          python3 patches/add_alloha_capture_native414.py
+          python3 patches/patch_alloha_resource_headers_native417.py
+          python3 patches/patch_alloha_resource_template_native418.py
+          python3 patches/patch_alloha_episode_switch_native420.py
+          python3 patches/patch_alloha_authenticated_master_native422.py
+          python3 patches/patch_fullscreen_provider_dispatch_native421.py
           python3 patches/gallery_luxe.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_luxe_refine.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/diagnostics_menu.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
@@ -218,28 +227,31 @@ jobs:
           grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
-      - name: Verify Build434 Alloha direct Media3 handoff and Native episode selection
+      - name: Verify complete Build434 Alloha sidecar handoff
         run: |
           set -euo pipefail
           MAIN="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
           PLAYER="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java"
-          grep -F 'resetAllohaCaptureForEpisodeSelection(season, episode);' "$MAIN"
+          grep -F 'captureAllohaManifestRequest(request);' "$MAIN"
+          grep -F 'startMedia3FromAllohaCapture()' "$MAIN"
           grep -F 'private boolean isAllohaCaptureReadyForPlayback()' "$MAIN"
           grep -F 'hasAllohaHeader(allohaCapturedHeaders, "Authorizations")' "$MAIN"
           grep -F 'hasAllohaHeader(allohaCapturedHeaders, "Accepts-Controls")' "$MAIN"
-          if grep -F 'boolean childPlaylistReady' "$MAIN"; then echo "Alloha handoff must not wait for WebView child playlists"; exit 1; fi
           grep -F 'requestAllohaLaunchWhenReady();' "$MAIN"
-          grep -F 'boolean allohaSelectedForGuard = "AllohaTV".equalsIgnoreCase(nativeSelectedProvider)' "$MAIN"
-          grep -F 'if ((allohaSelectedForGuard || allohaContextForGuard) &&' "$MAIN"
-          grep -F 'ALLOHA_DIRECT_RESOURCE_HEADERS' "$PLAYER"
-          grep -F 'if (allohaPlayback) return sourceUrl;' patches/native_alloha_capture.py
-          grep -F 'Build434 Alloha direct Media3 route' patches/native_alloha_capture.py
-          grep -F 'removeHeaderIgnoreCase(headers, "Accepts-Controls");' "$PLAYER"
-          grep -F 'removeHeaderIgnoreCase(headers, "Authorizations");' "$PLAYER"
+          grep -F 'resetAllohaCaptureForEpisodeSelection(season, episode);' "$MAIN"
+          grep -F 'allohaResourceHeaders.put(uri.getPath(), transportHeaders);' patches/patch_alloha_resource_headers_native417.py
+          grep -F 'currentResourceHeaders.get(path)' patches/patch_alloha_resource_headers_native417.py
+          grep -F 'EXTRA_RESOURCE_HEADERS' patches/patch_alloha_resource_headers_native417.py
+          grep -F 'ResolvingDataSource.Factory' patches/patch_alloha_resource_headers_native417.py
+          grep -F 'EXTRA_MEDIA_HEADER_TEMPLATE' patches/patch_alloha_resource_template_native418.py
+          grep -F 'RESOURCE_HEADERS_TEMPLATE' patches/patch_alloha_resource_template_native418.py
+          grep -F 'manifestChanged' patches/patch_alloha_episode_switch_native420.py
+          grep -F 'authenticatedResourceCount' patches/patch_alloha_authenticated_master_native422.py
+          grep -F 'isAllohaPlayback(rawUrl, headers)' "$PLAYER"
+          grep -F 'useSignedProxy = adaptiveManifest && (allohaPlayback || !vkManifest);' "$PLAYER"
+          grep -F 'if (!useSignedProxy || isAllohaPlayback(sourceUrl, headers)) return sourceUrl;' patches/route_alloha_direct_native414.py
           grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(rawUrl, headers))' "$PLAYER"
           grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(url, headers))' "$PLAYER"
-          grep -F 'RESOURCE_HEADERS_MATCH' patches/native_alloha_capture.py
-          grep -F 'RESOURCE_HEADERS_TEMPLATE' patches/native_alloha_capture.py
           grep -F 'applicationId = "tv.rufilm.exp001"' patches/app-build.gradle.kts
           grep -F 'versionCode = 377' patches/app-build.gradle.kts
           grep -F 'versionName = "4.3.159-EXP"' patches/app-build.gradle.kts
