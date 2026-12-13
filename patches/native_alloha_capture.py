@@ -636,9 +636,10 @@ resolver = r'''
                 if (dataSpec.httpRequestHeaders != null) merged.putAll(dataSpec.httpRequestHeaders);
                 if (useTemplate) merged.putAll(mediaHeaderTemplate);
                 if (exact != null) merged.putAll(exact);
-                android.util.Log.i("RuFilmTV-Alloha", "Media3 resource headers " +
-                    (useTemplate ? "template" : "exact") + " host=" + host +
-                    " file=" + path.substring(path.lastIndexOf('/') + 1));
+                android.util.Log.i("RuFilmTV-Media3HTTP", (useTemplate ? "RESOURCE_HEADERS_TEMPLATE" : "RESOURCE_HEADERS_MATCH") +
+                    " file=" + path.substring(path.lastIndexOf('/') + 1) +
+                    " acceptsControls=" + (useTemplate ? headerFromMap(mediaHeaderTemplate, "Accepts-Controls") != null : headerFromMap(exact, "Accepts-Controls") != null) +
+                    " authorizations=" + (useTemplate ? headerFromMap(mediaHeaderTemplate, "Authorizations") != null : headerFromMap(exact, "Authorizations") != null));
                 return dataSpec.buildUpon().setHttpRequestHeaders(merged).build();
             }
             @Override public Uri resolveReportedUri(Uri uri) { return uri; }
@@ -679,7 +680,7 @@ p = once(p,
          if (!useSignedProxy) return sourceUrl;''',
 "Build434 Alloha direct Media3 route")
 
-# Keep Alloha's custom authorization headers resource-specific, as in Build433.
+# Keep Alloha's custom authorization headers resource-specific, as in Build434.
 p = once(p,
 '''        currentUserAgent = effectiveUa;
         currentHeaders.putAll(headers);''',
