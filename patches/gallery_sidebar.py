@@ -18,7 +18,7 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
         header.removeView(brandBox);
         nav.setOrientation(LinearLayout.VERTICAL);
         nav.setGravity(Gravity.TOP);
-        nav.setPadding(dp(6),dp(12),dp(6),dp(8));
+        nav.setPadding(0,dp(10),0,dp(6));
         final String[] sidebarSymbols={"⌂","▣","▤","◇","▦","▶"};
         for(int i=0;i<labels.length;i++){
             if(tabs[i]==null){
@@ -33,27 +33,28 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
             tab.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             tab.setSingleLine(true);
             tab.setTextSize(12);
-            tab.setPadding(dp(10),0,dp(4),0);
+            tab.setPadding(dp(6),0,dp(4),0);
             LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-1,dp(44));
             tlp.bottomMargin=dp(4);
             tab.setLayoutParams(tlp);
         }
         catalogFilterButton.setText("☷  Фильтр");
         catalogFilterButton.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        catalogFilterButton.setPadding(dp(10),0,dp(4),0);
+        catalogFilterButton.setPadding(dp(6),0,dp(4),0);
         catalogFilterButton.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(44)));
         LinearLayout side=new LinearLayout(this);
         side.setOrientation(LinearLayout.VERTICAL);
-        side.setPadding(dp(8),dp(18),dp(8),dp(8));
+        side.setPadding(dp(6),dp(16),dp(6),dp(6));
         side.setBackgroundColor(bg);
         side.setClipChildren(false);
         side.setClipToPadding(false);
+        brandBox.setPadding(dp(6),0,0,0);
         side.addView(brandBox,new LinearLayout.LayoutParams(-1,-2));
         side.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         // Move the original buttons, rather than creating duplicates: listeners and state survive.
         LinearLayout toolsMenu=new LinearLayout(this);
         toolsMenu.setOrientation(LinearLayout.VERTICAL);
-        toolsMenu.setPadding(dp(6),dp(8),dp(6),dp(8));
+        toolsMenu.setPadding(0,dp(6),0,dp(6));
         toolsMenu.setClipChildren(false);
         toolsMenu.setClipToPadding(false);
         Button[] actions={search,refreshButton,moreButton};
@@ -67,7 +68,7 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
             action.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             action.setSingleLine(true);
             action.setMinimumWidth(0);
-            action.setPadding(dp(10),0,dp(4),0);
+            action.setPadding(dp(6),0,dp(4),0);
             LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(-1,dp(44));
             actionParams.bottomMargin=dp(4);
             toolsMenu.addView(action,actionParams);
@@ -79,6 +80,8 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
         rail.setFillViewport(true);
         rail.setVerticalScrollBarEnabled(false);
         rail.setFocusable(false);
+        rail.setClipChildren(true);
+        rail.setClipToPadding(true);
         rail.addView(side,new ScrollView.LayoutParams(-1,-2));
         LinearLayout shell=new LinearLayout(this);
         shell.setOrientation(LinearLayout.HORIZONTAL);
@@ -90,7 +93,7 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
         setContentView(shell);updateTabs();applyTheme(false);""")
 once("    private int galleryColumns=5;", """    private int sidebarWidth(){
         int screen=getResources().getDisplayMetrics().widthPixels;
-        return Math.min(dp(168),Math.max(dp(96),screen/7));
+        return Math.min(dp(154),Math.max(dp(100),screen/8));
     }
     private int sidebarContentWidth(){
         return Math.max(dp(180),getResources().getDisplayMetrics().widthPixels-sidebarWidth());
@@ -192,6 +195,11 @@ once("                addNativeFilmPagination(pages);","""                addNat
 if s.count("galleryColumns=7;") != 3:
     raise SystemExit("Unexpected catalog column configuration")
 s=s.replace("galleryColumns=7;","galleryColumns=6;")
+once("galleryColumns=6;\n                nativeCatalogGrid.setColumnCount(galleryColumns);","galleryColumns=home?5:6;\n                nativeCatalogGrid.setColumnCount(galleryColumns);")
+# Reduce outside gaps while preserving 16:9 and the actual measured width.
+s=s.replace("int gap=dp(3);","int gap=dp(2);")
+s=s.replace("lp.setMargins(gap,gap,gap,dp(6));","lp.setMargins(gap,gap,gap,dp(3));")
+s=s.replace("footerParams.topMargin=dp(10);","footerParams.topMargin=dp(4);")
 p.write_text(s,encoding="utf-8")
 res=Path("rufilm-tv-2.9/app/src/main/res/drawable")
 res.mkdir(parents=True,exist_ok=True)

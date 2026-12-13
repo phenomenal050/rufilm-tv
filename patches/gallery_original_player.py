@@ -256,9 +256,9 @@ methods=r'''
         WebView player=new WebView(this);
         galleryOriginal=player;
         player.setBackgroundColor(Color.BLACK);
-        player.setVisibility(View.INVISIBLE);
-        player.setFocusable(true);
-        player.setFocusableInTouchMode(true);
+        player.setVisibility(View.VISIBLE);
+        player.setFocusable(false);
+        player.setFocusableInTouchMode(false);
         player.setId(View.generateViewId());
         player.setOnFocusChangeListener((v,focused)->{
             if(galleryOriginal!=player)return;
@@ -313,11 +313,20 @@ methods=r'''
         galleryOriginalHolder.addView(player,new FrameLayout.LayoutParams(-1,-1));
         galleryPlayerStatus=text("Загрузка оригинального плеера…",15,Color.WHITE,true);
         galleryPlayerStatus.setGravity(Gravity.CENTER);
+        galleryPlayerStatus.setBackgroundColor(bg);
+        galleryPlayerStatus.setClickable(true);
         galleryOriginalHolder.addView(galleryPlayerStatus,new FrameLayout.LayoutParams(-1,-1));
         // Navigate normally to the real detail document. The site creates
         // its own iframe and supplies its own player session and permissions.
         // Do not rewrite frame URLs, provider tokens, headers or access checks.
         player.loadUrl(pageUrl);
+        // A separate UI deadline also covers navigation errors and missing callbacks.
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+            if(galleryOriginal!=player||galleryPlayerStatus==null||galleryPlayerStatus.getVisibility()!=View.VISIBLE)return;
+            galleryPlayerStatus.setText("Не удалось загрузить оригинальный плеер. Нажмите для повтора.");
+            galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();galleryOpenOriginal(source,pageUrl);});
+            android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_TIMEOUT");
+        },20000L);
     }
     private void galleryLocateOriginalFrame(WebView player,String source,int attempt){
         if(galleryOriginal!=player)return;
@@ -337,12 +346,14 @@ methods=r'''
             if(galleryOriginal!=player)return;
             if("true".equals(result)){
                 player.setVisibility(View.VISIBLE);
+                player.setFocusable(true);
+                player.setFocusableInTouchMode(true);
                 if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE");
             }else if(attempt<15){
-                player.postDelayed(()->galleryLocateOriginalFrame(player,source,attempt+1),400L);
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(player,source,attempt+1),400L);
             }else{
-                player.setVisibility(View.INVISIBLE);
+                player.setFocusable(false);
                 if(galleryPlayerStatus!=null){
                     galleryPlayerStatus.setText("Не удалось отобразить оригинальный плеер в окне");
                     galleryPlayerStatus.setVisibility(View.VISIBLE);
@@ -385,7 +396,7 @@ cat('                org.json.JSONArray items = payload.optJSONArray("items");',
 s=s[:a]+catalog+s[b:]
 # Current source group is a status, not a navigation action.
 once('            button.setTextSize(14);\n            button.setMinWidth(dp(46));','            button.setTextSize(14);\n            button.setMinWidth(dp(46));\n            if(page.optBoolean("active",false))button.setContentDescription("Текущая страница "+label);')
-# Local subpages of 18 items preserve the entire server result and real server pagination.
+# Five rows per local page; preserve all server items and navigation.
 once('''                for (int i = 0; i < items.length(); i++) {
                     org.json.JSONObject item = items.getJSONObject(i);
                     addNativeFilmCard(item.optString("title"), item.optString("url"),
@@ -395,11 +406,12 @@ once('''                for (int i = 0; i < items.length(); i++) {
                 else addNativeFilmPagination(pages);''')
 once("    private void addNativeFilmPagination(org.json.JSONArray pages) {",'''    private void galleryRenderCatalogSlice(org.json.JSONArray items,org.json.JSONArray pages,int generation,int slice){
         if(generation!=nativeCatalogGeneration||nativeCatalogGrid==null)return;
-        int count=Math.max(1,(items.length()+17)/18);
+        int pageSize=galleryColumns==5?25:30;
+        int count=Math.max(1,(items.length()+pageSize-1)/pageSize);
         int index=Math.max(0,Math.min(slice,count-1));
         nativeCatalogGrid.removeAllViews();
         if(sidebarPagination!=null)sidebarPagination.removeAllViews();
-        for(int i=index*18;i<Math.min(items.length(),index*18+18);i++){
+        for(int i=index*pageSize;i<Math.min(items.length(),(index+1)*pageSize);i++){
             org.json.JSONObject item=items.optJSONObject(i);
             if(item!=null)addNativeFilmCard(item.optString("title"),item.optString("url"),item.optString("image"),item.optString("meta"),generation);
         }
