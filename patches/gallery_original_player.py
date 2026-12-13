@@ -146,9 +146,12 @@ methods=r'''
     }
     private void galleryOpenOriginal(String source,String pageUrl){
         final Uri original;
+        final Uri detail;
         try{
             original=Uri.parse(source);
-            if(!"https".equalsIgnoreCase(original.getScheme())||original.getHost()==null)throw new IllegalArgumentException();
+            detail=Uri.parse(pageUrl);
+            if(!"https".equalsIgnoreCase(original.getScheme())||original.getHost()==null||
+               !"https".equalsIgnoreCase(detail.getScheme())||detail.getHost()==null)throw new IllegalArgumentException();
         }catch(Exception e){
             TextView message=text("Оригинальный плеер недоступен",15,Color.WHITE,true);
             galleryOriginalHolder.removeAllViews();galleryOriginalHolder.addView(message);
@@ -163,6 +166,7 @@ methods=r'''
         android.webkit.WebSettings settings=player.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        if(web!=null)settings.setUserAgentString(web.getSettings().getUserAgentString());
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -173,13 +177,14 @@ methods=r'''
             @Override public boolean shouldOverrideUrlLoading(WebView v,android.webkit.WebResourceRequest request){
                 if(!request.isForMainFrame())return false;
                 Uri u=request.getUrl();
-                return !"https".equalsIgnoreCase(u.getScheme())||!java.util.Objects.equals(original.getHost(),u.getHost());
+                return !"https".equalsIgnoreCase(u.getScheme())||!java.util.Objects.equals(detail.getHost(),u.getHost());
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(galleryOriginal!=v)return;
                 String color=String.format(java.util.Locale.US,"#%06X",accent&0xffffff);
                 String css=":focus-visible{outline:3px solid "+color+" !important;outline-offset:2px !important;}";
                 v.evaluateJavascript("(function(){var s=document.createElement('style');s.textContent="+org.json.JSONObject.quote(css)+";document.head.appendChild(s);})()",null);
+                galleryLocateOriginalFrame(v,source,0);
             }
         });
         player.setWebChromeClient(new android.webkit.WebChromeClient(){
@@ -199,10 +204,29 @@ methods=r'''
             @Override public void onHideCustomView(){hideCustomView();}
         });
         galleryOriginalHolder.addView(player,new FrameLayout.LayoutParams(-1,-1));
-        // Load the published embed itself, with its actual referring detail page.
-        java.util.HashMap<String,String> headers=new java.util.HashMap<>();
-        if(pageUrl!=null)headers.put("Referer",pageUrl);
-        player.loadUrl(source,headers);
+        // Navigate normally to the real detail document. The site creates
+        // its own iframe and supplies its own player session and permissions.
+        // Do not rewrite frame URLs, provider tokens, headers or access checks.
+        player.loadUrl(pageUrl);
+    }
+    private void galleryLocateOriginalFrame(WebView player,String source,int attempt){
+        if(galleryOriginal!=player)return;
+        String js="(function(src){try{var want=new URL(src,location.href);"+
+            "var frames=Array.from(document.querySelectorAll('iframe'));"+
+            "var f=frames.find(function(x){try{return new URL(x.getAttribute('src')||'',location.href).href===want.href;}catch(e){return false;}});"+
+            "if(!f){var matches=frames.filter(function(x){try{var u=new URL(x.getAttribute('src')||'',location.href);return u.origin===want.origin&&u.pathname===want.pathname;}catch(e){return false;}});if(matches.length===1)f=matches[0];}"+
+            "if(!f||f.getBoundingClientRect().width<8||f.getBoundingClientRect().height<8)return false;"+
+            "f.scrollIntoView({block:'start',inline:'nearest'});return true;}catch(e){return false;}})("+org.json.JSONObject.quote(source)+")";
+        player.evaluateJavascript(js,result->{
+            if(galleryOriginal!=player)return;
+            if("true".equals(result)){
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE");
+            }else if(attempt<15){
+                player.postDelayed(()->galleryLocateOriginalFrame(player,source,attempt+1),400L);
+            }else{
+                android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_NOT_FOUND; original page remains visible");
+            }
+        });
     }
 '''
 once("    private void sidebarProviderIcon(Button b,String provider){",methods+"\n    private void sidebarProviderIcon(Button b,String provider){")
