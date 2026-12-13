@@ -282,7 +282,25 @@ methods=r'''
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        if(web!=null){
+            settings.setCacheMode(web.getSettings().getCacheMode());
+            if(android.os.Build.VERSION.SDK_INT>=21){
+                android.webkit.CookieManager cm=android.webkit.CookieManager.getInstance();
+                cm.setAcceptThirdPartyCookies(player,cm.acceptThirdPartyCookies(web));
+            }
+        }
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY_AD_FILTER_ENABLED "+isAdFilteringEnabled());
         player.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v,android.webkit.WebResourceRequest request){
+                if(request==null||request.isForMainFrame()||!isAdFilteringEnabled())return super.shouldInterceptRequest(v,request);
+                Uri u=request.getUrl();
+                String requestUrl=u.toString();
+                // Existing user-controlled filtering; preserve provider host and media.
+                if(!java.util.Objects.equals(original.getHost(),u.getHost())&&!isRuFilmMediaRequest(requestUrl)
+                        &&(isKnownAdRequest(requestUrl)||isAdRequest(requestUrl)))
+                    return emptyBlockedResponse();
+                return super.shouldInterceptRequest(v,request);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v,android.webkit.WebResourceRequest request){
                 if(!request.isForMainFrame())return false;
                 Uri u=request.getUrl();
@@ -293,12 +311,22 @@ methods=r'''
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_START");
             }
             @Override public void onReceivedError(WebView v,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error){
-                if(galleryOriginal!=v||!request.isForMainFrame())return;
+                if(galleryOriginal!=v)return;
+                if(!request.isForMainFrame()){
+                    if(java.util.Objects.equals(original.getHost(),request.getUrl().getHost()))
+                        android.util.Log.w("RuFilmTV-DIAG","GALLERY_PROVIDER_RESOURCE_ERROR code="+error.getErrorCode());
+                    return;
+                }
                 galleryFrameDiagnostic="DOCUMENT_ERROR_"+error.getErrorCode();
                 android.util.Log.w("RuFilmTV-DIAG","GALLERY_DOCUMENT_ERROR code="+error.getErrorCode());
             }
             @Override public void onReceivedHttpError(WebView v,android.webkit.WebResourceRequest request,android.webkit.WebResourceResponse response){
-                if(galleryOriginal!=v||!request.isForMainFrame())return;
+                if(galleryOriginal!=v)return;
+                if(!request.isForMainFrame()){
+                    if(java.util.Objects.equals(original.getHost(),request.getUrl().getHost()))
+                        android.util.Log.w("RuFilmTV-DIAG","GALLERY_PROVIDER_RESOURCE_HTTP status="+response.getStatusCode());
+                    return;
+                }
                 galleryFrameDiagnostic="HTTP_"+response.getStatusCode();
                 android.util.Log.w("RuFilmTV-DIAG","GALLERY_DOCUMENT_HTTP status="+response.getStatusCode());
             }
@@ -357,6 +385,7 @@ methods=r'''
             "var w=f.parentElement;if(!w||!w.classList.contains('fluid-width-video-wrapper'))return 'WRAPPER_NOT_FOUND';"+
             "function style(el,values){Object.keys(values).forEach(function(k){el.style.setProperty(k,values[k],'important');});}"+
             "var vw=Math.min(innerWidth,document.documentElement.clientWidth||innerWidth),vh=Math.min(innerHeight,document.documentElement.clientHeight||innerHeight);"+
+            "document.querySelectorAll('header.banner.navbar,.middle-header,footer.site-footer,a.back-to-top').forEach(function(el){if(!el.contains(f))style(el,{display:'none'});});"+
             "style(w,{width:vw+'px',height:vh+'px','padding-top':'0',padding:'0',margin:'0','box-sizing':'border-box','max-width':'none','max-height':'none'});"+
             "style(f,{width:'100%',height:'100%',left:'0',top:'0',margin:'0',border:'0','box-sizing':'border-box'});"+
             "w.scrollIntoView({block:'start',inline:'start',behavior:'instant'});"+
