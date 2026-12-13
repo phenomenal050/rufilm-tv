@@ -218,7 +218,7 @@ jobs:
           grep -F 'NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED' "$SRC"
           grep -F 'NATIVE_FRAME_CHOOSER empty attempt=' "$SRC"
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
-      - name: Verify Native Alloha direct handoff and episode readiness
+      - name: Verify Native Alloha proxy handoff and episode readiness
         run: |
           set -euo pipefail
           MAIN="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
@@ -228,18 +228,15 @@ jobs:
           grep -F 'requestAllohaLaunchWhenReady();' "$MAIN"
           grep -F 'boolean allohaSelectedForGuard = "AllohaTV".equalsIgnoreCase(nativeSelectedProvider)' "$MAIN"
           grep -F 'if ((allohaSelectedForGuard || allohaContextForGuard) &&' "$MAIN"
-          grep -F 'DIRECT_ALLOHA' "$PLAYER"
+          grep -F 'ALLOHA_LOCAL_PROXY' "$PLAYER"
+          grep -F 'LocalStreamProxy.startAlloha(sourceUrl, headers,' "$PLAYER"
           grep -F 'removeHeaderIgnoreCase(headers, "Accepts-Controls");' "$PLAYER"
           grep -F 'removeHeaderIgnoreCase(headers, "Authorizations");' "$PLAYER"
           grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(rawUrl, headers))' "$PLAYER"
           grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(url, headers))' "$PLAYER"
-          if grep -F 'LocalStreamProxy.startAlloha' "$PLAYER"; then
-            echo "Alloha must use the Build433 direct route, not LocalStreamProxy"
-            exit 1
-          fi
           grep -F 'applicationId = "tv.rufilm.native"' patches/app-build.gradle.kts
-          grep -F 'versionCode = 374' patches/app-build.gradle.kts
-          grep -F 'versionName = "4.3.156"' patches/app-build.gradle.kts
+          grep -F 'versionCode = 375' patches/app-build.gradle.kts
+          grep -F 'versionName = "4.3.157"' patches/app-build.gradle.kts
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
