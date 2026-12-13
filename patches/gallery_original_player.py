@@ -29,7 +29,7 @@ once("                section.setTag(\"rf-native-alloha-chooser\");\n           
 once('                        LinearLayout cell = new LinearLayout(this);','                        LinearLayout cell = new LinearLayout(this);\n                        cell.setTag("rf-provider:"+provider);')
 once('                        buttons.addView(item, bp);','                        item.setTag("rf-provider:"+provider);\n                        buttons.addView(item, bp);')
 # Compact description with explicit access to full text, then providers in the info column.
-once('            synopsis.setMaxLines(Integer.MAX_VALUE);\n            synopsis.setEllipsize(null);','            synopsis.setMaxLines(4);\n            synopsis.setEllipsize(android.text.TextUtils.TruncateAt.END);')
+once('            synopsis.setMaxLines(Integer.MAX_VALUE);\n            synopsis.setEllipsize(null);','            synopsis.setMaxLines(6);\n            synopsis.setEllipsize(android.text.TextUtils.TruncateAt.END);')
 once('            info.addView(synopsis, new LinearLayout.LayoutParams(-1, -2));','''            info.addView(synopsis, new LinearLayout.LayoutParams(-1, -2));
             final String fullSynopsis=description;
             synopsis.post(()->{
@@ -76,11 +76,18 @@ once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''   
         details.setOrientation(LinearLayout.VERTICAL);
         details.setPadding(dp(12),dp(12),dp(12),dp(12));
         details.setBackground(shape(panel,12));
-        int portraitWidth=Math.min(dp(110),Math.max(dp(72),(detailsWidth-dp(24))/3));
-        LinearLayout.LayoutParams portraitParams=new LinearLayout.LayoutParams(portraitWidth,Math.round(portraitWidth*1.5f));
-        portraitParams.gravity=Gravity.START;
-        portraitParams.bottomMargin=dp(8);
-        details.addView(posterFrame,portraitParams);
+        int artworkWidth=Math.max(dp(80),detailsWidth-dp(24));
+        LinearLayout.LayoutParams artworkFit=new LinearLayout.LayoutParams(-1,Math.round(artworkWidth*9f/16f));
+        artworkFit.bottomMargin=dp(8);
+        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        details.addView(posterFrame,artworkFit);
+        posterFrame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            int width=r-l;
+            if(width<=0)return;
+            LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)v.getLayoutParams();
+            int height=Math.round(width*9f/16f);
+            if(lp.height!=height){lp.height=height;v.setLayoutParams(lp);}
+        });
         info.setPadding(0,0,0,0);
         details.addView(info,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout.LayoutParams detailsParams=narrow?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,0.36f);
@@ -124,6 +131,7 @@ once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @O
         }''')
 methods=r'''
     private WebView galleryOriginal;
+    private TextView galleryPlayerStatus;
     private FrameLayout galleryOriginalHolder;
     private LinearLayout gallerySourceButtons;
     private String galleryCurrentProvider="";
@@ -173,7 +181,7 @@ methods=r'''
             b.setId(View.generateViewId());
             b.setOnClickListener(v->{
                 gallerySelectSource(provider,src,pageUrl,section);
-                if("Alloha".equals(provider)&&galleryOriginal!=null&&!v.isInTouchMode()){
+                if("Alloha".equals(provider)&&galleryOriginal!=null&&!v.isInTouchMode()&&galleryOriginal.getVisibility()==View.VISIBLE){
                     galleryOriginal.requestFocus();
                 }
             });
@@ -220,6 +228,7 @@ methods=r'''
         WebView player=new WebView(this);
         galleryOriginal=player;
         player.setBackgroundColor(Color.BLACK);
+        player.setVisibility(View.INVISIBLE);
         player.setFocusable(true);
         player.setFocusableInTouchMode(true);
         player.setId(View.generateViewId());
@@ -274,6 +283,9 @@ methods=r'''
             @Override public void onHideCustomView(){hideCustomView();}
         });
         galleryOriginalHolder.addView(player,new FrameLayout.LayoutParams(-1,-1));
+        galleryPlayerStatus=text("Загрузка оригинального плеера…",15,Color.WHITE,true);
+        galleryPlayerStatus.setGravity(Gravity.CENTER);
+        galleryOriginalHolder.addView(galleryPlayerStatus,new FrameLayout.LayoutParams(-1,-1));
         // Navigate normally to the real detail document. The site creates
         // its own iframe and supplies its own player session and permissions.
         // Do not rewrite frame URLs, provider tokens, headers or access checks.
@@ -286,15 +298,28 @@ methods=r'''
             "var f=frames.find(function(x){try{return new URL(x.getAttribute('src')||'',location.href).href===want.href;}catch(e){return false;}});"+
             "if(!f){var matches=frames.filter(function(x){try{var u=new URL(x.getAttribute('src')||'',location.href);return u.origin===want.origin&&u.pathname===want.pathname;}catch(e){return false;}});if(matches.length===1)f=matches[0];}"+
             "if(!f||f.getBoundingClientRect().width<8||f.getBoundingClientRect().height<8)return false;"+
-            "f.scrollIntoView({block:'start',inline:'nearest'});if(focus&&document.activeElement!==f)f.focus({preventScroll:true});return true;}catch(e){return false;}})("+org.json.JSONObject.quote(source)+","+(player.hasFocus()&&!player.isInTouchMode())+")";
+            "var st=getComputedStyle(f);if(st.visibility==='hidden'||st.display==='none')return false;"+
+            "var sizes={position:'fixed',left:'0',top:'0',right:'auto',bottom:'auto',width:'100vw',height:'100vh','min-width':'0','min-height':'0','max-width':'none','max-height':'none',margin:'0',padding:'0',border:'0','box-sizing':'border-box'};"+
+            "Object.keys(sizes).forEach(function(k){f.style.setProperty(k,sizes[k],'important');});"+
+            "var b=f.getBoundingClientRect();if(Math.abs(b.left)>3||Math.abs(b.top)>3||Math.abs(b.width-innerWidth)>3||Math.abs(b.height-innerHeight)>3)return false;"+
+            "var points=[[2,2],[innerWidth-3,2],[2,innerHeight-3],[innerWidth-3,innerHeight-3],[innerWidth/2,innerHeight/2]];"+
+            "if(!points.every(function(q){return document.elementFromPoint(q[0],q[1])===f;}))return false;"+
+            "if(focus&&document.activeElement!==f)f.focus({preventScroll:true});return true;}catch(e){return false;}})("+org.json.JSONObject.quote(source)+","+(player.hasFocus()&&!player.isInTouchMode())+")";
         player.evaluateJavascript(js,result->{
             if(galleryOriginal!=player)return;
             if("true".equals(result)){
+                player.setVisibility(View.VISIBLE);
+                if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE");
             }else if(attempt<15){
                 player.postDelayed(()->galleryLocateOriginalFrame(player,source,attempt+1),400L);
             }else{
-                android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_NOT_FOUND; original page remains visible");
+                player.setVisibility(View.INVISIBLE);
+                if(galleryPlayerStatus!=null){
+                    galleryPlayerStatus.setText("Не удалось отобразить оригинальный плеер в окне");
+                    galleryPlayerStatus.setVisibility(View.VISIBLE);
+                }
+                android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_NOT_FOUND_OR_OCCLUDED");
             }
         });
     }
@@ -332,5 +357,46 @@ cat('                org.json.JSONArray items = payload.optJSONArray("items");',
 s=s[:a]+catalog+s[b:]
 # Current source group is a status, not a navigation action.
 once('            button.setTextSize(14);\n            button.setMinWidth(dp(46));','            button.setTextSize(14);\n            button.setMinWidth(dp(46));\n            if(page.optBoolean("active",false))button.setContentDescription("Текущая страница "+label);')
+# Local subpages of 18 items preserve the entire server result and real server pagination.
+once('''                for (int i = 0; i < items.length(); i++) {
+                    org.json.JSONObject item = items.getJSONObject(i);
+                    addNativeFilmCard(item.optString("title"), item.optString("url"),
+                        item.optString("image"), item.optString("meta"), generation);
+                }
+                addNativeFilmPagination(pages);''','''                if(items.length()>0)galleryRenderCatalogSlice(items,pages,generation,0);
+                else addNativeFilmPagination(pages);''')
+once("    private void addNativeFilmPagination(org.json.JSONArray pages) {",'''    private void galleryRenderCatalogSlice(org.json.JSONArray items,org.json.JSONArray pages,int generation,int slice){
+        if(generation!=nativeCatalogGeneration||nativeCatalogGrid==null)return;
+        int count=Math.max(1,(items.length()+17)/18);
+        int index=Math.max(0,Math.min(slice,count-1));
+        nativeCatalogGrid.removeAllViews();
+        if(sidebarPagination!=null)sidebarPagination.removeAllViews();
+        for(int i=index*18;i<Math.min(items.length(),index*18+18);i++){
+            org.json.JSONObject item=items.optJSONObject(i);
+            if(item!=null)addNativeFilmCard(item.optString("title"),item.optString("url"),item.optString("image"),item.optString("meta"),generation);
+        }
+        addNativeFilmPagination(pages);
+        if(count>1&&sidebarPagination!=null){
+            LinearLayout local=new LinearLayout(this);
+            local.setGravity(Gravity.CENTER);
+            Button prev=button("‹",false),next=button("›",false);
+            prev.setEnabled(index>0);next.setEnabled(index+1<count);
+            prev.setOnClickListener(v->galleryRenderCatalogSlice(items,pages,generation,index-1));
+            next.setOnClickListener(v->galleryRenderCatalogSlice(items,pages,generation,index+1));
+            local.addView(prev,new LinearLayout.LayoutParams(dp(50),dp(36)));
+            TextView number=text("Часть "+(index+1)+" / "+count,13,Color.WHITE,false);
+            number.setGravity(Gravity.CENTER);
+            local.addView(number,new LinearLayout.LayoutParams(dp(105),dp(36)));
+            local.addView(next,new LinearLayout.LayoutParams(dp(50),dp(36)));
+            sidebarPagination.addView(local,0,new LinearLayout.LayoutParams(-1,-2));
+        }
+        nativeCatalogGrid.post(()->{
+            if(generation!=nativeCatalogGeneration)return;
+            sidebarResizeCatalogCards(nativeCatalogGrid.getWidth());
+            if(galleryCatalogScroll!=null)galleryCatalogScroll.scrollTo(0,0);
+            if(nativeCatalogGrid.getChildCount()>0)nativeCatalogGrid.getChildAt(0).requestFocus();
+        });
+    }
+    private void addNativeFilmPagination(org.json.JSONArray pages) {''')
 p.write_text(s,encoding="utf-8")
 print("Gallery 4: original embed, provider tabs and dense catalog installed")

@@ -191,7 +191,7 @@ once("                addNativeFilmPagination(pages);","""                addNat
 # Gallery 5: five larger landscape cards per row, preserving measured-width sizing.
 if s.count("galleryColumns=7;") != 3:
     raise SystemExit("Unexpected catalog column configuration")
-s=s.replace("galleryColumns=7;","galleryColumns=5;")
+s=s.replace("galleryColumns=7;","galleryColumns=6;")
 p.write_text(s,encoding="utf-8")
 res=Path("rufilm-tv-2.9/app/src/main/res/drawable")
 res.mkdir(parents=True,exist_ok=True)
