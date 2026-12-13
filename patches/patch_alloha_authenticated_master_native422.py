@@ -178,7 +178,7 @@ http_log = '''                        android.util.Log.e("RuFilmTV-DIAG", "Media
                             " url=" + diagnosticUrl(http.dataSpec.uri.toString()) +
                             " responseHeaders=" + safeResponseHeaders(http.headerFields));'''
 http_log_with_journal = http_log + '''
-                        RuFilmDiagnostics.mediaHttpError(this, http.responseCode,
+                        RuFilmDiagnostics.mediaHttpError(NativePlayerActivity.this, http.responseCode,
                             diagnosticUrl(http.dataSpec.uri.toString()),
                             safeResponseHeaders(http.headerFields));'''
 p = once(p, http_log, http_log_with_journal, "export Media3 HTTP failures to local diagnostics")
