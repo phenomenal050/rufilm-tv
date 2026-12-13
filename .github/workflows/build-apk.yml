@@ -294,7 +294,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish Native test build to the in-app updater
-        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1' && github.ref != 'refs/heads/port/native-alloha-4.3.151' && github.ref != 'refs/heads/fix/native-alloha-direct-handoff'
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/experiment/media3-1.11.1' && github.ref != 'refs/heads/port/native-alloha-4.3.151' && github.ref != 'refs/heads/port/native-build434-alloha-4.3.159' && github.ref != 'refs/heads/fix/native-alloha-direct-handoff'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
