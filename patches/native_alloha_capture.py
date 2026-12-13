@@ -152,32 +152,16 @@ helpers = r'''
         }
     }
 
+    // The loopback proxy fetches child playlists and media segments itself.
+    // Waiting for WebView to fetch those resources deadlocks when Alloha's
+    // original player reports NETWORK_ERROR immediately after the master.
     private boolean isAllohaCaptureReadyForPlayback() {
         synchronized (allohaCaptureLock) {
             long age = System.currentTimeMillis() - allohaCapturedAt;
-            if (allohaCapturedUrl == null || age < 0L || age > ALLOHA_CAPTURE_TTL_MS ||
-                    !isAllohaManifestUrl(allohaCapturedUrl) ||
-                    !hasAllohaHeader(allohaCapturedHeaders, "Authorizations") ||
-                    !hasAllohaHeader(allohaCapturedHeaders, "Accepts-Controls")) return false;
-            String masterPath = Uri.parse(allohaCapturedUrl).getPath();
-            boolean childPlaylistReady = false;
-            boolean mediaResourceReady = false;
-            for (Map.Entry<String, HashMap<String, String>> entry : allohaResourceHeaders.entrySet()) {
-                String path = entry.getKey();
-                if (path == null) continue;
-                String lower = path.toLowerCase(Locale.ROOT);
-                Map<String, String> values = entry.getValue();
-                boolean auth = hasAllohaHeader(values, "Authorizations");
-                boolean controls = hasAllohaHeader(values, "Accepts-Controls");
-                if (lower.endsWith(".m3u8") && !path.equals(masterPath) && auth && controls)
-                    childPlaylistReady = true;
-                if ((lower.endsWith(".m4s") || lower.endsWith(".mp4") ||
-                     lower.endsWith(".ts") || lower.endsWith(".aac")) && auth && controls)
-                    mediaResourceReady = true;
-            }
-            return childPlaylistReady && mediaResourceReady &&
-                hasAllohaHeader(allohaMediaHeaderTemplate, "Authorizations") &&
-                hasAllohaHeader(allohaMediaHeaderTemplate, "Accepts-Controls");
+            return allohaCapturedUrl != null && age >= 0L && age <= ALLOHA_CAPTURE_TTL_MS &&
+                isAllohaManifestUrl(allohaCapturedUrl) &&
+                hasAllohaHeader(allohaCapturedHeaders, "Authorizations") &&
+                hasAllohaHeader(allohaCapturedHeaders, "Accepts-Controls");
         }
     }
 
@@ -208,7 +192,7 @@ helpers = r'''
                 else return;
             }
             Toast.makeText(this,
-                "Поток Alloha ещё не готов: ожидаются дочерний плейлист и заголовки ресурсов.",
+                "Не удалось получить master-плейлист Alloha с обязательными заголовками.",
                 Toast.LENGTH_LONG).show();
             return;
         }
