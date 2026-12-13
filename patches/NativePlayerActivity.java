@@ -52,6 +52,14 @@ public class NativePlayerActivity extends Activity {
     public static final String EXTRA_REFERER = "media_referer";
     public static final String EXTRA_USER_AGENT = "media_user_agent";
     public static final String EXTRA_HEADERS = "media_headers";
+    public static final String EXTRA_VK_SELECTION_TOKEN = "media_vk_selection_token";
+    public static final String EXTRA_VK_VIDEO_VARIANTS = "media_vk_video_variants";
+    public static final String EXTRA_VK_AUDIO_VARIANTS = "media_vk_audio_variants";
+    public static final String EXTRA_REN_PUBLIC_MP4 = "media_ren_public_mp4";
+    public static final String EXTRA_REN_SELECTION_TOKEN = "media_ren_selection_token";
+    public static boolean isRenPublicMp4(String raw) {
+        return raw != null && raw.toLowerCase(java.util.Locale.ROOT).contains(".mp4");
+    }
     public static final String EXTRA_EPISODE_SELECTORS = "episode_selectors";
     public static final String EXTRA_START_POSITION_MS = "start_position_ms";
 
