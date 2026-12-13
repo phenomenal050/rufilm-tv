@@ -226,7 +226,8 @@ jobs:
           grep -F 'resetAllohaCaptureForEpisodeSelection(season, episode);' "$MAIN"
           grep -F 'private boolean isAllohaCaptureReadyForPlayback()' "$MAIN"
           grep -F 'requestAllohaLaunchWhenReady();' "$MAIN"
-          grep -F 'if (allohaContextForGuard && !isAllohaCaptureReadyForPlayback())' "$MAIN"
+          grep -F 'boolean allohaSelectedForGuard = "AllohaTV".equalsIgnoreCase(nativeSelectedProvider)' "$MAIN"
+          grep -F 'if ((allohaSelectedForGuard || allohaContextForGuard) &&' "$MAIN"
           grep -F 'DIRECT_ALLOHA' "$PLAYER"
           grep -F 'removeHeaderIgnoreCase(headers, "Accepts-Controls");' "$PLAYER"
           grep -F 'removeHeaderIgnoreCase(headers, "Authorizations");' "$PLAYER"
@@ -237,8 +238,8 @@ jobs:
             exit 1
           fi
           grep -F 'applicationId = "tv.rufilm.native"' patches/app-build.gradle.kts
-          grep -F 'versionCode = 373' patches/app-build.gradle.kts
-          grep -F 'versionName = "4.3.155"' patches/app-build.gradle.kts
+          grep -F 'versionCode = 374' patches/app-build.gradle.kts
+          grep -F 'versionName = "4.3.156"' patches/app-build.gradle.kts
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
