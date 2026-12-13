@@ -27,11 +27,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tv.rufilm.native.alloha"
+        applicationId = "tv.rufilm.gallery.test"
         minSdk = 23
         targetSdk = 28
-        versionCode = 24
-        versionName = "4.3.151-gallery.24"
+        versionCode = 25
+        versionName = "4.3.151-gallery.25"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"

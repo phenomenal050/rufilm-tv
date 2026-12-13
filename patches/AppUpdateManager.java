@@ -71,7 +71,7 @@ public final class AppUpdateManager {
     }
 
     public static void check(Activity activity) {
-        if ("tv.rufilm.native.alloha".equals(activity.getPackageName())) {
+        if ("tv.rufilm.native.alloha".equals(activity.getPackageName()) || "tv.rufilm.gallery.test".equals(activity.getPackageName())) {
             new AlertDialog.Builder(activity).setTitle("RuFilmTV Gallery").setMessage("Обновления этой экспериментальной версии устанавливаются отдельно.").setPositiveButton("OK",null).show();
             return;
         }

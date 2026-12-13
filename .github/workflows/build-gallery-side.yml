@@ -1,12 +1,12 @@
 name: Build isolated Gallery concept 1
 # Re-run validation after native TV Java escape fix.
 # Native serial routing build trigger
-# Build workflow — persistent release signing is mandatory
+# Isolated test package; dedicated Gallery signing only.
 
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/native-gallery-side-menu-368']
+    branches: ['experiment/gallery-isolated-signing']
 
 permissions:
   contents: read
@@ -63,26 +63,32 @@ jobs:
           if not count:
               raise SystemExit("Android Gradle plugin declaration not found; inspect project layout")
           PY
-      - name: Configure persistent signing key (required)
+      - name: Configure isolated Gallery test signing
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_NATIVE_SIGNING_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_NATIVE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_NATIVE_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_GALLERY_SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_GALLERY_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_GALLERY_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_GALLERY_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Persistent Android signing secrets are missing. Refusing to create an APK with a temporary debug key."
-            exit 1
+          KEYSTORE="$RUNNER_TEMP/rufilm-gallery-test.jks"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
+            echo "Dedicated Gallery signing configured."
+          else
+            KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+            KEY_PASSWORD="$(openssl rand -hex 24)"
+            KEY_ALIAS="gallery-test"
+            echo "::add-mask::$KEYSTORE_PASSWORD"
+            echo "::add-mask::$KEY_PASSWORD"
+            keytool -genkeypair -keystore "$KEYSTORE" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=RuFilmTV Gallery Test, O=RuFilmTV" >/dev/null
+            echo "::warning::One-off test signing key; future APKs require a dedicated persistent Gallery key for in-place updates."
           fi
-          printf '%s\n' "$KEYSTORE_B64" | sed '/^-----/d' | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/rufilm-native.jks"
-          test -s "$RUNNER_TEMP/rufilm-native.jks"
-          keytool -list -v -keystore "$RUNNER_TEMP/rufilm-native.jks" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          echo "ANDROID_NATIVE_KEYSTORE_PATH=$RUNNER_TEMP/rufilm-native.jks" >> "$GITHUB_ENV"
+          keytool -list -keystore "$KEYSTORE" -storetype JKS -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "ANDROID_NATIVE_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
           echo "ANDROID_NATIVE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "ANDROID_NATIVE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_NATIVE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          echo "Dedicated RuFilmTV Native signing key loaded and validated."
       - name: Install RuFilmTV branding and Android TV assets
         run: |
           python3 -m pip install --quiet pillow cairosvg
@@ -243,14 +249,14 @@ jobs:
               if m:
                   assert "FAILED" not in line and (m.group(2) or m.group(1)) == "1.11.1", line
           PY
-      - name: Build APK with persistent signing key
+      - name: Build APK with isolated Gallery signing key
         working-directory: rufilm-tv-2.9
         run: gradle --no-daemon assembleDebug
       - name: Verify APK package metadata, signing and SHA-256
         run: |
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.native.alloha' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.gallery.test' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); assert all("lib/"+abi+"/libopusV2JNI.so" in names for abi in ("armeabi-v7a","arm64-v8a","x86","x86_64")), "Missing Opus decoder ABI"' "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
