@@ -149,7 +149,16 @@ once('    private void hideCustomView(){','    private void hideCustomView(){\n 
 # Mouse, touch and hover continue along the original Android input paths.
 once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if(galleryFullscreenOwner!=null){
-            if(event.getKeyCode()==KeyEvent.KEYCODE_BACK){if(event.getAction()==KeyEvent.ACTION_UP)galleryExitFullscreen();return true;}
+            int key=event.getKeyCode();
+            if(key==KeyEvent.KEYCODE_BACK){if(event.getAction()==KeyEvent.ACTION_UP)galleryExitFullscreen();return true;}
+            if(galleryPlayerKey(key)){
+                WebView owner=galleryFullscreenOwner;
+                View surface=customView;
+                boolean handled=surface!=null&&surface.dispatchKeyEvent(event);
+                if(!handled&&galleryFullscreenOwner==owner)handled=owner.dispatchKeyEvent(event);
+                if(event.getAction()==KeyEvent.ACTION_DOWN)android.util.Log.d("RuFilmTV-DIAG","GALLERY_FULLSCREEN_KEY "+key+" handled="+handled);
+                return handled;
+            }
             return super.dispatchKeyEvent(event);
         }
         if(customView==null&&galleryOriginal!=null&&galleryOriginal.hasFocus()){
@@ -167,6 +176,17 @@ once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @O
 methods=r'''
     private WebView galleryOriginal;
     private WebView galleryFullscreenOwner;
+    private int galleryVisualEpoch;
+    private boolean galleryRevealPending;
+    private boolean galleryPlayerKey(int key){
+        return key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
+            key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT||
+            key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||
+            key==KeyEvent.KEYCODE_NUMPAD_ENTER||key==KeyEvent.KEYCODE_TAB||
+            key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_MEDIA_PLAY||
+            key==KeyEvent.KEYCODE_MEDIA_PAUSE||key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD||
+            key==KeyEvent.KEYCODE_MEDIA_REWIND;
+    }
     private int galleryRootVisibility=View.VISIBLE;
     private boolean galleryFullscreenKeepScreen;
     private boolean galleryExitFullscreen(){
@@ -297,12 +317,16 @@ methods=r'''
         if(android.os.Build.VERSION.SDK_INT>=24)
             player.setPointerIcon(android.view.PointerIcon.getSystemIcon(this,android.view.PointerIcon.TYPE_ARROW));
         galleryOriginal=player;
+        galleryVisualEpoch++;
+        galleryRevealPending=false;
         galleryFrameDiagnostic="WAITING_DOCUMENT";
         player.setBackgroundColor(Color.BLACK);
         player.setVerticalScrollBarEnabled(false);
         player.setHorizontalScrollBarEnabled(false);
         player.setOverScrollMode(View.OVER_SCROLL_NEVER);
         player.setVisibility(View.VISIBLE);
+        // Keep the renderer attached and measured, but never expose the unprepared page.
+        player.setAlpha(0f);
         player.setFocusable(false);
         player.setFocusableInTouchMode(false);
         player.setId(View.generateViewId());
@@ -352,6 +376,16 @@ methods=r'''
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 if(galleryOriginal!=v)return;
+                boolean wasVisible=v.getAlpha()>0f;
+                galleryVisualEpoch++;
+                galleryRevealPending=false;
+                v.setAlpha(0f);
+                if(galleryPlayerStatus!=null){
+                    galleryPlayerStatus.setText("Загрузка оригинального плеера…");
+                    galleryPlayerStatus.setVisibility(View.VISIBLE);
+                    galleryPlayerStatus.bringToFront();
+                }
+                if(wasVisible)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(v,source,0),500L);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_START");
             }
             @Override public void onReceivedError(WebView v,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error){
@@ -397,7 +431,10 @@ methods=r'''
                 ((ViewGroup)decor).addView(fullscreenContainer,new ViewGroup.LayoutParams(-1,-1));
                 rootLayout.setVisibility(View.INVISIBLE);
                 installFullscreenCursor(view);
-                view.setFocusable(true);view.setFocusableInTouchMode(true);view.requestFocus();
+                if(view instanceof ViewGroup)((ViewGroup)view).setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                view.setFocusable(true);view.setFocusableInTouchMode(true);
+                view.requestFocus();
+                view.post(()->{if(galleryFullscreenOwner==player&&!view.hasFocus())view.requestFocus();});
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_FULLSCREEN_ENTER_SAME_WEBVIEW");
                 decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -407,7 +444,7 @@ methods=r'''
         galleryOriginalHolder.addView(player,new FrameLayout.LayoutParams(-1,-1));
         galleryPlayerStatus=text("Загрузка оригинального плеера…",15,Color.WHITE,true);
         galleryPlayerStatus.setGravity(Gravity.CENTER);
-        galleryPlayerStatus.setBackgroundColor(bg);
+        galleryPlayerStatus.setBackgroundColor(bg|0xff000000);
         galleryPlayerStatus.setClickable(true);
         galleryOriginalHolder.addView(galleryPlayerStatus,new FrameLayout.LayoutParams(-1,-1));
         // Navigate normally to the real detail document. The site creates
@@ -424,7 +461,8 @@ methods=r'''
         },20000L);
     }
     private void galleryLocateOriginalFrame(WebView player,String source,int attempt){
-        if(galleryOriginal!=player)return;
+        if(galleryOriginal!=player||galleryRevealPending||player.getAlpha()>0f)return;
+        final int epoch=galleryVisualEpoch;
         String js="(function(src,focus){try{if(!document.body||location.protocol!=='https:')return 'DOCUMENT_NOT_READY';var want=new URL(src,location.href);"+
             "var frames=Array.from(document.querySelectorAll('iframe'));"+
             "var f=frames.find(function(x){try{return new URL(x.getAttribute('src')||'',location.href).href===want.href;}catch(e){return false;}});"+
@@ -457,16 +495,25 @@ methods=r'''
             "if(focus&&covered===0&&document.activeElement!==f)f.focus({preventScroll:true});"+
             "return covered===0?'READY':'READY_WITH_OVERLAY_'+covered;}catch(e){return 'JS_ERROR';}})("+org.json.JSONObject.quote(source)+","+(player.hasFocus()&&!player.isInTouchMode())+")";
         player.evaluateJavascript(js,result->{
-            if(galleryOriginal!=player)return;
+            if(galleryOriginal!=player||galleryVisualEpoch!=epoch||galleryRevealPending||player.getAlpha()>0f)return;
             String status=result==null?"NO_JS_RESULT":result.replace("\"","");
             if(!galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")&&!galleryFrameDiagnostic.startsWith("HTTP_"))galleryFrameDiagnostic=status;
             if("READY".equals(status)||status.startsWith("READY_WITH_OVERLAY_")){
                 galleryFrameDiagnostic=status;
-                player.setVisibility(View.VISIBLE);
-                player.setFocusable(true);
-                player.setFocusableInTouchMode(true);
-                if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
-                android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE "+status);
+                galleryRevealPending=true;
+                // Chromium must commit the fitted frame before exposing the WebView.
+                player.postVisualStateCallback(epoch,new WebView.VisualStateCallback(){
+                    @Override public void onComplete(long requestId){
+                        if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
+                        galleryRevealPending=false;
+                        player.setVisibility(View.VISIBLE);
+                        player.setAlpha(1f);
+                        player.setFocusable(true);
+                        player.setFocusableInTouchMode(true);
+                        if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
+                        android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE "+status);
+                    }
+                });
             }else if(attempt<35){
                 if(attempt%5==0)android.util.Log.i("RuFilmTV-DIAG","GALLERY_FRAME_STATUS "+status+" attempt="+attempt);
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(player,source,attempt+1),400L);
