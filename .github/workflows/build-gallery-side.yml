@@ -63,7 +63,7 @@ jobs:
           if not count:
               raise SystemExit("Android Gradle plugin declaration not found; inspect project layout")
           PY
-      - name: Configure isolated Gallery test signing
+      - name: Validate permanent Gallery signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_GALLERY_SIGNING_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_GALLERY_KEYSTORE_PASSWORD }}
