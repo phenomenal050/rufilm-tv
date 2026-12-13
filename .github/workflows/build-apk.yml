@@ -4,7 +4,7 @@ name: RuFilmTV 4.0.0 Build434 VK track role validation
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431', 'experiment/stable400-vk-episode432', 'experiment/stable400-vk-episode433', 'experiment/stable400-vk-audio434', 'experiment/build434-sidecar']
+    branches: ['experiment/media3-audio-decoders412', 'experiment/stable400-webview412-alloha-media3-414', 'experiment/stable400-webview412-alloha-media3-415', 'experiment/stable400-clean-webview-alloha-media3-416', 'experiment/stable400-alloha-resource-headers417', 'experiment/stable400-alloha-resource-template418', 'experiment/stable400-vk-episode431', 'experiment/stable400-vk-episode432', 'experiment/stable400-vk-episode433', 'experiment/stable400-vk-audio434', 'experiment/build434-sidecar', 'port/build434-native-ui-media3-test']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
