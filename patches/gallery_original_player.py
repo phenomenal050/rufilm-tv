@@ -52,36 +52,56 @@ once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''   
         sourceScroll.addView(gallerySourceButtons,new FrameLayout.LayoutParams(-2,-2));
         LinearLayout.LayoutParams sourceParams=new LinearLayout.LayoutParams(-1,-2);
         sourceParams.topMargin=dp(12);
-        info.addView(sourceScroll,sourceParams);
-        page.addView(hero,new LinearLayout.LayoutParams(-1,-2));
+        // Cinema layout: a large player on the left and a narrow portrait card on the right.
+        hero.removeView(posterFrame);
+        hero.removeView(info);
+        hero.setOrientation(narrow?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.TOP);
+        LinearLayout cinema=new LinearLayout(this);
+        cinema.setOrientation(LinearLayout.VERTICAL);
+        cinema.setClipChildren(false);
+        cinema.setClipToPadding(false);
+        int splitGap=narrow?0:dp(16);
+        int cinemaWidth=narrow?usableWidth:Math.round((usableWidth-splitGap)*0.64f);
+        int detailsWidth=narrow?usableWidth:usableWidth-splitGap-cinemaWidth;
         galleryOriginalHolder=new FrameLayout(this);
         galleryOriginalHolder.setBackground(galleryRim(false,false,12));
         galleryOriginalHolder.setPadding(dp(3),dp(3),dp(3),dp(3));
         galleryOriginalHolder.setVisibility(View.GONE);
-        int viewportHeight=Math.max(dp(120),Math.min(Math.round(usableWidth*9f/16f),Math.round(getResources().getDisplayMetrics().heightPixels*.44f)));
-        LinearLayout.LayoutParams playerParams=new LinearLayout.LayoutParams(Math.min(usableWidth,Math.round(viewportHeight*16f/9f)),viewportHeight);
-        playerParams.gravity=Gravity.CENTER_HORIZONTAL;
-        playerParams.topMargin=dp(10);
-        playerParams.bottomMargin=dp(8);
-        page.addView(galleryOriginalHolder,playerParams);
+        LinearLayout.LayoutParams playerParams=new LinearLayout.LayoutParams(-1,Math.round(Math.max(1,cinemaWidth-dp(6))*9f/16f)+dp(6));
+        cinema.addView(galleryOriginalHolder,playerParams);
+        cinema.addView(sourceScroll,sourceParams);
+        hero.addView(cinema,narrow?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,0.64f));
+        LinearLayout details=new LinearLayout(this);
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.setPadding(dp(12),dp(12),dp(12),dp(12));
+        details.setBackground(shape(panel,12));
+        int portraitWidth=Math.min(dp(110),Math.max(dp(72),(detailsWidth-dp(24))/3));
+        LinearLayout.LayoutParams portraitParams=new LinearLayout.LayoutParams(portraitWidth,Math.round(portraitWidth*1.5f));
+        portraitParams.gravity=Gravity.START;
+        portraitParams.bottomMargin=dp(8);
+        details.addView(posterFrame,portraitParams);
+        info.setPadding(0,0,0,0);
+        details.addView(info,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams detailsParams=narrow?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,0.36f);
+        if(narrow)detailsParams.topMargin=dp(14);else detailsParams.leftMargin=splitGap;
+        hero.addView(details,detailsParams);
+        page.addView(hero,new LinearLayout.LayoutParams(-1,-2));
         final FrameLayout currentPlayerHolder=galleryOriginalHolder;
         Runnable fitPlayer=()->{
-            if(galleryOriginalHolder!=currentPlayerHolder)return;
-            int viewport=nativeFilmDetailLayer.getHeight();
-            int width=page.getWidth()-page.getPaddingLeft()-page.getPaddingRight();
-            if(viewport<=0||width<=0||hero.getHeight()<=0)return;
-            int room=viewport-page.getPaddingTop()-page.getPaddingBottom()-hero.getHeight()-dp(18);
-            int h=Math.max(dp(120),Math.min(room,Math.round((width-dp(6))*9f/16f)+dp(6)));
-            int w=Math.min(width,Math.round((h-dp(6))*16f/9f)+dp(6));
+            if(galleryOriginalHolder!=currentPlayerHolder||cinema.getWidth()<=0)return;
+            int width=cinema.getWidth();
+            int height=Math.round(Math.max(1,width-dp(6))*9f/16f)+dp(6);
             LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)currentPlayerHolder.getLayoutParams();
-            if(params.width!=w||params.height!=h){params.width=w;params.height=h;currentPlayerHolder.setLayoutParams(params);}
+            if(params.height!=height){params.height=height;currentPlayerHolder.setLayoutParams(params);}
         };
-        page.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitPlayer.run());
-        hero.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitPlayer.run());
-        page.post(fitPlayer);''')
+        cinema.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitPlayer.run());
+        cinema.post(fitPlayer);''')
 once('        page.setPadding(dp(32), dp(24), dp(32), dp(28));','        page.setPadding(dp(16),dp(10),dp(16),dp(18));')
 once('int usableWidth=Math.max(dp(160),sidebarContentWidth()-dp(64));','int usableWidth=Math.max(dp(160),sidebarContentWidth()-dp(32));')
 once('int posterWidth=Math.min(dp(537),narrow?usableWidth:Math.round(usableWidth*0.48f));','int posterWidth=Math.min(dp(537),narrow?usableWidth:Math.min(Math.round(usableWidth*0.42f),Math.round(getResources().getDisplayMetrics().heightPixels*0.50f)));')
+once('            loadNativePlayerFrameButtons(page);','            loadNativePlayerFrameButtons(cinema);')
+once('        info.addView(text(title, 25, Color.WHITE, true), new LinearLayout.LayoutParams(-1, -2));','        info.addView(text(title, 20, Color.WHITE, true), new LinearLayout.LayoutParams(-1, -2));')
 # Page changes and activity lifecycle clean up the independent WebView.
 once('                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);','                galleryReleaseOriginal();\n                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);')
 once('    @Override protected void onPause(){\n        galleryPauseHero();','    @Override protected void onPause(){\n        galleryPauseHero();\n        if(galleryOriginal!=null)galleryOriginal.onPause();')
