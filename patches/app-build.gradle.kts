@@ -18,11 +18,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "tv.rufilm.app.build434"
+        applicationId = "tv.rufilm.app.nativeui434"
         minSdk = 23
         targetSdk = 28
-        versionCode = 435
-        versionName = "4.0.0-test434-sidecar"
+        versionCode = 436
+        versionName = "4.0.0-native-ui434-test"
     }
 
     if (hasStableSigning) {
