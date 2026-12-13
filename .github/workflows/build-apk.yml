@@ -117,12 +117,6 @@ jobs:
           python3 patches/patch_alloha_resource_template418.py
           python3 patches/patch_alloha_episode_switch420.py
           python3 patches/patch_fullscreen_provider_dispatch421.py
-          python3 patches/patch_vk_selected_frame425.py
-          python3 patches/patch_vk_handoff426.py
-          python3 patches/patch_vk_audio429.py
-          python3 patches/patch_vk_stream_diag430.py
-          python3 patches/patch_vk_capture_diag431.py
-          python3 patches/patch_vk_track_validation434.py
           cp "$SRC" "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Generate local synthetic video for the isolated player
         run: |
@@ -169,33 +163,6 @@ jobs:
           grep -F 'MIXED_CONTENT_ALWAYS_ALLOW' "$SRC/MainActivity.java"
           grep -F 'setUserAgentString(ua.replace("; wv", ""))' "$SRC/MainActivity.java"
           if grep -F 'replace("Version/4.0 "' "$SRC/MainActivity.java"; then exit 1; fi
-          grep -F 'installSelectedVkFrameCapture(web);' "$SRC/MainActivity.java"
-          grep -F 'selectedVkFrameUrl.equals(frameUrl)' "$SRC/MainActivity.java"
-          grep -F 'private void startVkFullscreenHandoff()' "$SRC/MainActivity.java"
-          grep -F 'private void startGenericFullscreenHandoff()' "$SRC/MainActivity.java"
-          grep -F 'Fresh selected-frame handshake accepted; arming Media3 capture' "$SRC/MainActivity.java"
-          grep -F 'Ignored secondary JS audio type=' "$SRC/MainActivity.java"
-          # Confirm that VK role validation is isolated and legacy provider handling is retained.
-          grep -F 'capturedVkAlternateAudioUrl = null;' "$SRC/MainActivity.java"
-          grep -F 'EXTRA_VK_TRACK_VALIDATION, vkTrackValidation' "$SRC/MainActivity.java"
-          grep -F 'EXTRA_VK_ALTERNATE_AUDIO_URL, alternateAudioUrl' "$SRC/MainActivity.java"
-          grep -F 'new FilteringMediaSource(factory.createMediaSource(audio), C.TRACK_TYPE_AUDIO)' "$SRC/NativePlayerActivity.java"
-          grep -F 'sameVkEpisodeAlternate(rawUrl, audioRawUrl, vkAlternateUrl)' "$SRC/NativePlayerActivity.java"
-          grep -F 'VK primary has no audio; validating same-episode alternate' "$SRC/NativePlayerActivity.java"
-          grep -F 'EXTRA_VK_WEBM_PAIR, vkWebmPair' "$SRC/MainActivity.java"
-          grep -F 'getBooleanExtra(EXTRA_VK_WEBM_PAIR, false)' "$SRC/NativePlayerActivity.java"
-          grep -F 'videoItemBuilder.setMimeType("video/webm")' "$SRC/NativePlayerActivity.java"
-          grep -F 'audioItemBuilder.setMimeType("audio/webm")' "$SRC/NativePlayerActivity.java"
-          grep -F 'OK dual-track handoff: separate signed MP4 tracks' "$SRC/NativePlayerActivity.java"
-          grep -F 'host.endsWith(".vkuseraudio.net")' "$SRC/MainActivity.java"
-          grep -F 'normalizedHost.endsWith(".vkuseraudio.net")' "$SRC/LocalStreamProxy.java"
-          grep -F "'okcdn.ru'" "$SRC/MainActivity.java"
-          grep -F 'normalizedHost.endsWith(".okcdn.ru")' "$SRC/LocalStreamProxy.java"
-          grep -F 'if(activeHandoffToken){lastSent={};sentCount=0;}' "$SRC/MainActivity.java"
-          grep -F 'String page = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
-          grep -F 'String activePage = mediaCaptureCurrentPageUrl;' "$SRC/MainActivity.java"
-          if grep -F 'try { if (web != null) page = web.getUrl(); }' "$SRC/MainActivity.java"; then exit 1; fi
-          grep -F 'WebViewCompat.addDocumentStartJavaScript(target, js, Collections.singleton("*"));' "$SRC/MainActivity.java"
           if grep -E 'installCrossFrameMediaCapture|injectExternalPlayerHook' "$SRC/MainActivity.java"; then exit 1; fi
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
