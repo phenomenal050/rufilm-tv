@@ -28,20 +28,7 @@ once("                section.setTag(\"rf-native-alloha-chooser\");\n           
                 galleryConfigureSources(frames,section,scanPage);""")
 once('                        LinearLayout cell = new LinearLayout(this);','                        LinearLayout cell = new LinearLayout(this);\n                        cell.setTag("rf-provider:"+provider);')
 once('                        buttons.addView(item, bp);','                        item.setTag("rf-provider:"+provider);\n                        buttons.addView(item, bp);')
-# Compact description with explicit access to full text, then providers in the info column.
-once('            synopsis.setMaxLines(Integer.MAX_VALUE);\n            synopsis.setEllipsize(null);','            synopsis.setMaxLines(6);\n            synopsis.setEllipsize(android.text.TextUtils.TruncateAt.END);')
-once('            info.addView(synopsis, new LinearLayout.LayoutParams(-1, -2));','''            info.addView(synopsis, new LinearLayout.LayoutParams(-1, -2));
-            final String fullSynopsis=description;
-            synopsis.post(()->{
-                if(synopsis.getParent()!=info||synopsis.getLayout()==null)return;
-                int last=synopsis.getLayout().getLineCount()-1;
-                if(last>=0&&synopsis.getLayout().getEllipsisCount(last)>0){
-                    Button more=button("Описание полностью",false);
-                    more.setTextSize(12);
-                    more.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Описание").setMessage(fullSynopsis).setPositiveButton("Закрыть",null).show());
-                    info.addView(more,Math.max(0,info.indexOfChild(synopsis)+1),new LinearLayout.LayoutParams(-2,dp(38)));
-                }
-            });''')
+# Keep the full original synopsis in the right-hand detail panel without truncation.
 once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''        galleryReleaseOriginal();
         gallerySourceButtons=new LinearLayout(this);
         gallerySourceButtons.setOrientation(LinearLayout.HORIZONTAL);
