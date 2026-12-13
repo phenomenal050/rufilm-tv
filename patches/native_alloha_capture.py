@@ -437,8 +437,14 @@ m = once(m,
                     ((capturedOkId != null || isOkRuPageUrl(capturedMediaReferer)) &&
                      capturedMediaPageUrl != null && activePage != null && !capturedMediaPageUrl.equals(activePage))) return false;
             if (!isNativeVkSourceCandidate(capturedMediaUrl, capturedMediaReferer)) return false;''',
-'''            boolean allohaContextForGuard = hasAllohaPlaybackContext();
-            if (allohaContextForGuard && !isAllohaCaptureReadyForPlayback()) {
+'''            // Alloha must never fall through to the generic media URL. The generic
+            // capture can see the master before the dedicated per-resource observer
+            // has collected the child playlist and signed media headers.
+            boolean allohaContextForGuard = hasAllohaPlaybackContext();
+            boolean allohaSelectedForGuard = "AllohaTV".equalsIgnoreCase(nativeSelectedProvider) ||
+                    "Alloha".equalsIgnoreCase(nativeSelectedProvider);
+            if ((allohaSelectedForGuard || allohaContextForGuard) &&
+                    !isAllohaCaptureReadyForPlayback()) {
                 requestAllohaLaunchWhenReady();
                 return true;
             }
