@@ -762,15 +762,14 @@ p = once(p,
 '''        String ua = (userAgent == null || userAgent.isEmpty())
             ? android.webkit.WebSettings.getDefaultUserAgent(this) : userAgent;
         headers.put("User-Agent", ua);
-        if (isAllohaPlayback(url, headers)) {
-            removeHeaderIgnoreCase(headers, "Accepts-Controls");
-            removeHeaderIgnoreCase(headers, "Authorizations");
-        }
-        currentResourceHeaders.clear();
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()''',
 '''        String ua = (userAgent == null || userAgent.isEmpty())
             ? android.webkit.WebSettings.getDefaultUserAgent(this) : userAgent;
         headers.put("User-Agent", ua);
+        if (isAllohaPlayback(url, headers)) {
+            removeHeaderIgnoreCase(headers, "Accepts-Controls");
+            removeHeaderIgnoreCase(headers, "Authorizations");
+        }
         currentResourceHeaders.clear();
         if (resources != null) currentResourceHeaders.putAll(resources);
         mediaHeaderTemplate.clear();
