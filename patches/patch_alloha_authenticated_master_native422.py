@@ -61,18 +61,25 @@ if "currentResourceHeaders" not in p:
     raise SystemExit("Build379 requires Build417 currentResourceHeaders")
 
 fallback_anchor = """        if (userAgent != null && !userAgent.trim().isEmpty()) headers.put("User-Agent", userAgent);"""
-fallback_block = """        final HashMap<String, String> allohaPlaylistFallbackHeaders = new HashMap<>();
+fallback_block = """        // Canonicalize these two custom headers. WebView/Chromium may expose
+        // their names in lower-case; HashMap.containsKey is case-sensitive.
+        final HashMap<String, String> allohaPlaylistFallbackHeaders = new HashMap<>();
+        String capturedAcceptsControls = null;
+        String capturedAuthorizations = null;
         for (Map.Entry<String, String> entry : headers.entrySet()) {
             String key = entry.getKey();
-            if (key != null && (key.equalsIgnoreCase("Accepts-Controls") ||
-                key.equalsIgnoreCase("Authorizations"))) {
-                allohaPlaylistFallbackHeaders.put(key, entry.getValue());
-            }
+            if (key == null) continue;
+            if (key.equalsIgnoreCase("Accepts-Controls")) capturedAcceptsControls = entry.getValue();
+            if (key.equalsIgnoreCase("Authorizations")) capturedAuthorizations = entry.getValue();
         }
+        if (capturedAcceptsControls != null)
+            allohaPlaylistFallbackHeaders.put("Accepts-Controls", capturedAcceptsControls);
+        if (capturedAuthorizations != null)
+            allohaPlaylistFallbackHeaders.put("Authorizations", capturedAuthorizations);
+        boolean hasMasterFallbackHeaders = capturedAcceptsControls != null &&
+            capturedAuthorizations != null;
         android.util.Log.i("RuFilmTV-Media3HTTP", "RESOURCE_HEADERS_RECEIVED count=" +
-            currentResourceHeaders.size() + " masterFallback=" +
-            (allohaPlaylistFallbackHeaders.containsKey("Accepts-Controls") &&
-             allohaPlaylistFallbackHeaders.containsKey("Authorizations")));
+            currentResourceHeaders.size() + " masterFallback=" + hasMasterFallbackHeaders);
 """
 p = once(p, fallback_anchor, fallback_block + fallback_anchor, "capture master fallback headers")
 
@@ -146,10 +153,18 @@ new_resolver = """                String path = dataSpec.uri.getPath();
                 }
                 boolean masterFallback = false;
                 String lowerPath = path == null ? "" : path.toLowerCase(Locale.ROOT);
-                if ((exact == null || exact.isEmpty()) && lowerPath.endsWith(".m3u8") &&
-                    allohaPlaylistFallbackHeaders.containsKey("Accepts-Controls") &&
-                    allohaPlaylistFallbackHeaders.containsKey("Authorizations")) {
-                    exact = allohaPlaylistFallbackHeaders;
+                boolean needsAllohaTransportHeaders = lowerPath.endsWith(".m3u8") ||
+                    lowerPath.endsWith(".m4s") || lowerPath.endsWith(".mp4");
+                boolean exactHasBothCustomHeaders = hasHeader(exact, "Accepts-Controls") &&
+                    hasHeader(exact, "Authorizations");
+                if (knownAllohaHost && needsAllohaTransportHeaders &&
+                    hasMasterFallbackHeaders && !exactHasBothCustomHeaders) {
+                    // Alloha's authenticated master request supplies the session-level
+                    // controls required by later HLS segments. Exact URL headers win;
+                    // the master values fill only missing custom headers on this CDN.
+                    HashMap<String, String> combined = new HashMap<>(allohaPlaylistFallbackHeaders);
+                    if (exact != null) combined.putAll(exact);
+                    exact = combined;
                     masterFallback = true;
                 }
                 if (exact == null || exact.isEmpty()) {
@@ -171,4 +186,4 @@ new_resolver = """                String path = dataSpec.uri.getPath();
 
 p = once(p, old_resolver, new_resolver, "robust resource header resolution")
 player.write_text(p, encoding="utf-8")
-print("Build379: authenticated repeated master request refreshes the selected manifest; Media3 logs safe handoff counts and resolves normalized resource paths with a master-playlist-only fallback.")
+print("Build434 fix: canonicalize Alloha custom header names and apply authenticated master headers to missing HLS playlist/segment headers on the Alloha CDN.")
