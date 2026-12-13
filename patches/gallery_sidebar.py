@@ -143,16 +143,39 @@ once("    private int sidebarWidth(){","""    private void sidebarProviderIcon(B
 # Seven explicit columns sized from the measured grid, not display metrics.
 # Pagination is a sibling of the grid, so a spanning footer cannot change its geometry.
 once("    private int galleryColumns=7;", """    private int galleryColumns=7;
-    private LinearLayout sidebarPagination;
+    private LinearLayout sidebarPagination,sidebarHomeColumn;
+    private FrameLayout sidebarFixedGrid;
+    private boolean sidebarFixedCatalog;
+    private void sidebarCatalogMode(boolean home){
+        if(sidebarFixedGrid==null||sidebarHomeColumn==null||galleryCatalogScroll==null)return;
+        sidebarFixedCatalog=!home;
+        ViewGroup target=home?sidebarHomeColumn:sidebarFixedGrid;
+        if(nativeCatalogGrid.getParent()!=target){
+            if(nativeCatalogGrid.getParent() instanceof ViewGroup)((ViewGroup)nativeCatalogGrid.getParent()).removeView(nativeCatalogGrid);
+            if(home)sidebarHomeColumn.addView(nativeCatalogGrid,new LinearLayout.LayoutParams(-1,-2));
+            else sidebarFixedGrid.addView(nativeCatalogGrid,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+        }
+        galleryCatalogScroll.setVisibility(home?View.VISIBLE:View.GONE);
+        sidebarFixedGrid.setVisibility(home?View.GONE:View.VISIBLE);
+        if(home)galleryCatalogScroll.scrollTo(0,0);
+    }
+    private int sidebarCardWidth(int available){
+        int gap=dp(6);
+        if(sidebarFixedCatalog&&sidebarFixedGrid!=null&&sidebarFixedGrid.getWidth()>0){
+            available=sidebarFixedGrid.getWidth()-sidebarFixedGrid.getPaddingLeft()-sidebarFixedGrid.getPaddingRight();
+            int height=sidebarFixedGrid.getHeight()-sidebarFixedGrid.getPaddingTop()-sidebarFixedGrid.getPaddingBottom();
+            int maxByHeight=(int)Math.floor(Math.max(1,height/4-2*gap)*16f/9f);
+            if(height>0)return Math.max(1,Math.min((available-2*gap*galleryColumns)/galleryColumns,maxByHeight));
+        }
+        return Math.max(1,(available-2*gap*galleryColumns)/galleryColumns);
+    }
     private void sidebarResizeCatalogCards(int available){
         if(nativeCatalogGrid==null || available<=0)return;
-        int gap=dp(3);
-        int usable=Math.max(galleryColumns,available-2*gap*galleryColumns);
+        int fittedWidth=sidebarCardWidth(available);
         for(int i=0;i<nativeCatalogGrid.getChildCount();i++){
             View card=nativeCatalogGrid.getChildAt(i);
             if(!Boolean.TRUE.equals(galleryCards.get(card)))continue;
-            int column=i%galleryColumns;
-            int width=(usable*(column+1))/galleryColumns-(usable*column)/galleryColumns;
+            int width=fittedWidth;
             GridLayout.LayoutParams lp=(GridLayout.LayoutParams)card.getLayoutParams();
             int height=Math.round(width*9f/16f);
             if(lp.width!=width||lp.height!=height){
@@ -168,16 +191,35 @@ once("galleryColumn.addView(nativeCatalogGrid,new LinearLayout.LayoutParams(-1,-
         });
         sidebarPagination=new LinearLayout(this);
         sidebarPagination.setOrientation(LinearLayout.VERTICAL);
-        galleryColumn.addView(sidebarPagination,new LinearLayout.LayoutParams(-1,-2));""")
+        sidebarHomeColumn=galleryColumn;""")
+once("        nativeCatalogLayer.addView(nativeCatalogScroll, new FrameLayout.LayoutParams(-1, -1));", """        LinearLayout catalogShell=new LinearLayout(this);
+        catalogShell.setOrientation(LinearLayout.VERTICAL);
+        catalogShell.setClipChildren(false);
+        FrameLayout catalogBody=new FrameLayout(this);
+        catalogBody.setClipChildren(false);
+        catalogBody.addView(nativeCatalogScroll,new FrameLayout.LayoutParams(-1,-1));
+        sidebarFixedGrid=new FrameLayout(this);
+        sidebarFixedGrid.setPadding(dp(12),dp(8),dp(12),dp(8));
+        sidebarFixedGrid.setClipChildren(false);
+        sidebarFixedGrid.setClipToPadding(false);
+        sidebarFixedGrid.setVisibility(View.GONE);
+        catalogBody.addView(sidebarFixedGrid,new FrameLayout.LayoutParams(-1,-1));
+        catalogShell.addView(catalogBody,new LinearLayout.LayoutParams(-1,0,1));
+        sidebarPagination.setGravity(Gravity.CENTER);
+        sidebarPagination.setPadding(dp(10),0,dp(10),dp(4));
+        catalogShell.addView(sidebarPagination,new LinearLayout.LayoutParams(-1,-2));
+        nativeCatalogLayer.addView(catalogShell,new FrameLayout.LayoutParams(-1,-1));
+        sidebarFixedGrid.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(sidebarFixedCatalog&&(r-l!=or-ol||b-t!=ob-ot))sidebarResizeCatalogCards(r-l);
+        });""")
 all_required("nativeCatalogGrid.removeAllViews();","nativeCatalogGrid.removeAllViews();\n        if(sidebarPagination!=null)sidebarPagination.removeAllViews();")
 once("galleryColumns=screenDp<520?2:7;","galleryColumns=7;")
 once("        int screen=sidebarContentWidth();\n        int width=Math.max(dp(30),(screen-dp(28)-dp(10)*galleryColumns)/galleryColumns);","""        int available=nativeCatalogGrid.getWidth();
         if(available<=0)available=Math.max(dp(70),sidebarContentWidth()-dp(28));
         int index=nativeCatalogGrid.getChildCount();
-        int gap=dp(3);
-        int usable=Math.max(galleryColumns,available-2*gap*galleryColumns);
+        int gap=dp(6);
         int column=index%galleryColumns;
-        int width=(usable*(column+1))/galleryColumns-(usable*column)/galleryColumns;""")
+        int width=sidebarCardWidth(available);""")
 once("        lp.setMargins(dp(5),dp(5),dp(5),dp(8));\n        nativeCatalogGrid.addView(card,lp);","""        lp.rowSpec=GridLayout.spec(index/galleryColumns);
         lp.columnSpec=GridLayout.spec(column);
         lp.setMargins(gap,gap,gap,dp(6));
@@ -196,8 +238,8 @@ if s.count("galleryColumns=7;") != 3:
     raise SystemExit("Unexpected catalog column configuration")
 s=s.replace("galleryColumns=7;","galleryColumns=4;")
 # Reduce outside gaps while preserving 16:9 and the actual measured width.
-s=s.replace("int gap=dp(3);","int gap=dp(2);")
-s=s.replace("lp.setMargins(gap,gap,gap,dp(6));","lp.setMargins(gap,gap,gap,dp(3));")
+s=s.replace("focused?1.04f:1f","focused?1.06f:1f")
+once("                boolean home=galleryIsHome(requestedCatalogUrl);","                boolean home=galleryIsHome(requestedCatalogUrl);\n                sidebarCatalogMode(home);")
 s=s.replace("footerParams.topMargin=dp(10);","footerParams.topMargin=dp(4);")
 p.write_text(s,encoding="utf-8")
 res=Path("rufilm-tv-2.9/app/src/main/res/drawable")

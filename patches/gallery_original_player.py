@@ -456,6 +456,6 @@ once('''            button.setOnClickListener(v -> {
                 web.setVisibility(View.INVISIBLE);
                 web.loadUrl(url);
             });''')
-once('        bar.setPadding(0, dp(22), 0, dp(28));','        bar.setPadding(0,dp(8),0,dp(10));')
+once('        bar.setPadding(0, dp(22), 0, dp(28));','        bar.setPadding(0,dp(2),0,dp(2));')
 p.write_text(s,encoding="utf-8")
 print("Gallery 4: original embed, provider tabs and dense catalog installed")
