@@ -662,22 +662,22 @@ p = once(p,
 # Match Build434: keep Alloha on its original signed URL and resolve headers per resource.
 p = once(p,
 '''        android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" + (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30") +
-             " source=" + diagnosticUrl(sourceUrl) +
-             " refererHost=" + headerHost(headers, "Referer") +
-             " originHost=" + headerHost(headers, "Origin"));
-         if (!useSignedProxy) return sourceUrl;''',
+            " source=" + diagnosticUrl(sourceUrl) +
+            " refererHost=" + headerHost(headers, "Referer") +
+            " originHost=" + headerHost(headers, "Origin"));
+        if (!useSignedProxy) return sourceUrl;''',
 '''        boolean allohaPlayback = isAllohaPlayback(sourceUrl, headers);
-         android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" +
-             (allohaPlayback ? "ALLOHA_DIRECT_RESOURCE_HEADERS" : (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30")) +
-             " source=" + diagnosticUrl(sourceUrl) +
-             " refererHost=" + headerHost(headers, "Referer") +
-             " originHost=" + headerHost(headers, "Origin"));
-         // Build434's working Alloha route is direct Media3 HLS/DASH. The
-         // ResolvingDataSource below applies captured headers to each exact
-         // playlist/init/segment URL and uses the same-host template for later
-         // media segments that WebView did not observe.
-         if (allohaPlayback) return sourceUrl;
-         if (!useSignedProxy) return sourceUrl;''',
+        android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" +
+            (allohaPlayback ? "ALLOHA_DIRECT_RESOURCE_HEADERS" : (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30")) +
+            " source=" + diagnosticUrl(sourceUrl) +
+            " refererHost=" + headerHost(headers, "Referer") +
+            " originHost=" + headerHost(headers, "Origin"));
+        // Build434's working Alloha route is direct Media3 HLS/DASH. The
+        // ResolvingDataSource below applies captured headers to each exact
+        // playlist/init/segment URL and uses the same-host template for later
+        // media segments that WebView did not observe.
+        if (allohaPlayback) return sourceUrl;
+        if (!useSignedProxy) return sourceUrl;''',
 "Build434 Alloha direct Media3 route")
 
 # Keep Alloha's custom authorization headers resource-specific, as in Build434.
