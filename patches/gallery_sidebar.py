@@ -146,38 +146,41 @@ once("    private int sidebarWidth(){","""    private SidebarLogo sidebarLogo;
             android.graphics.Typeface sloganFace=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.NORMAL);
             String title="RUFILM TV",slogan="ТВОЙ ОНЛАЙН КИНОТЕАТР";
             paint.setTextScaleX(1f);
-            paint.setTypeface(titleFace);paint.setTextSize(Math.min(dp(18),mark*.58f));
-            float advance=paint.measureText(title);
-            if(advance>available)paint.setTextSize(paint.getTextSize()*available/advance);
-            float titleSize=paint.getTextSize();
+            float titleSize=Math.min(dp(18),mark*.62f);
             android.graphics.Rect titleBounds=new android.graphics.Rect(),sloganBounds=new android.graphics.Rect();
-            paint.getTextBounds(title,0,title.length(),titleBounds);
-            paint.setTypeface(sloganFace);
-            paint.setTextSize(Math.min(dp(8),titleSize*.43f));
-            float sloganSize=paint.getTextSize();
-            paint.getTextBounds(slogan,0,slogan.length(),sloganBounds);
-            float gap=dp(3),height=titleBounds.height()+gap+sloganBounds.height();
-            float fit=Math.min(1f,mark/Math.max(1f,height));
-            paint.setTypeface(titleFace);paint.setTextSize(titleSize*fit);
+            float gap=dp(2),sloganSize=1f;
+            // Match the visible ink bounds by changing font size only; never stretch the glyphs.
+            for(int pass=0;pass<3;pass++){
+                paint.setTypeface(titleFace);paint.setTextSize(titleSize);
+                paint.getTextBounds(title,0,title.length(),titleBounds);
+                if(titleBounds.width()>available){
+                    titleSize*=available/titleBounds.width();
+                    paint.setTextSize(titleSize);
+                    paint.getTextBounds(title,0,title.length(),titleBounds);
+                }
+                paint.setTypeface(sloganFace);paint.setTextSize(100f);
+                paint.getTextBounds(slogan,0,slogan.length(),sloganBounds);
+                sloganSize=100f*titleBounds.width()/Math.max(1f,sloganBounds.width());
+                paint.setTextSize(sloganSize);
+                paint.getTextBounds(slogan,0,slogan.length(),sloganBounds);
+                float totalHeight=titleBounds.height()+gap+sloganBounds.height();
+                if(totalHeight<=mark)break;
+                titleSize*=(mark-gap)/Math.max(1f,totalHeight-gap);
+            }
+            paint.setTypeface(titleFace);paint.setTextSize(titleSize);
             paint.getTextBounds(title,0,title.length(),titleBounds);
             float titleLeft=tx-titleBounds.left;
-            float titleWidth=titleBounds.width();
             float offset=paint.measureText("RUFILM ");
-            paint.setTypeface(sloganFace);paint.setTextSize(sloganSize*fit);
+            paint.setTypeface(sloganFace);paint.setTextSize(sloganSize);
             paint.getTextBounds(slogan,0,slogan.length(),sloganBounds);
-            float sloganScale=titleWidth/Math.max(1f,sloganBounds.width());
-            float textTop=top+(mark-titleBounds.height()-gap*fit-sloganBounds.height())/2f;
+            float textTop=top+(mark-titleBounds.height()-gap-sloganBounds.height())/2f;
             float baseline=textTop-titleBounds.top;
-            paint.setTypeface(titleFace);paint.setTextSize(titleSize*fit);
+            paint.setTypeface(titleFace);paint.setTextSize(titleSize);
             paint.setColor(Color.WHITE);c.drawText("RUFILM",titleLeft,baseline,paint);
             paint.setColor(accent);c.drawText("TV",titleLeft+offset,baseline,paint);
-            paint.setTypeface(sloganFace);paint.setTextSize(sloganSize*fit);
+            paint.setTypeface(sloganFace);paint.setTextSize(sloganSize);
             paint.setColor(0xffb7c8ce);
-            c.save();
-            c.translate(tx,textTop+titleBounds.height()+gap*fit-sloganBounds.top);
-            c.scale(sloganScale,1f);
-            c.drawText(slogan,-sloganBounds.left,0,paint);
-            c.restore();
+            c.drawText(slogan,tx-sloganBounds.left,textTop+titleBounds.height()+gap-sloganBounds.top,paint);
         }
     }
     private void sidebarMenuButton(Button b,String label,int iconId){
