@@ -378,65 +378,55 @@ cat('new URL(s,location.href);return u.origin===location.origin','new URL(s,base
 cat("document.querySelectorAll('a[href]')","doc.querySelectorAll('a[href]')")
 cat("document.querySelectorAll('.pagination a", "doc.querySelectorAll('.pagination a")
 cat(r'''          "return JSON.stringify({items:out.slice(0,120),pages:pg});}catch(e){return '{\\\"items\\\":[],\\\"pages\\\":[]}';}})( )";''',r'''          "return {items:out.slice(0,120),pages:pg};}" +
-          "var key=location.href,c=window.__rfGalleryGroup;if(c&&c.key===key)return JSON.stringify(c.data||{pending:true});" +
-          "var result=collect(document,key),m=location.pathname.match(/\\/page\\/(\\d+)/),n=m?Number(m[1]):Number(new URL(key).searchParams.get('page')||1);" +
-          "var next=result.pages.find(function(p){return Number(p.label)===n+1;});" +
-          "function mark(last){result.pages=result.pages.filter(function(p){return Number(p.label)!==n&&Number(p.label)!==last;});result.pages.unshift({label:last===n?String(n):n+'–'+last,url:key,active:true});}" +
-          "if(result.items.length>=28||!next){mark(n);window.__rfGalleryGroup={key:key,data:result};return JSON.stringify(result);}" +
-          "var state={key:key,data:null};window.__rfGalleryGroup=state;" +
-          "var done=false;function finish(last){if(done)return;done=true;mark(last);state.data=result;}" +
-          "setTimeout(function(){finish(n);},5000);" +
-          "fetch(next.url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error();return r.text();}).then(function(html){if(done)return;var extra=collect(new DOMParser().parseFromString(html,'text/html'),next.url),seen={};result.items.forEach(function(x){seen[x.url]=true;});extra.items.forEach(function(x){if(!seen[x.url]){seen[x.url]=true;result.items.push(x);}});extra.pages.forEach(function(x){if(!result.pages.some(function(y){return y.url===x.url;}))result.pages.push(x);});finish(extra.items.length?n+1:n);}).catch(function(){finish(n);});return JSON.stringify({pending:true});" +
+          "var key=location.href,requested="+requestedGalleryPage+",size=25,wanted=requested*size+1;" +
+          "function number(url){try{var u=new URL(url),m=u.pathname.match(/\\/page\\/(\\d+)\\/?$/i);return m?Number(m[1]):Number(u.searchParams.get('page')||1);}catch(e){return 1;}}" +
+          "function nextLink(data,base,n){var direct=data.pages.find(function(p){return Number(p.label)===n+1;});var next=direct||data.pages.find(function(p){return /^(?:›|»|next|след|вперед)/i.test(p.label);});try{if(!next)return null;var u=new URL(next.url,base);return u.origin===location.origin&&u.href!==base?u.href:null;}catch(e){return null;}}" +
+          "function append(state,data){data.items.forEach(function(x){if(!state.seen[x.url]){state.seen[x.url]=true;state.items.push(x);}});}" +
+          "var c=window.__rfGalleryNumbered;if(!c||c.key!==key){var first=collect(document,key),n=number(key);c={key:key,items:[],seen:Object.create(null),visited:Object.create(null),next:nextLink(first,key,n),source:n,pending:false,error:false};c.visited[key]=true;append(c,first);window.__rfGalleryNumbered=c;}" +
+          "function result(){var count=Math.max(1,Math.ceil(c.items.length/size)),last=count+(c.next&&c.items.length%size===0?1:0),page=Math.min(requested,last),pages=[];function add(label,i){if(i>=1&&i<=last)pages.push({label:label,url:key,active:i===page&&label===String(i),galleryPage:i});}if(page>1)add('‹',page-1);var lo=Math.max(1,page-3),hi=Math.min(last,page+3);if(lo>1)add('1',1);for(var i=lo;i<=hi;i++)add(String(i),i);if(page<last)add('›',page+1);return JSON.stringify({items:c.items.slice((page-1)*size,page*size),pages:pages,loadError:c.error});}" +
+          "if(c.items.length>=wanted||!c.next)return result();if(c.pending)return JSON.stringify({pending:true});if(c.error){c.error=false;return result();}" +
+          "c.pending=true;var stop=false,timeout=setTimeout(function(){stop=true;c.pending=false;c.error=true;},12000);" +
+          "function finish(error){if(stop)return;clearTimeout(timeout);c.pending=false;c.error=!!error;stop=true;}" +
+          "function fill(){if(stop)return;if(c.items.length>=wanted||!c.next){finish(false);return;}var url=c.next;if(c.visited[url]){c.next=null;finish(false);return;}fetch(url,{credentials:'same-origin'}).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.text();}).then(function(html){if(stop)return;var data=collect(new DOMParser().parseFromString(html,'text/html'),url);if(!data.items.length){finish(true);return;}c.visited[url]=true;append(c,data);c.source++;c.next=nextLink(data,url,c.source);fill();}).catch(function(){finish(true);});}" +
+          "fill();return JSON.stringify({pending:true});" +
           "}catch(e){return '{\\\"items\\\":[],\\\"pages\\\":[]}';}})( )";''')
+cat('    private void loadNativeFilmsFromPage(WebView view) {','''    private void loadNativeFilmsFromPage(WebView view) {
+        loadNativeFilmsFromPage(view,1);
+    }
+    private void loadNativeFilmsFromPage(WebView view,int requestedGalleryPage) {''')
 cat('                org.json.JSONArray items = payload.optJSONArray("items");','''                if(payload.optBoolean("pending",false)){
-                    view.postDelayed(()->{if(generation==nativeCatalogGeneration&&java.util.Objects.equals(requestedCatalogUrl,view.getUrl()))loadNativeFilmsFromPage(view);},250L);
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+                        if(generation==nativeCatalogGeneration&&java.util.Objects.equals(requestedCatalogUrl,view.getUrl()))
+                            loadNativeFilmsFromPage(view,requestedGalleryPage);
+                    },250L);
                     return;
                 }
+                if(payload.optBoolean("loadError",false))
+                    android.util.Log.w("RuFilmTV-DIAG","GALLERY_CATALOG_NEXT_SOURCE_FAILED");
                 org.json.JSONArray items = payload.optJSONArray("items");''')
 s=s[:a]+catalog+s[b:]
-# Current source group is a status, not a navigation action.
-once('            button.setTextSize(14);\n            button.setMinWidth(dp(46));','            button.setTextSize(14);\n            button.setMinWidth(dp(46));\n            if(page.optBoolean("active",false))button.setContentDescription("Текущая страница "+label);')
-# Five rows per local page; preserve all server items and navigation.
-once('''                for (int i = 0; i < items.length(); i++) {
-                    org.json.JSONObject item = items.getJSONObject(i);
-                    addNativeFilmCard(item.optString("title"), item.optString("url"),
-                        item.optString("image"), item.optString("meta"), generation);
+# A single numbered footer switches virtual pages; do not navigate or split into "parts".
+once('''            button.setOnClickListener(v -> {
+                if (web == null) return;
+                nativeCatalogGeneration++;
+                showNativeCatalogLoading();
+                nativeCatalogLayer.setVisibility(View.VISIBLE);
+                web.setVisibility(View.INVISIBLE);
+                web.loadUrl(url);
+            });''','''            button.setOnClickListener(v -> {
+                if (web == null) return;
+                int virtualPage=page.optInt("galleryPage",0);
+                if(virtualPage>0){
+                    showNativeCatalogLoading();
+                    loadNativeFilmsFromPage(web,virtualPage);
+                    return;
                 }
-                addNativeFilmPagination(pages);''','''                if(items.length()>0)galleryRenderCatalogSlice(items,pages,generation,0);
-                else addNativeFilmPagination(pages);''')
-once("    private void addNativeFilmPagination(org.json.JSONArray pages) {",'''    private void galleryRenderCatalogSlice(org.json.JSONArray items,org.json.JSONArray pages,int generation,int slice){
-        if(generation!=nativeCatalogGeneration||nativeCatalogGrid==null)return;
-        int pageSize=galleryColumns==5?25:30;
-        int count=Math.max(1,(items.length()+pageSize-1)/pageSize);
-        int index=Math.max(0,Math.min(slice,count-1));
-        nativeCatalogGrid.removeAllViews();
-        if(sidebarPagination!=null)sidebarPagination.removeAllViews();
-        for(int i=index*pageSize;i<Math.min(items.length(),(index+1)*pageSize);i++){
-            org.json.JSONObject item=items.optJSONObject(i);
-            if(item!=null)addNativeFilmCard(item.optString("title"),item.optString("url"),item.optString("image"),item.optString("meta"),generation);
-        }
-        addNativeFilmPagination(pages);
-        if(count>1&&sidebarPagination!=null){
-            LinearLayout local=new LinearLayout(this);
-            local.setGravity(Gravity.CENTER);
-            Button prev=button("‹",false),next=button("›",false);
-            prev.setEnabled(index>0);next.setEnabled(index+1<count);
-            prev.setOnClickListener(v->galleryRenderCatalogSlice(items,pages,generation,index-1));
-            next.setOnClickListener(v->galleryRenderCatalogSlice(items,pages,generation,index+1));
-            local.addView(prev,new LinearLayout.LayoutParams(dp(50),dp(36)));
-            TextView number=text("Часть "+(index+1)+" / "+count,13,Color.WHITE,false);
-            number.setGravity(Gravity.CENTER);
-            local.addView(number,new LinearLayout.LayoutParams(dp(105),dp(36)));
-            local.addView(next,new LinearLayout.LayoutParams(dp(50),dp(36)));
-            sidebarPagination.addView(local,0,new LinearLayout.LayoutParams(-1,-2));
-        }
-        nativeCatalogGrid.post(()->{
-            if(generation!=nativeCatalogGeneration)return;
-            sidebarResizeCatalogCards(nativeCatalogGrid.getWidth());
-            if(galleryCatalogScroll!=null)galleryCatalogScroll.scrollTo(0,0);
-            if(nativeCatalogGrid.getChildCount()>0)nativeCatalogGrid.getChildAt(0).requestFocus();
-        });
-    }
-    private void addNativeFilmPagination(org.json.JSONArray pages) {''')
+                nativeCatalogGeneration++;
+                showNativeCatalogLoading();
+                nativeCatalogLayer.setVisibility(View.VISIBLE);
+                web.setVisibility(View.INVISIBLE);
+                web.loadUrl(url);
+            });''')
+once('        bar.setPadding(0, dp(22), 0, dp(28));','        bar.setPadding(0,dp(8),0,dp(10));')
 p.write_text(s,encoding="utf-8")
 print("Gallery 4: original embed, provider tabs and dense catalog installed")
