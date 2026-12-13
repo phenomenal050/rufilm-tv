@@ -29,7 +29,7 @@ once("                section.setTag(\"rf-native-alloha-chooser\");\n           
 once('                        LinearLayout cell = new LinearLayout(this);','                        LinearLayout cell = new LinearLayout(this);\n                        cell.setTag("rf-provider:"+provider);')
 once('                        buttons.addView(item, bp);','                        item.setTag("rf-provider:"+provider);\n                        buttons.addView(item, bp);')
 # Compact description with explicit access to full text, then providers in the info column.
-once('            synopsis.setMaxLines(Integer.MAX_VALUE);\n            synopsis.setEllipsize(null);','            synopsis.setMaxLines(6);\n            synopsis.setEllipsize(android.text.TextUtils.TruncateAt.END);')
+once('            synopsis.setMaxLines(Integer.MAX_VALUE);\n            synopsis.setEllipsize(null);','            synopsis.setMaxLines(4);\n            synopsis.setEllipsize(android.text.TextUtils.TruncateAt.END);')
 once('            info.addView(synopsis, new LinearLayout.LayoutParams(-1, -2));','''            info.addView(synopsis, new LinearLayout.LayoutParams(-1, -2));
             final String fullSynopsis=description;
             synopsis.post(()->{
@@ -58,12 +58,30 @@ once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''   
         galleryOriginalHolder.setBackground(galleryRim(false,false,12));
         galleryOriginalHolder.setPadding(dp(3),dp(3),dp(3),dp(3));
         galleryOriginalHolder.setVisibility(View.GONE);
-        int viewportHeight=Math.max(dp(200),Math.min(Math.round(usableWidth*9f/16f),Math.round(getResources().getDisplayMetrics().heightPixels*.50f)));
-        LinearLayout.LayoutParams playerParams=new LinearLayout.LayoutParams(-1,viewportHeight);
-        playerParams.topMargin=dp(14);
-        page.addView(galleryOriginalHolder,playerParams);''')
+        int viewportHeight=Math.max(dp(120),Math.min(Math.round(usableWidth*9f/16f),Math.round(getResources().getDisplayMetrics().heightPixels*.44f)));
+        LinearLayout.LayoutParams playerParams=new LinearLayout.LayoutParams(Math.min(usableWidth,Math.round(viewportHeight*16f/9f)),viewportHeight);
+        playerParams.gravity=Gravity.CENTER_HORIZONTAL;
+        playerParams.topMargin=dp(10);
+        playerParams.bottomMargin=dp(8);
+        page.addView(galleryOriginalHolder,playerParams);
+        final FrameLayout currentPlayerHolder=galleryOriginalHolder;
+        Runnable fitPlayer=()->{
+            if(galleryOriginalHolder!=currentPlayerHolder)return;
+            int viewport=nativeFilmDetailLayer.getHeight();
+            int width=page.getWidth()-page.getPaddingLeft()-page.getPaddingRight();
+            if(viewport<=0||width<=0||hero.getHeight()<=0)return;
+            int room=viewport-page.getPaddingTop()-page.getPaddingBottom()-hero.getHeight()-dp(18);
+            int h=Math.max(dp(120),Math.min(room,Math.round((width-dp(6))*9f/16f)+dp(6)));
+            int w=Math.min(width,Math.round((h-dp(6))*16f/9f)+dp(6));
+            LinearLayout.LayoutParams params=(LinearLayout.LayoutParams)currentPlayerHolder.getLayoutParams();
+            if(params.width!=w||params.height!=h){params.width=w;params.height=h;currentPlayerHolder.setLayoutParams(params);}
+        };
+        page.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitPlayer.run());
+        hero.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitPlayer.run());
+        page.post(fitPlayer);''')
 once('        page.setPadding(dp(32), dp(24), dp(32), dp(28));','        page.setPadding(dp(16),dp(10),dp(16),dp(18));')
 once('int usableWidth=Math.max(dp(160),sidebarContentWidth()-dp(64));','int usableWidth=Math.max(dp(160),sidebarContentWidth()-dp(32));')
+once('int posterWidth=Math.min(dp(537),narrow?usableWidth:Math.round(usableWidth*0.48f));','int posterWidth=Math.min(dp(537),narrow?usableWidth:Math.min(Math.round(usableWidth*0.42f),Math.round(getResources().getDisplayMetrics().heightPixels*0.50f)));')
 # Page changes and activity lifecycle clean up the independent WebView.
 once('                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);','                galleryReleaseOriginal();\n                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);')
 once('    @Override protected void onPause(){\n        galleryPauseHero();','    @Override protected void onPause(){\n        galleryPauseHero();\n        if(galleryOriginal!=null)galleryOriginal.onPause();')
