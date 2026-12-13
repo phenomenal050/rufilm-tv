@@ -265,7 +265,7 @@ methods=r'''
         player.setOnFocusChangeListener((v,focused)->{
             if(galleryOriginal!=player)return;
             galleryOriginalHolder.setBackground(galleryRim(focused,false,12));
-            if(focused&&!player.isInTouchMode())galleryLocateOriginalFrame(player,source,0);
+            if(focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
         });
         if(gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){
             View first=gallerySourceButtons.getChildAt(0);
@@ -365,19 +365,20 @@ methods=r'''
             "if(!fits(b))return 'FRAME_GEOMETRY_'+Math.round(b.width)+'x'+Math.round(b.height)+'_AT_'+Math.round(b.left)+'_'+Math.round(b.top)+'_VIEW_'+vw+'x'+vh;"+
             "var l=Math.max(0,b.left),t=Math.max(0,b.top),r=Math.min(vw,b.right),d=Math.min(vh,b.bottom),ix=Math.min(8,(r-l)/4),iy=Math.min(8,(d-t)/4);"+
             "var points=[[l+ix,t+iy],[r-ix,t+iy],[l+ix,d-iy],[r-ix,d-iy],[(l+r)/2,(t+d)/2]];"+
-            "if(!points.every(function(q){return document.elementFromPoint(q[0],q[1])===f;}))return 'FRAME_OCCLUDED';"+
-            "if(focus&&document.activeElement!==f)f.focus({preventScroll:true});return 'READY';}catch(e){return 'JS_ERROR';}})("+org.json.JSONObject.quote(source)+","+(player.hasFocus()&&!player.isInTouchMode())+")";
+            "var covered=points.filter(function(q){return document.elementFromPoint(q[0],q[1])!==f;}).length;"+
+            "if(focus&&covered===0&&document.activeElement!==f)f.focus({preventScroll:true});"+
+            "return covered===0?'READY':'READY_WITH_OVERLAY_'+covered;}catch(e){return 'JS_ERROR';}})("+org.json.JSONObject.quote(source)+","+(player.hasFocus()&&!player.isInTouchMode())+")";
         player.evaluateJavascript(js,result->{
             if(galleryOriginal!=player)return;
             String status=result==null?"NO_JS_RESULT":result.replace("\"","");
             if(!galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")&&!galleryFrameDiagnostic.startsWith("HTTP_"))galleryFrameDiagnostic=status;
-            if("READY".equals(status)){
+            if("READY".equals(status)||status.startsWith("READY_WITH_OVERLAY_")){
                 galleryFrameDiagnostic=status;
                 player.setVisibility(View.VISIBLE);
                 player.setFocusable(true);
                 player.setFocusableInTouchMode(true);
                 if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
-                android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE");
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE "+status);
             }else if(attempt<35){
                 if(attempt%5==0)android.util.Log.i("RuFilmTV-DIAG","GALLERY_FRAME_STATUS "+status+" attempt="+attempt);
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(player,source,attempt+1),400L);

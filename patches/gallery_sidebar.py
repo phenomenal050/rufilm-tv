@@ -146,41 +146,37 @@ once("    private int sidebarWidth(){","""    private SidebarLogo sidebarLogo;
             android.graphics.Typeface sloganFace=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.NORMAL);
             String title="RUFILM TV",slogan="ТВОЙ ОНЛАЙН КИНОТЕАТР";
             paint.setTextScaleX(1f);
-            float titleSize=Math.min(dp(18),mark*.62f);
-            android.graphics.Rect titleBounds=new android.graphics.Rect(),sloganBounds=new android.graphics.Rect();
-            float gap=dp(2),sloganSize=1f;
-            // Match the visible ink bounds by changing font size only; never stretch the glyphs.
-            for(int pass=0;pass<3;pass++){
-                paint.setTypeface(titleFace);paint.setTextSize(titleSize);
-                paint.getTextBounds(title,0,title.length(),titleBounds);
-                if(titleBounds.width()>available){
-                    titleSize*=available/titleBounds.width();
-                    paint.setTextSize(titleSize);
-                    paint.getTextBounds(title,0,title.length(),titleBounds);
-                }
-                paint.setTypeface(sloganFace);paint.setTextSize(100f);
-                paint.getTextBounds(slogan,0,slogan.length(),sloganBounds);
-                sloganSize=100f*titleBounds.width()/Math.max(1f,sloganBounds.width());
-                paint.setTextSize(sloganSize);
-                paint.getTextBounds(slogan,0,slogan.length(),sloganBounds);
-                float totalHeight=titleBounds.height()+gap+sloganBounds.height();
-                if(totalHeight<=mark)break;
-                titleSize*=(mark-gap)/Math.max(1f,totalHeight-gap);
-            }
-            paint.setTypeface(titleFace);paint.setTextSize(titleSize);
-            paint.getTextBounds(title,0,title.length(),titleBounds);
-            float titleLeft=tx-titleBounds.left;
-            float offset=paint.measureText("RUFILM ");
-            paint.setTypeface(sloganFace);paint.setTextSize(sloganSize);
-            paint.getTextBounds(slogan,0,slogan.length(),sloganBounds);
-            float textTop=top+(mark-titleBounds.height()-gap-sloganBounds.height())/2f;
-            float baseline=textTop-titleBounds.top;
-            paint.setTypeface(titleFace);paint.setTextSize(titleSize);
-            paint.setColor(Color.WHITE);c.drawText("RUFILM",titleLeft,baseline,paint);
-            paint.setColor(accent);c.drawText("TV",titleLeft+offset,baseline,paint);
-            paint.setTypeface(sloganFace);paint.setTextSize(sloganSize);
-            paint.setColor(0xffb7c8ce);
-            c.drawText(slogan,tx-sloganBounds.left,textTop+titleBounds.height()+gap-sloganBounds.top,paint);
+            // Measure vector outlines at a large reference size, then scale uniformly.
+            // This avoids integer text-bound rounding at the small TV logo size.
+            final float unit=100f;
+            android.graphics.Path titleWhite=new android.graphics.Path(),titleAccent=new android.graphics.Path(),tagPath=new android.graphics.Path(),titlePath=new android.graphics.Path();
+            paint.setTypeface(titleFace);paint.setTextSize(unit);
+            paint.getTextPath("RUFILM",0,6,0,0,titleWhite);
+            paint.getTextPath("TV",0,2,paint.measureText("RUFILM "),0,titleAccent);
+            titlePath.addPath(titleWhite);titlePath.addPath(titleAccent);
+            android.graphics.RectF tb=new android.graphics.RectF(),sb=new android.graphics.RectF();
+            titlePath.computeBounds(tb,true);
+            paint.setTypeface(sloganFace);paint.setTextSize(unit);
+            paint.getTextPath(slogan,0,slogan.length(),0,0,tagPath);
+            tagPath.computeBounds(sb,true);
+            if(tb.width()<=0||sb.width()<=0)return;
+            float gap=dp(4);
+            float width=Math.min(available,tb.width()*Math.min(dp(18),mark*.62f)/unit);
+            float heightsPerWidth=tb.height()/tb.width()+sb.height()/sb.width();
+            width=Math.min(width,(mark-gap)/heightsPerWidth);
+            if(width<=0)return;
+            float ts=width/tb.width(),ss=width/sb.width();
+            float titleHeight=tb.height()*ts,sloganHeight=sb.height()*ss;
+            float textTop=top+(mark-titleHeight-gap-sloganHeight)/2f;
+            c.save();
+            c.translate(tx,textTop);c.scale(ts,ts);c.translate(-tb.left,-tb.top);
+            paint.setColor(Color.WHITE);c.drawPath(titleWhite,paint);
+            paint.setColor(accent);c.drawPath(titleAccent,paint);
+            c.restore();
+            c.save();
+            c.translate(tx,textTop+titleHeight+gap);c.scale(ss,ss);c.translate(-sb.left,-sb.top);
+            paint.setColor(0xffc6d3d7);c.drawPath(tagPath,paint);
+            c.restore();
         }
     }
     private void sidebarMenuButton(Button b,String label,int iconId){
