@@ -50,6 +50,31 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
         side.setClipToPadding(false);
         side.addView(brandBox,new LinearLayout.LayoutParams(-1,-2));
         side.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+        // Move the original buttons, rather than creating duplicates: listeners and state survive.
+        LinearLayout toolsMenu=new LinearLayout(this);
+        toolsMenu.setOrientation(LinearLayout.VERTICAL);
+        toolsMenu.setPadding(dp(6),dp(8),dp(6),dp(8));
+        toolsMenu.setClipChildren(false);
+        toolsMenu.setClipToPadding(false);
+        Button[] actions={search,refreshButton,moreButton};
+        String[] actionLabels={"⌕  Поиск","↻  Обновить","⋯  Ещё"};
+        for(int i=0;i<actions.length;i++){
+            Button action=actions[i];
+            if(action.getParent() instanceof ViewGroup)((ViewGroup)action.getParent()).removeView(action);
+            action.setText(actionLabels[i]);
+            action.setContentDescription(actionLabels[i].substring(3));
+            action.setTextSize(12);
+            action.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+            action.setSingleLine(true);
+            action.setMinimumWidth(0);
+            action.setPadding(dp(10),0,dp(4),0);
+            LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(-1,dp(44));
+            actionParams.bottomMargin=dp(4);
+            toolsMenu.addView(action,actionParams);
+        }
+        side.addView(toolsMenu,new LinearLayout.LayoutParams(-1,-2));
+        // Keep the existing header attached for lifecycle callbacks; collapse when it is empty.
+        if(header.getChildCount()==0)header.setVisibility(View.GONE);
         ScrollView rail=new ScrollView(this);
         rail.setFillViewport(true);
         rail.setVerticalScrollBarEnabled(false);
