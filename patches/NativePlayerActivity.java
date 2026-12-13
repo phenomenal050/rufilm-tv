@@ -507,8 +507,17 @@ public class NativePlayerActivity extends Activity {
                 vkTriedPairs.add(rawUrl+"\n"+audioRawUrl);
                 vkDataSourceFactory = new DefaultDataSource.Factory(this,httpFactory);
             }
-            String videoPlaybackUrl = createPlaybackUrl(rawUrl, headers, true);
-            String audioPlaybackUrl = createPlaybackUrl(audioRawUrl, headers, true);
+            String[] dualTrackUrls;
+            try {
+                dualTrackUrls = LocalStreamProxy.startPair(rawUrl, audioRawUrl, headers);
+            } catch (Exception proxyError) {
+                android.util.Log.e("RuFilmTV-DIAG", "Dual-track proxy startup failed", proxyError);
+                Toast.makeText(this, "Не удалось подготовить видеопоток выбранной серии", Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
+            String videoPlaybackUrl = dualTrackUrls[0];
+            String audioPlaybackUrl = dualTrackUrls[1];
             MediaItem.Builder videoItemBuilder = new MediaItem.Builder().setUri(Uri.parse(videoPlaybackUrl));
             MediaItem.Builder audioItemBuilder = new MediaItem.Builder().setUri(Uri.parse(audioPlaybackUrl));
             // VK's type=0 audio is WebM/Opus, not MP4. Let Media3 sniff both
@@ -531,7 +540,12 @@ public class NativePlayerActivity extends Activity {
             boolean vkManifest = adaptiveManifest && (audioHost.equals("vkvideo.ru") ||
                 audioHost.endsWith(".vkvideo.ru") || audioHost.equals("vk.com") ||
                 audioHost.endsWith(".vk.com") || audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru"));
-            String playbackUrl = (renPublicMp4) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
+            boolean allohaPlayback = isAllohaPlayback(rawUrl, headers);
+            boolean useSignedProxy = adaptiveManifest && (allohaPlayback || !vkManifest);
+            String playbackUrl = (renPublicMp4) ? rawUrl : createPlaybackUrl(rawUrl, headers, useSignedProxy);
+            android.util.Log.i("RuFilmTV-DIAG", "NATIVE_ALLOHA_ROUTE=" +
+                (allohaPlayback ? (useSignedProxy ? "BUILD434_LOCAL_PROXY" : "DIRECT_NON_ADAPTIVE") :
+                    (useSignedProxy ? "STANDARD_LOCAL_PROXY" : "STANDARD_DIRECT")));
             MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
             String lower = rawUrl.toLowerCase(Locale.ROOT);
             if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);
