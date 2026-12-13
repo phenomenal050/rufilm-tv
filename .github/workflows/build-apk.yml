@@ -225,6 +225,9 @@ jobs:
           PLAYER="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java"
           grep -F 'resetAllohaCaptureForEpisodeSelection(season, episode);' "$MAIN"
           grep -F 'private boolean isAllohaCaptureReadyForPlayback()' "$MAIN"
+          grep -F 'hasAllohaHeader(allohaCapturedHeaders, "Authorizations")' "$MAIN"
+          grep -F 'hasAllohaHeader(allohaCapturedHeaders, "Accepts-Controls")' "$MAIN"
+          if grep -F 'boolean childPlaylistReady' "$MAIN"; then echo "Alloha handoff must not wait for WebView child playlists"; exit 1; fi
           grep -F 'requestAllohaLaunchWhenReady();' "$MAIN"
           grep -F 'boolean allohaSelectedForGuard = "AllohaTV".equalsIgnoreCase(nativeSelectedProvider)' "$MAIN"
           grep -F 'if ((allohaSelectedForGuard || allohaContextForGuard) &&' "$MAIN"
@@ -235,8 +238,8 @@ jobs:
           grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(rawUrl, headers))' "$PLAYER"
           grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(url, headers))' "$PLAYER"
           grep -F 'applicationId = "tv.rufilm.native"' patches/app-build.gradle.kts
-          grep -F 'versionCode = 375' patches/app-build.gradle.kts
-          grep -F 'versionName = "4.3.157"' patches/app-build.gradle.kts
+          grep -F 'versionCode = 376' patches/app-build.gradle.kts
+          grep -F 'versionName = "4.3.158"' patches/app-build.gradle.kts
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
         with:
