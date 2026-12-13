@@ -18,8 +18,8 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
         header.removeView(brandBox);
         nav.setOrientation(LinearLayout.VERTICAL);
         nav.setGravity(Gravity.TOP);
-        nav.setPadding(0,dp(10),0,dp(6));
-        final String[] sidebarSymbols={"⌂","▣","▤","◇","▦","▶"};
+        nav.setPadding(0,dp(8),0,0);
+        final int[] sidebarIcons={R.drawable.rf_nav_home,R.drawable.rf_nav_films,R.drawable.rf_nav_series,R.drawable.rf_nav_cartoon,R.drawable.rf_nav_tv,R.drawable.rf_nav_trailer};
         for(int i=0;i<labels.length;i++){
             if(tabs[i]==null){
                 final int index=i;
@@ -29,48 +29,45 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
                 nav.addView(tab,Math.min(i,nav.getChildCount()));
             }
             Button tab=tabs[i];
-            tab.setText(sidebarSymbols[i]+"  "+labels[i]);
-            tab.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-            tab.setSingleLine(true);
-            tab.setTextSize(12);
-            tab.setPadding(dp(6),0,dp(4),0);
-            LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-1,dp(44));
-            tlp.bottomMargin=dp(4);
+            sidebarMenuButton(tab,labels[i],sidebarIcons[Math.min(i,sidebarIcons.length-1)]);
+            LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-1,dp(36));
+            tlp.bottomMargin=dp(3);
             tab.setLayoutParams(tlp);
         }
-        catalogFilterButton.setText("☷  Фильтр");
-        catalogFilterButton.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        catalogFilterButton.setPadding(dp(6),0,dp(4),0);
-        catalogFilterButton.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(44)));
+        sidebarMenuButton(catalogFilterButton,"Фильтр",R.drawable.rf_nav_filter);
+        LinearLayout.LayoutParams filterParams=new LinearLayout.LayoutParams(-1,dp(36));
+        filterParams.bottomMargin=dp(3);
+        catalogFilterButton.setLayoutParams(filterParams);
         LinearLayout side=new LinearLayout(this);
         side.setOrientation(LinearLayout.VERTICAL);
-        side.setPadding(dp(6),dp(16),dp(6),dp(6));
+        side.setPadding(dp(8),dp(12),dp(8),dp(8));
         side.setBackgroundColor(bg);
-        side.setClipChildren(false);
-        side.setClipToPadding(false);
-        brandBox.setPadding(dp(6),0,0,0);
-        side.addView(brandBox,new LinearLayout.LayoutParams(-1,-2));
+        side.setClipChildren(true);
+        side.setClipToPadding(true);
+        sidebarLogo=new SidebarLogo();
+        sidebarLogo.setContentDescription("RUFILM TV. ТВОЙ ОНЛАЙН КИНОТЕАТР");
+        side.addView(sidebarLogo,new LinearLayout.LayoutParams(-1,dp(56)));
+        View brandRule=new View(this);
+        brandRule.setBackgroundColor(0x304f858b);
+        LinearLayout.LayoutParams ruleParams=new LinearLayout.LayoutParams(-1,dp(1));
+        ruleParams.setMargins(dp(6),dp(5),dp(6),dp(3));
+        side.addView(brandRule,ruleParams);
         side.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         // Move the original buttons, rather than creating duplicates: listeners and state survive.
         LinearLayout toolsMenu=new LinearLayout(this);
         toolsMenu.setOrientation(LinearLayout.VERTICAL);
-        toolsMenu.setPadding(0,dp(6),0,dp(6));
+        toolsMenu.setPadding(0,dp(6),0,0);
         toolsMenu.setClipChildren(false);
         toolsMenu.setClipToPadding(false);
         Button[] actions={search,refreshButton,moreButton};
-        String[] actionLabels={"⌕  Поиск","↻  Обновить","⋯  Ещё"};
+        String[] actionLabels={"Поиск","Обновить","Ещё"};
+        int[] actionIcons={R.drawable.rf_nav_search,R.drawable.rf_nav_refresh,R.drawable.rf_nav_more};
         for(int i=0;i<actions.length;i++){
             Button action=actions[i];
             if(action.getParent() instanceof ViewGroup)((ViewGroup)action.getParent()).removeView(action);
-            action.setText(actionLabels[i]);
-            action.setContentDescription(actionLabels[i].substring(3));
-            action.setTextSize(12);
-            action.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-            action.setSingleLine(true);
-            action.setMinimumWidth(0);
-            action.setPadding(dp(6),0,dp(4),0);
-            LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(-1,dp(44));
-            actionParams.bottomMargin=dp(4);
+            sidebarMenuButton(action,actionLabels[i],actionIcons[i]);
+            LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(-1,dp(36));
+            actionParams.bottomMargin=dp(3);
             toolsMenu.addView(action,actionParams);
         }
         side.addView(toolsMenu,new LinearLayout.LayoutParams(-1,-2));
@@ -93,7 +90,7 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
         setContentView(shell);updateTabs();applyTheme(false);""")
 once("    private int galleryColumns=5;", """    private int sidebarWidth(){
         int screen=getResources().getDisplayMetrics().widthPixels;
-        return Math.min(dp(154),Math.max(dp(100),screen/8));
+        return Math.min(dp(150),Math.max(dp(116),screen/8));
     }
     private int sidebarContentWidth(){
         return Math.max(dp(180),getResources().getDisplayMetrics().widthPixels-sidebarWidth());
@@ -116,8 +113,65 @@ all_required("focused?1.025f:1f","focused?1.04f:1f")
 once("int inset=dp(focused?2:1);","int inset=dp(focused?4:1);")
 once("card.setPadding(dp(2),dp(2),dp(2),dp(2));","card.setPadding(dp(4),dp(4),dp(4),dp(4));")
 once("v.setElevation(focused?dp(4):0);","v.setElevation(focused?dp(10):0);")
-once("states.addState(new int[]{android.R.attr.state_focused},galleryUnderline());\n        states.addState(new int[]{android.R.attr.state_pressed},galleryUnderline());\n        states.addState(new int[]{},activeTab?galleryUnderline():new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));","states.addState(new int[]{android.R.attr.state_focused},galleryRim(true,true,10));\n        states.addState(new int[]{android.R.attr.state_pressed},galleryRim(true,true,10));\n        states.addState(new int[]{},activeTab?galleryRim(false,true,10):new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));")
-once("new int[]{accent,activeTab?accent:0xffd3d7dc}","new int[]{Color.WHITE,activeTab?accent:0xffd3d7dc}")
+once("states.addState(new int[]{android.R.attr.state_focused},galleryUnderline());\n        states.addState(new int[]{android.R.attr.state_pressed},galleryUnderline());\n        states.addState(new int[]{},activeTab?galleryUnderline():new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));","states.addState(new int[]{android.R.attr.state_focused},sidebarMenuBackground(true,activeTab));\n        states.addState(new int[]{android.R.attr.state_pressed},sidebarMenuBackground(true,activeTab));\n        states.addState(new int[]{},activeTab?sidebarMenuBackground(false,true):new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));")
+once("new int[]{accent,activeTab?accent:0xffd3d7dc}));","new int[]{Color.WHITE,activeTab?accent:0xffd3d7dc}));\n        b.setCompoundDrawableTintList(b.getTextColors());")
+once("        if(gallerySlogan!=null)gallerySlogan.setTextColor(accent);","        if(gallerySlogan!=null)gallerySlogan.setTextColor(accent);\n        if(sidebarLogo!=null)sidebarLogo.invalidate();")
+once("    private int sidebarWidth(){","""    private SidebarLogo sidebarLogo;
+    private class SidebarLogo extends View {
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        SidebarLogo(){super(MainActivity.this);}
+        @Override protected void onDraw(android.graphics.Canvas c){
+            super.onDraw(c);
+            float x=dp(6),w=getWidth()-2*x;
+            if(w<=0)return;
+            float mark=Math.min(dp(26),w*.23f), top=dp(7);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            paint.setColor(accent);
+            c.drawRoundRect(x,top,x+mark,top+mark,dp(7),dp(7),paint);
+            android.graphics.Path triangle=new android.graphics.Path();
+            triangle.moveTo(x+mark*.38f,top+mark*.26f);
+            triangle.lineTo(x+mark*.75f,top+mark*.50f);
+            triangle.lineTo(x+mark*.38f,top+mark*.74f);
+            triangle.close();
+            paint.setColor(0xff092025);c.drawPath(triangle,paint);
+            float tx=x+mark+dp(6),available=w-mark-dp(6);
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD));
+            paint.setTextSize(dp(19));
+            float total=paint.measureText("RUFILM TV");
+            if(total>available)paint.setTextSize(paint.getTextSize()*available/total);
+            float baseline=top+mark/2-(paint.ascent()+paint.descent())/2;
+            paint.setColor(Color.WHITE);c.drawText("RUFILM",tx,baseline,paint);
+            float offset=paint.measureText("RUFILM ");
+            paint.setColor(accent);c.drawText("TV",tx+offset,baseline,paint);
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+            paint.setTextSize(dp(8));
+            String slogan="ТВОЙ ОНЛАЙН КИНОТЕАТР";
+            if(paint.measureText(slogan)>w)paint.setTextSize(paint.getTextSize()*w/paint.measureText(slogan));
+            paint.setColor(0xffb7c8ce);c.drawText(slogan,x,top+mark+dp(13),paint);
+        }
+    }
+    private void sidebarMenuButton(Button b,String label,int iconId){
+        b.setText(label);b.setContentDescription(label);
+        b.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        b.setSingleLine(true);b.setTextSize(12);b.setAllCaps(false);
+        b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);
+        b.setPadding(dp(7),0,dp(5),0);
+        android.graphics.drawable.Drawable icon=getDrawable(iconId);
+        if(icon!=null){icon=icon.mutate();icon.setBounds(0,0,dp(15),dp(15));}
+        b.setCompoundDrawables(icon,null,null,null);
+        b.setCompoundDrawablePadding(dp(7));
+        b.setCompoundDrawableTintList(b.getTextColors());
+        b.setOnFocusChangeListener((v,focused)->{v.setScaleX(1f);v.setScaleY(1f);v.setElevation(0);});
+        b.setScaleX(1f);b.setScaleY(1f);
+    }
+    private GradientDrawable sidebarMenuBackground(boolean focused,boolean active){
+        GradientDrawable d=new GradientDrawable();
+        d.setCornerRadius(dp(7));
+        d.setColor(focused?0x442c777e:0x262c777e);
+        d.setStroke(dp(1),focused?accent:galleryEdge);
+        return d;
+    }
+    private int sidebarWidth(){""")
 # Existing pagination stays intact; horizontally scroll the actual page buttons if needed.
 once("        nativeCatalogGrid.addView(bar, lp);","""        HorizontalScrollView pageStrip=new HorizontalScrollView(this);
         pageStrip.setHorizontalScrollBarEnabled(false);
@@ -252,6 +306,21 @@ icons={
 for name,paths in icons.items():
     xml='<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">'+''.join('<path android:fillColor="'+color+'" android:pathData="'+data+'"/>' for color,data in paths)+'</vector>'
     (res/("rf_side_"+name+".xml")).write_text(xml,encoding="utf-8")
+nav_icons={
+"home":"M3,11 L12,3 L21,11 M5,10 L5,21 L10,21 L10,15 L14,15 L14,21 L19,21 L19,10",
+"films":"M3,5 L21,5 L21,19 L3,19 Z M7,5 L7,19 M17,5 L17,19 M3,10 L7,10 M3,14 L7,14 M17,10 L21,10 M17,14 L21,14",
+"series":"M5,4 L21,4 L21,16 L5,16 Z M3,8 L3,20 L18,20 M10,7 L16,10 L10,13 Z",
+"cartoon":"M12,3 L15,9 L22,10 L17,15 L18,22 L12,18 L6,22 L7,15 L2,10 L9,9 Z",
+"tv":"M3,7 L21,7 L21,20 L3,20 Z M8,2 L12,7 L16,2 M7,11 L15,11 L15,16 L7,16 Z M18,12 L18,13",
+"trailer":"M6,3 L20,12 L6,21 Z",
+"filter":"M3,5 L21,5 M6,12 L18,12 M9,19 L15,19",
+"search":"M10,3 A7,7 0,1 0,10 17 A7,7 0,1 0,10 3 M15,15 L21,21",
+"refresh":"M20,9 A8,8 0,1 0,20 15 M20,3 L20,9 L14,9",
+"more":"M4,12 L6,12 M11,12 L13,12 M18,12 L20,12"
+}
+for name,path in nav_icons.items():
+    xml='<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="'+path+'"/></vector>'
+    (res/("rf_nav_"+name+".xml")).write_text(xml,encoding="utf-8")
 manifest=Path("rufilm-tv-2.9/app/src/main/AndroidManifest.xml")
 ET.register_namespace("android","http://schemas.android.com/apk/res/android")
 tree=ET.parse(manifest)

@@ -457,5 +457,14 @@ once('''            button.setOnClickListener(v -> {
                 web.loadUrl(url);
             });''')
 once('        bar.setPadding(0, dp(22), 0, dp(28));','        bar.setPadding(0,dp(2),0,dp(2));')
+once('            button.setTextSize(14);\n            button.setMinWidth(dp(46));','''            boolean current=page.optBoolean("active",false);
+            button.setTextSize(12);
+            button.setMinWidth(0);button.setMinimumWidth(0);
+            button.setMinHeight(0);button.setMinimumHeight(0);
+            button.setPadding(dp(6),0,dp(6),0);''')
+once('            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(44));\n            bp.setMargins(dp(4), 0, dp(4), 0);\n            bar.addView(button, bp);','''            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(current?62:60),dp(current?34:31));
+            bp.gravity=Gravity.CENTER_VERTICAL;
+            bp.setMargins(dp(3),0,dp(3),0);
+            bar.addView(button,bp);''')
 p.write_text(s,encoding="utf-8")
 print("Gallery 4: original embed, provider tabs and dense catalog installed")
