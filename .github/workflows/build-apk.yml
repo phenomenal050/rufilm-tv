@@ -12,7 +12,7 @@ on:
       - 'patches/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'port/native-alloha-4.3.151', 'port/native-build434-alloha-4.3.159', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
+    branches: [main, beta, 'experiment/native-tv', 'experiment/media3-1.11.1', 'port/native-alloha-4.3.151', 'port/native-build434-alloha-4.3.159', 'port/native-build434-full-exp-159', 'feature/public-test-channel', 'test/vk-diagnostics', 'fix/updater-channel-and-ad-filter-toggle', 'fix/vk-first-tap-layout-ad-target']
     paths:
       - 'RuFilmTV-3.0.0-project.zip'
       - 'patches/**'
@@ -54,7 +54,7 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Align Android Gradle plugin for compileSdk 36 (Native Alloha port)
-        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/port/native-alloha-4.3.151' || github.ref == 'refs/heads/port/native-build434-alloha-4.3.159' || github.head_ref == 'port/native-build434-alloha-4.3.159'
+        if: github.ref == 'refs/heads/experiment/media3-1.11.1' || github.ref == 'refs/heads/port/native-alloha-4.3.151' || github.ref == 'refs/heads/port/native-build434-alloha-4.3.159' || github.head_ref == 'port/native-build434-alloha-4.3.159' || github.ref == 'refs/heads/port/native-build434-full-exp-159' || github.head_ref == 'port/native-build434-full-exp-159'
         run: |
           python3 - <<'PY'
           from pathlib import Path
