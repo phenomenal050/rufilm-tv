@@ -32,6 +32,11 @@ fields = """    private final Object allohaCaptureLock = new Object();
     private int allohaCapturedPriority = 0;
     private volatile String allohaCurrentPageUrl = "";
     private long allohaCapturedAt = 0L;
+    private volatile boolean allohaEpisodeSelectionPending = false;
+    private volatile boolean allohaLaunchRequested = false;
+    private volatile long allohaSelectionGeneration = 0L;
+    private volatile int allohaExpectedSeason = 0;
+    private volatile int allohaExpectedEpisode = 0;
     private static final long ALLOHA_CAPTURE_TTL_MS = 5L * 60L * 1000L;
 
 """
@@ -114,6 +119,98 @@ helpers = r'''
         }
     }
 
+    private void resetAllohaCaptureForEpisodeSelection(int season, int episode) {
+        synchronized (allohaCaptureLock) {
+            allohaSelectionGeneration++;
+            allohaExpectedSeason = season;
+            allohaExpectedEpisode = episode;
+            allohaEpisodeSelectionPending = true;
+            allohaLaunchRequested = false;
+            allohaCapturedUrl = null;
+            allohaCapturedReferer = null;
+            allohaCapturedUserAgent = null;
+            allohaCapturedHeaders.clear();
+            allohaResourceHeaders.clear();
+            allohaMediaHeaderTemplate.clear();
+            allohaMediaHeaderHost = "";
+            allohaCapturedPriority = 0;
+            allohaCapturedAt = 0L;
+        }
+    }
+
+    private boolean hasAllohaPlaybackContext() {
+        synchronized (allohaCaptureLock) {
+            long age = System.currentTimeMillis() - allohaCapturedAt;
+            return allohaEpisodeSelectionPending ||
+                (allohaCapturedUrl != null && age >= 0L &&
+                 age <= ALLOHA_CAPTURE_TTL_MS && isAllohaManifestUrl(allohaCapturedUrl));
+        }
+    }
+
+    private boolean isAllohaCaptureReadyForPlayback() {
+        synchronized (allohaCaptureLock) {
+            long age = System.currentTimeMillis() - allohaCapturedAt;
+            if (allohaCapturedUrl == null || age < 0L || age > ALLOHA_CAPTURE_TTL_MS ||
+                    !isAllohaManifestUrl(allohaCapturedUrl) ||
+                    !hasAllohaHeader(allohaCapturedHeaders, "Authorizations") ||
+                    !hasAllohaHeader(allohaCapturedHeaders, "Accepts-Controls")) return false;
+            String masterPath = Uri.parse(allohaCapturedUrl).getPath();
+            boolean childPlaylistReady = false;
+            boolean mediaResourceReady = false;
+            for (Map.Entry<String, HashMap<String, String>> entry : allohaResourceHeaders.entrySet()) {
+                String path = entry.getKey();
+                if (path == null) continue;
+                String lower = path.toLowerCase(Locale.ROOT);
+                Map<String, String> values = entry.getValue();
+                boolean auth = hasAllohaHeader(values, "Authorizations");
+                boolean controls = hasAllohaHeader(values, "Accepts-Controls");
+                if (lower.endsWith(".m3u8") && !path.equals(masterPath) && auth && controls)
+                    childPlaylistReady = true;
+                if ((lower.endsWith(".m4s") || lower.endsWith(".mp4") ||
+                     lower.endsWith(".ts") || lower.endsWith(".aac")) && auth && controls)
+                    mediaResourceReady = true;
+            }
+            return childPlaylistReady && mediaResourceReady &&
+                hasAllohaHeader(allohaMediaHeaderTemplate, "Authorizations") &&
+                hasAllohaHeader(allohaMediaHeaderTemplate, "Accepts-Controls");
+        }
+    }
+
+    private void requestAllohaLaunchWhenReady() {
+        final long generation;
+        synchronized (allohaCaptureLock) {
+            if (allohaLaunchRequested) return;
+            allohaLaunchRequested = true;
+            generation = allohaSelectionGeneration;
+        }
+        waitForAllohaLaunch(generation, 0);
+    }
+
+    private void waitForAllohaLaunch(long generation, int attempt) {
+        if (generation != allohaSelectionGeneration) return;
+        if (isAllohaCaptureReadyForPlayback()) {
+            synchronized (allohaCaptureLock) {
+                if (generation != allohaSelectionGeneration) return;
+                allohaLaunchRequested = false;
+                allohaEpisodeSelectionPending = false;
+            }
+            offerMxPlayer(0L);
+            return;
+        }
+        if (attempt >= 40) {
+            synchronized (allohaCaptureLock) {
+                if (generation == allohaSelectionGeneration) allohaLaunchRequested = false;
+                else return;
+            }
+            Toast.makeText(this,
+                "Поток Alloha ещё не готов: ожидаются дочерний плейлист и заголовки ресурсов.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+            () -> waitForAllohaLaunch(generation, attempt + 1), 500L);
+    }
+
     // Passive observation only: the original WebView request and response are untouched.
     private void captureAllohaResourceRequest(WebResourceRequest request) {
         if (request == null || request.getUrl() == null ||
@@ -151,6 +248,20 @@ helpers = r'''
         } catch (RuntimeException ignored) { }
 
         String referer = allohaHeader(headers, "Referer");
+        if (allohaEpisodeSelectionPending && referer != null && !referer.isEmpty()) {
+            try {
+                Uri refUri = Uri.parse(referer);
+                String refSeason = refUri.getQueryParameter("season");
+                String refEpisode = refUri.getQueryParameter("episode");
+                if ((refSeason != null && !refSeason.isEmpty() && allohaExpectedSeason > 0 &&
+                        !String.valueOf(allohaExpectedSeason).equals(refSeason)) ||
+                    (refEpisode != null && !refEpisode.isEmpty() && allohaExpectedEpisode > 0 &&
+                        !String.valueOf(allohaExpectedEpisode).equals(refEpisode))) {
+                    android.util.Log.i("RuFilmTV-Alloha", "Ignored resource from a different selected episode");
+                    return;
+                }
+            } catch (RuntimeException ignored) { }
+        }
         if (referer == null || referer.isEmpty()) referer = allohaCurrentPageUrl;
         if (referer != null && !referer.isEmpty()) headers.put("Referer", referer);
 
@@ -303,7 +414,39 @@ if "resetAllohaCaptureForPage(url);" not in m:
         raise SystemExit("Alloha page lifecycle anchor missing")
     m = m.replace(page_anchor, page_anchor + "\n                MainActivity.this.resetAllohaCaptureForPage(url);", 1)
 
-# Return the provider-aware snapshot to NativePlayerActivity, including per-resource headers.
+# Clear the previous episode's Alloha capture before changing the iframe URL.
+m = once(m,
+'''        clearCapturedMediaForNativeSelection();
+        setNativeSelectedProvider("AllohaTV");''',
+'''        clearCapturedMediaForNativeSelection();
+        resetAllohaCaptureForEpisodeSelection(season, episode);
+        setNativeSelectedProvider("AllohaTV");''',
+"reset stale Alloha capture on episode selection")
+
+# Keep the fullscreen button from showing a false timeout while Alloha is still preparing.
+m = once(m,
+'''            if (!isFinishing() && !nativePlayerLaunching && !mxOfferTriggered) {''',
+'''            if (!isFinishing() && !nativePlayerLaunching && !mxOfferTriggered && !hasAllohaPlaybackContext()) {''',
+"avoid premature Alloha fullscreen timeout")
+
+# Let Alloha wait for a complete selected stream, without depending on the generic capture.
+m = once(m,
+'''            if (!"native".equals(playerMode) || nativePlayerLaunching ||
+                    capturedMediaUrl == null || now - capturedMediaAt > 90000L ||
+                    ((capturedOkId != null || isOkRuPageUrl(capturedMediaReferer)) &&
+                     capturedMediaPageUrl != null && activePage != null && !capturedMediaPageUrl.equals(activePage))) return false;
+            if (!isNativeVkSourceCandidate(capturedMediaUrl, capturedMediaReferer)) return false;''',
+'''            boolean allohaContextForGuard = hasAllohaPlaybackContext();
+            if (allohaContextForGuard && !isAllohaCaptureReadyForPlayback()) {
+                requestAllohaLaunchWhenReady();
+                return true;
+            }
+            if (!"native".equals(playerMode) || nativePlayerLaunching ||
+                    (!allohaContextForGuard && (capturedMediaUrl == null || now - capturedMediaAt > 90000L)) ||
+                    (!allohaContextForGuard && (capturedOkId != null || isOkRuPageUrl(capturedMediaReferer)) &&
+                     capturedMediaPageUrl != null && activePage != null && !capturedMediaPageUrl.equals(activePage))) return false;
+            if (!allohaContextForGuard && !isNativeVkSourceCandidate(capturedMediaUrl, capturedMediaReferer)) return false;''',
+"Alloha launch readiness guard")
 snap_anchor = '                result.put("generation", a.mediaCaptureGeneration);\n                return result.toString();'
 snap_repl = r'''                result.put("generation", a.mediaCaptureGeneration);
                 synchronized (a.allohaCaptureLock) {
@@ -371,6 +514,8 @@ new = '''            boolean freshAlloha;
                     referer = allohaCapturedReferer;
                     userAgent = allohaCapturedUserAgent;
                     headers = new HashMap<>(allohaCapturedHeaders);
+                    allohaEpisodeSelectionPending = false;
+                    allohaLaunchRequested = false;
                     for (Map.Entry<String, HashMap<String, String>> entry : allohaResourceHeaders.entrySet())
                         allohaResources.put(entry.getKey(), new HashMap<>(entry.getValue()));
                     allohaTemplate.putAll(allohaMediaHeaderTemplate);
