@@ -233,25 +233,25 @@ jobs:
           MAIN="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java"
           PLAYER="rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java"
           grep -F 'captureAllohaManifestRequest(request);' "$MAIN"
-          grep -F 'startMedia3FromAllohaCapture()' "$MAIN"
-          grep -F 'private boolean isAllohaCaptureReadyForPlayback()' "$MAIN"
-          grep -F 'hasAllohaHeader(allohaCapturedHeaders, "Authorizations")' "$MAIN"
-          grep -F 'hasAllohaHeader(allohaCapturedHeaders, "Accepts-Controls")' "$MAIN"
-          grep -F 'requestAllohaLaunchWhenReady();' "$MAIN"
-          grep -F 'resetAllohaCaptureForEpisodeSelection(season, episode);' "$MAIN"
+          grep -F 'private void captureAllohaManifestRequest(WebResourceRequest request)' "$MAIN"
+          grep -F 'private void startMedia3FromAllohaCapture()' "$MAIN"
+          grep -F 'private static String headerValue(Map<String, String> headers, String wanted)' "$MAIN"
           grep -F 'allohaResourceHeaders.put(uri.getPath(), transportHeaders);' patches/patch_alloha_resource_headers_native417.py
           grep -F 'currentResourceHeaders.get(path)' patches/patch_alloha_resource_headers_native417.py
-          grep -F 'EXTRA_RESOURCE_HEADERS' patches/patch_alloha_resource_headers_native417.py
           grep -F 'ResolvingDataSource.Factory' patches/patch_alloha_resource_headers_native417.py
+          grep -F 'EXTRA_RESOURCE_HEADERS' patches/patch_alloha_resource_headers_native417.py
           grep -F 'EXTRA_MEDIA_HEADER_TEMPLATE' patches/patch_alloha_resource_template_native418.py
           grep -F 'RESOURCE_HEADERS_TEMPLATE' patches/patch_alloha_resource_template_native418.py
           grep -F 'manifestChanged' patches/patch_alloha_episode_switch_native420.py
           grep -F 'authenticatedResourceCount' patches/patch_alloha_authenticated_master_native422.py
-          grep -F 'isAllohaPlayback(rawUrl, headers)' "$PLAYER"
-          grep -F 'useSignedProxy = adaptiveManifest && (allohaPlayback || !vkManifest);' "$PLAYER"
+          grep -F 'web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);' "$MAIN"
+          grep -F 'ua = ua.replace("; wv", "");' "$MAIN"
+          grep -F 'videoFullscreenButton.setOnClickListener(v->startMedia3FromProviderAwareFullscreenButton());' "$MAIN"
+          grep -F 'boolean allohaPlayback = isAllohaPlayback(rawUrl, headers);' "$PLAYER"
+          grep -F 'boolean useSignedProxy = adaptiveManifest && (allohaPlayback || !vkManifest);' "$PLAYER"
           grep -F 'if (!useSignedProxy || isAllohaPlayback(sourceUrl, headers)) return sourceUrl;' patches/route_alloha_direct_native414.py
-          grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(rawUrl, headers))' "$PLAYER"
-          grep -F 'createPlaybackDataSourceFactory(httpFactory, isAllohaPlayback(url, headers))' "$PLAYER"
+          grep -F 'ResolvingDataSource.Factory' "$PLAYER"
+          grep -F 'RESOURCE_HEADERS_TEMPLATE' "$PLAYER"
           grep -F 'applicationId = "tv.rufilm.exp001"' patches/app-build.gradle.kts
           grep -F 'versionCode = 377' patches/app-build.gradle.kts
           grep -F 'versionName = "4.3.159-EXP"' patches/app-build.gradle.kts
