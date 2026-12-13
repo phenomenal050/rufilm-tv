@@ -28,7 +28,24 @@ once("                section.setTag(\"rf-native-alloha-chooser\");\n           
                 galleryConfigureSources(frames,section,scanPage);""")
 once('                        LinearLayout cell = new LinearLayout(this);','                        LinearLayout cell = new LinearLayout(this);\n                        cell.setTag("rf-provider:"+provider);')
 once('                        buttons.addView(item, bp);','                        item.setTag("rf-provider:"+provider);\n                        buttons.addView(item, bp);')
-# Keep the full original synopsis in the right-hand detail panel without truncation.
+# The synopsis has its own focusable, bounded viewport; no truncation or popup.
+once('        if (!description.isEmpty()) {\n            TextView synopsis = text(description, 15, muted, false);','''        final ScrollView descriptionScroll=new ScrollView(this);
+        descriptionScroll.setFillViewport(false);
+        descriptionScroll.setVerticalScrollBarEnabled(true);
+        descriptionScroll.setScrollbarFadingEnabled(false);
+        descriptionScroll.setNestedScrollingEnabled(true);
+        descriptionScroll.setFocusable(true);
+        descriptionScroll.setFocusableInTouchMode(true);
+        descriptionScroll.setContentDescription("Описание фильма");
+        descriptionScroll.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        descriptionScroll.setVisibility(View.GONE);
+        descriptionScroll.setOnFocusChangeListener((v,focused)->v.setBackground(focused?galleryRim(true,false,8):null));
+        if (!description.isEmpty()) {
+            TextView synopsis = text(description, 15, muted, false);''')
+once('            info.addView(synopsis, new LinearLayout.LayoutParams(-1, -2));','''            synopsis.setPadding(dp(5),dp(8),dp(8),dp(8));
+            descriptionScroll.addView(synopsis,new ScrollView.LayoutParams(-1,-2));
+            descriptionScroll.setVisibility(View.VISIBLE);
+            info.addView(descriptionScroll,new LinearLayout.LayoutParams(-1,dp(140)));''')
 once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''        galleryReleaseOriginal();
         gallerySourceButtons=new LinearLayout(this);
         gallerySourceButtons.setOrientation(LinearLayout.HORIZONTAL);
@@ -81,6 +98,30 @@ once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''   
         if(narrow)detailsParams.topMargin=dp(14);else detailsParams.leftMargin=splitGap;
         hero.addView(details,detailsParams);
         page.addView(hero,new LinearLayout.LayoutParams(-1,-2));
+        Runnable fitSynopsis=()->{
+            if(descriptionScroll.getVisibility()!=View.VISIBLE||posterFrame.getHeight()<=0)return;
+            int viewport=nativeFilmDetailLayer.getHeight();
+            if(viewport<=0)return;
+            int fixed=page.getPaddingTop()+page.getPaddingBottom()+details.getPaddingTop()+details.getPaddingBottom()+posterFrame.getHeight()+dp(8)+info.getPaddingTop()+info.getPaddingBottom();
+            for(int i=0;i<info.getChildCount();i++){
+                View child=info.getChildAt(i);
+                if(child==descriptionScroll||child.getVisibility()==View.GONE)continue;
+                fixed+=child.getHeight();
+                ViewGroup.LayoutParams raw=child.getLayoutParams();
+                if(raw instanceof ViewGroup.MarginLayoutParams){
+                    ViewGroup.MarginLayoutParams margins=(ViewGroup.MarginLayoutParams)raw;
+                    fixed+=margins.topMargin+margins.bottomMargin;
+                }
+            }
+            int height=Math.max(dp(72),viewport-fixed-dp(6));
+            if(narrow)height=Math.min(height,dp(240));
+            LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)descriptionScroll.getLayoutParams();
+            if(lp.height!=height){lp.height=height;descriptionScroll.setLayoutParams(lp);}
+        };
+        page.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitSynopsis.run());
+        info.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitSynopsis.run());
+        posterFrame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitSynopsis.run());
+        page.post(fitSynopsis);
         final FrameLayout currentPlayerHolder=galleryOriginalHolder;
         Runnable fitPlayer=()->{
             if(galleryOriginalHolder!=currentPlayerHolder||cinema.getWidth()<=0)return;
