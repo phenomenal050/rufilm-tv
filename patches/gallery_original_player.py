@@ -107,6 +107,21 @@ once('                galleryClearHero();\n                if (appTitleBar != nu
 once('    @Override protected void onPause(){\n        galleryPauseHero();','    @Override protected void onPause(){\n        galleryPauseHero();\n        if(galleryOriginal!=null)galleryOriginal.onPause();')
 once('        galleryScheduleHero();\n        boolean returningFromNativePlayer','        galleryScheduleHero();\n        if(galleryOriginal!=null)galleryOriginal.onResume();\n        boolean returningFromNativePlayer')
 once('if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())','if(customView!=null){hideCustomView();return;}if(galleryOriginal!=null&&galleryOriginal.hasFocus()&&gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){gallerySourceButtons.getChildAt(0).requestFocus();return;}if(web!=null&&web.canGoBack())')
+# Give the original WebView first access to ordinary Android TV keys.
+# Mouse, touch and hover continue along the original Android input paths.
+once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if(customView==null&&galleryOriginal!=null&&galleryOriginal.hasFocus()){
+            int key=event.getKeyCode();
+            if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
+               key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT||
+               key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||
+               key==KeyEvent.KEYCODE_NUMPAD_ENTER||key==KeyEvent.KEYCODE_TAB||
+               key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_MEDIA_PLAY||
+               key==KeyEvent.KEYCODE_MEDIA_PAUSE||key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD||
+               key==KeyEvent.KEYCODE_MEDIA_REWIND){
+                return super.dispatchKeyEvent(event);
+            }
+        }''')
 methods=r'''
     private WebView galleryOriginal;
     private FrameLayout galleryOriginalHolder;
@@ -155,7 +170,13 @@ methods=r'''
             bp.rightMargin=dp(8);
             gallerySourceButtons.addView(b,bp);
             final String src=providers.get(provider);
-            b.setOnClickListener(v->gallerySelectSource(provider,src,pageUrl,section));
+            b.setId(View.generateViewId());
+            b.setOnClickListener(v->{
+                gallerySelectSource(provider,src,pageUrl,section);
+                if("Alloha".equals(provider)&&galleryOriginal!=null&&!v.isInTouchMode()){
+                    galleryOriginal.requestFocus();
+                }
+            });
         }
         if(!order.isEmpty()){
             String first=order.get(0);
@@ -201,6 +222,17 @@ methods=r'''
         player.setBackgroundColor(Color.BLACK);
         player.setFocusable(true);
         player.setFocusableInTouchMode(true);
+        player.setId(View.generateViewId());
+        player.setOnFocusChangeListener((v,focused)->{
+            if(galleryOriginal!=player)return;
+            galleryOriginalHolder.setBackground(galleryRim(focused,false,12));
+            if(focused&&!player.isInTouchMode())galleryLocateOriginalFrame(player,source,0);
+        });
+        if(gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){
+            View first=gallerySourceButtons.getChildAt(0);
+            player.setNextFocusDownId(first.getId());
+            first.setNextFocusUpId(player.getId());
+        }
         android.webkit.WebSettings settings=player.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -249,12 +281,12 @@ methods=r'''
     }
     private void galleryLocateOriginalFrame(WebView player,String source,int attempt){
         if(galleryOriginal!=player)return;
-        String js="(function(src){try{var want=new URL(src,location.href);"+
+        String js="(function(src,focus){try{var want=new URL(src,location.href);"+
             "var frames=Array.from(document.querySelectorAll('iframe'));"+
             "var f=frames.find(function(x){try{return new URL(x.getAttribute('src')||'',location.href).href===want.href;}catch(e){return false;}});"+
             "if(!f){var matches=frames.filter(function(x){try{var u=new URL(x.getAttribute('src')||'',location.href);return u.origin===want.origin&&u.pathname===want.pathname;}catch(e){return false;}});if(matches.length===1)f=matches[0];}"+
             "if(!f||f.getBoundingClientRect().width<8||f.getBoundingClientRect().height<8)return false;"+
-            "f.scrollIntoView({block:'start',inline:'nearest'});return true;}catch(e){return false;}})("+org.json.JSONObject.quote(source)+")";
+            "f.scrollIntoView({block:'start',inline:'nearest'});if(focus&&document.activeElement!==f)f.focus({preventScroll:true});return true;}catch(e){return false;}})("+org.json.JSONObject.quote(source)+","+(player.hasFocus()&&!player.isInTouchMode())+")";
         player.evaluateJavascript(js,result->{
             if(galleryOriginal!=player)return;
             if("true".equals(result)){
