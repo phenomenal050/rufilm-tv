@@ -549,6 +549,7 @@ p = once(p, '    public static final String EXTRA_HEADERS = "media_headers";',
 "Alloha intent keys")
 p = once(p, '    private HashMap<String, String> currentHeaders = new HashMap<>();',
 '''    private HashMap<String, String> currentHeaders = new HashMap<>();
+    private HashMap<String, String> currentAllohaProxyHeaders = new HashMap<>();
     private final HashMap<String, HashMap<String, String>> currentResourceHeaders = new HashMap<>();
     private final HashMap<String, String> mediaHeaderTemplate = new HashMap<>();
     private String mediaHeaderHost = "";''',
@@ -675,7 +676,8 @@ p = once(p,
         // and forwards Alloha's exact per-resource headers plus the media template.
         if (allohaPlayback) {
             try {
-                String proxyUrl = LocalStreamProxy.startAlloha(sourceUrl, headers,
+                String proxyUrl = LocalStreamProxy.startAlloha(sourceUrl,
+                    currentAllohaProxyHeaders.isEmpty() ? headers : currentAllohaProxyHeaders,
                     currentResourceHeaders, mediaHeaderTemplate, mediaHeaderHost);
                 android.util.Log.i("RuFilmTV-Alloha", "Alloha LocalStreamProxy started resources=" +
                     currentResourceHeaders.size() + " templateReady=" +
@@ -697,8 +699,11 @@ p = once(p,
         currentHeaders.putAll(headers);''',
 '''        currentUserAgent = effectiveUa;
         if (isAllohaPlayback(rawUrl, headers)) {
+            currentAllohaProxyHeaders = new HashMap<>(headers);
             removeHeaderIgnoreCase(headers, "Accepts-Controls");
             removeHeaderIgnoreCase(headers, "Authorizations");
+        } else {
+            currentAllohaProxyHeaders.clear();
         }
         currentHeaders.putAll(headers);''',
 "remove master-only headers from Media3 defaults")
@@ -770,8 +775,11 @@ p = once(p,
             ? android.webkit.WebSettings.getDefaultUserAgent(this) : userAgent;
         headers.put("User-Agent", ua);
         if (isAllohaPlayback(url, headers)) {
+            currentAllohaProxyHeaders = new HashMap<>(headers);
             removeHeaderIgnoreCase(headers, "Accepts-Controls");
             removeHeaderIgnoreCase(headers, "Authorizations");
+        } else {
+            currentAllohaProxyHeaders.clear();
         }
         currentResourceHeaders.clear();
         if (resources != null) currentResourceHeaders.putAll(resources);
