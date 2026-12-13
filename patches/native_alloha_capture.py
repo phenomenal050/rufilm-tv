@@ -658,40 +658,26 @@ p = once(p,
                context.contains("userplay.live");''',
 "Alloha direct host classification")
 
-# Match Build433: keep Alloha on its original signed URL and resolve headers per resource.
+# Match Build434: keep Alloha on its original signed URL and resolve headers per resource.
 p = once(p,
 '''        android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" + (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30") +
-            " source=" + diagnosticUrl(sourceUrl) +
-            " refererHost=" + headerHost(headers, "Referer") +
-            " originHost=" + headerHost(headers, "Origin"));
-        if (!useSignedProxy) return sourceUrl;''',
+             " source=" + diagnosticUrl(sourceUrl) +
+             " refererHost=" + headerHost(headers, "Referer") +
+             " originHost=" + headerHost(headers, "Origin"));
+         if (!useSignedProxy) return sourceUrl;''',
 '''        boolean allohaPlayback = isAllohaPlayback(sourceUrl, headers);
-        android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" +
-            (allohaPlayback ? "ALLOHA_LOCAL_PROXY" : (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30")) +
-            " source=" + diagnosticUrl(sourceUrl) +
-            " refererHost=" + headerHost(headers, "Referer") +
-            " originHost=" + headerHost(headers, "Origin"));
-        // Match the proven Build434 Sidecar route: Media3 reads the loopback URL,
-        // while LocalStreamProxy fetches and rewrites the HLS master/child playlists
-        // and forwards Alloha's exact per-resource headers plus the media template.
-        if (allohaPlayback) {
-            try {
-                String proxyUrl = LocalStreamProxy.startAlloha(sourceUrl,
-                    currentAllohaProxyHeaders.isEmpty() ? headers : currentAllohaProxyHeaders,
-                    currentResourceHeaders, mediaHeaderTemplate, mediaHeaderHost);
-                android.util.Log.i("RuFilmTV-Alloha", "Alloha LocalStreamProxy started resources=" +
-                    currentResourceHeaders.size() + " templateReady=" +
-                    (headerFromMap(mediaHeaderTemplate, "Authorizations") != null &&
-                     headerFromMap(mediaHeaderTemplate, "Accepts-Controls") != null));
-                return proxyUrl;
-            } catch (Exception e) {
-                android.util.Log.e("RuFilmTV-Alloha", "Alloha LocalStreamProxy startup failed type=" +
-                    e.getClass().getSimpleName());
-                return sourceUrl;
-            }
-        }
-        if (!useSignedProxy) return sourceUrl;''',
-"Alloha Build433 direct route")
+         android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" +
+             (allohaPlayback ? "ALLOHA_DIRECT_RESOURCE_HEADERS" : (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30")) +
+             " source=" + diagnosticUrl(sourceUrl) +
+             " refererHost=" + headerHost(headers, "Referer") +
+             " originHost=" + headerHost(headers, "Origin"));
+         // Build434's working Alloha route is direct Media3 HLS/DASH. The
+         // ResolvingDataSource below applies captured headers to each exact
+         // playlist/init/segment URL and uses the same-host template for later
+         // media segments that WebView did not observe.
+         if (allohaPlayback) return sourceUrl;
+         if (!useSignedProxy) return sourceUrl;''',
+"Build434 Alloha direct Media3 route")
 
 # Keep Alloha's custom authorization headers resource-specific, as in Build433.
 p = once(p,
@@ -798,4 +784,4 @@ p = once(p,
 PLAYER.write_text(p, encoding="utf-8")
 
 # Package identity is preserved by app-build.gradle.kts (applicationId tv.rufilm.native).
-print("Build433 Alloha HLS capture, per-resource headers, Media3 resolver and episode-switch refresh installed; Native package identity remains tv.rufilm.native.")
+print("Build434 Alloha direct Media3 route, exact per-resource headers, same-host segment template and Native episode-switch refresh installed; Native package identity remains tv.rufilm.native.")
