@@ -136,6 +136,58 @@ once("    private int sidebarWidth(){","""    private void sidebarProviderIcon(B
         b.setCompoundDrawablePadding(dp(4));
     }
     private int sidebarWidth(){""")
+
+# Seven explicit columns sized from the measured grid, not display metrics.
+# Pagination is a sibling of the grid, so a spanning footer cannot change its geometry.
+once("    private int galleryColumns=7;", """    private int galleryColumns=7;
+    private LinearLayout sidebarPagination;
+    private void sidebarResizeCatalogCards(int available){
+        if(nativeCatalogGrid==null || available<=0)return;
+        int gap=dp(3);
+        int usable=Math.max(galleryColumns,available-2*gap*galleryColumns);
+        for(int i=0;i<nativeCatalogGrid.getChildCount();i++){
+            View card=nativeCatalogGrid.getChildAt(i);
+            if(!Boolean.TRUE.equals(galleryCards.get(card)))continue;
+            int column=i%galleryColumns;
+            int width=(usable*(column+1))/galleryColumns-(usable*column)/galleryColumns;
+            GridLayout.LayoutParams lp=(GridLayout.LayoutParams)card.getLayoutParams();
+            int height=Math.round(width*9f/16f);
+            if(lp.width!=width||lp.height!=height){
+                lp.width=width;lp.height=height;card.setLayoutParams(lp);
+            }
+        }
+    }
+""")
+once("galleryColumn.addView(nativeCatalogGrid,new LinearLayout.LayoutParams(-1,-2));", """galleryColumn.addView(nativeCatalogGrid,new LinearLayout.LayoutParams(-1,-2));
+        nativeCatalogGrid.setOrientation(GridLayout.HORIZONTAL);
+        nativeCatalogGrid.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(r-l!=or-ol) sidebarResizeCatalogCards(r-l);
+        });
+        sidebarPagination=new LinearLayout(this);
+        sidebarPagination.setOrientation(LinearLayout.VERTICAL);
+        galleryColumn.addView(sidebarPagination,new LinearLayout.LayoutParams(-1,-2));""")
+all_required("nativeCatalogGrid.removeAllViews();","nativeCatalogGrid.removeAllViews();\n        if(sidebarPagination!=null)sidebarPagination.removeAllViews();")
+once("galleryColumns=screenDp<520?2:7;","galleryColumns=7;")
+once("        int screen=sidebarContentWidth();\n        int width=Math.max(dp(30),(screen-dp(28)-dp(10)*galleryColumns)/galleryColumns);","""        int available=nativeCatalogGrid.getWidth();
+        if(available<=0)available=Math.max(dp(70),sidebarContentWidth()-dp(28));
+        int index=nativeCatalogGrid.getChildCount();
+        int gap=dp(3);
+        int usable=Math.max(galleryColumns,available-2*gap*galleryColumns);
+        int column=index%galleryColumns;
+        int width=(usable*(column+1))/galleryColumns-(usable*column)/galleryColumns;""")
+once("        lp.setMargins(dp(5),dp(5),dp(5),dp(8));\n        nativeCatalogGrid.addView(card,lp);","""        lp.rowSpec=GridLayout.spec(index/galleryColumns);
+        lp.columnSpec=GridLayout.spec(column);
+        lp.setMargins(gap,gap,gap,dp(6));
+        nativeCatalogGrid.addView(card,lp);""")
+once("        nativeCatalogGrid.addView(pageStrip, lp);","""        if(sidebarPagination!=null){
+            sidebarPagination.removeAllViews();
+            LinearLayout.LayoutParams footerParams=new LinearLayout.LayoutParams(-1,-2);
+            footerParams.topMargin=dp(10);
+            sidebarPagination.addView(pageStrip,footerParams);
+        }""")
+once("                addNativeFilmPagination(pages);","""                addNativeFilmPagination(pages);
+                nativeCatalogGrid.post(()->sidebarResizeCatalogCards(nativeCatalogGrid.getWidth()));""")
+
 p.write_text(s,encoding="utf-8")
 res=Path("rufilm-tv-2.9/app/src/main/res/drawable")
 res.mkdir(parents=True,exist_ok=True)
