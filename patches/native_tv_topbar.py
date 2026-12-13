@@ -59,15 +59,10 @@ once('        appHeader=header;\n        root.addView(header);', '''        // K
         });
         appHeader=topHeaderScroll;
         root.addView(topHeaderScroll,new LinearLayout.LayoutParams(-1,-2));''')
-once('        header.addView(search,sp);','''        header.addView(search,sp);
-        videoFullscreenButton.setVisibility(View.GONE);''')
 start=s.index('        // Native catalog filter controls.')
 end=s.index('        root.addView(catalogFilters, new LinearLayout.LayoutParams(-1, dp(48)));',start)
 end+=len('        root.addView(catalogFilters, new LinearLayout.LayoutParams(-1, dp(48)));')
 s=s[:start]+s[end:]
-once('"Синхронизация звука", "Проверить обновления", "Обновить списки рекламы"};', '"Синхронизация звука", "Проверить обновления", "Обновить списки рекламы", "Во весь экран Media3"};')
-once('            else if (which == 5) updateFilterLists();', '''            else if (which == 5) updateFilterLists();
-            else if (which == 6) startMedia3FromFullscreenButton();''')
 once('    private void showCatalogFilter(String key) {', '''    private void showCatalogFilterMenu() {
         String[] names={"Все видео","Категории","Страна","Жанры","Год"};
         String[] keys={"all","category","country","genre","year"};
