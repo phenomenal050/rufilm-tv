@@ -258,6 +258,9 @@ methods=r'''
         galleryOriginal=player;
         galleryFrameDiagnostic="WAITING_DOCUMENT";
         player.setBackgroundColor(Color.BLACK);
+        player.setVerticalScrollBarEnabled(false);
+        player.setHorizontalScrollBarEnabled(false);
+        player.setOverScrollMode(View.OVER_SCROLL_NEVER);
         player.setVisibility(View.VISIBLE);
         player.setFocusable(false);
         player.setFocusableInTouchMode(false);
@@ -385,10 +388,13 @@ methods=r'''
             "var w=f.parentElement;if(!w||!w.classList.contains('fluid-width-video-wrapper'))return 'WRAPPER_NOT_FOUND';"+
             "function style(el,values){Object.keys(values).forEach(function(k){el.style.setProperty(k,values[k],'important');});}"+
             "var vw=Math.min(innerWidth,document.documentElement.clientWidth||innerWidth),vh=Math.min(innerHeight,document.documentElement.clientHeight||innerHeight);"+
-            "document.querySelectorAll('header.banner.navbar,.middle-header,footer.site-footer,a.back-to-top').forEach(function(el){if(!el.contains(f))style(el,{display:'none'});});"+
-            "style(w,{width:vw+'px',height:vh+'px','padding-top':'0',padding:'0',margin:'0','box-sizing':'border-box','max-width':'none','max-height':'none'});"+
+            "document.querySelectorAll('header.banner.navbar,.middle-header,footer.site-footer,a.back-to-top,nav,aside,[role=navigation]').forEach(function(el){if(!el.contains(f)&&!el.querySelector('iframe,video,form,[role=dialog]'))style(el,{display:'none'});});"+
+            "style(document.documentElement,{overflow:'hidden','overscroll-behavior':'none'});"+
+            "style(document.body,{overflow:'hidden','overscroll-behavior':'none'});"+
+            "style(w,{position:'fixed',left:'0',top:'0',right:'auto',bottom:'auto',width:vw+'px',height:vh+'px','padding-top':'0',padding:'0',margin:'0','box-sizing':'border-box','max-width':'none','max-height':'none'});"+
             "style(f,{width:'100%',height:'100%',left:'0',top:'0',margin:'0',border:'0','box-sizing':'border-box'});"+
-            "w.scrollIntoView({block:'start',inline:'start',behavior:'instant'});"+
+            "window.scrollTo(0,0);"+
+            "if(!window.__rfGalleryOuterScrollLock){window.__rfGalleryOuterScrollLock=true;window.addEventListener('scroll',function(){if(window.scrollX||window.scrollY)window.scrollTo(0,0);},{passive:true});}"+
             "function fits(b){var dx=Math.max(4,vw*.035),dy=Math.max(4,vh*.035);return b.width>=vw*.965&&b.height>=vh*.965&&Math.abs(b.left)<=dx&&Math.abs(b.top)<=dy&&Math.abs(b.right-vw)<=dx&&Math.abs(b.bottom-vh)<=dy;}"+
             "var b=f.getBoundingClientRect();if(!fits(b)){style(w,{position:'fixed',left:'0',top:'0',right:'auto',bottom:'auto'});b=f.getBoundingClientRect();}"+
             "if(!fits(b))return 'FRAME_GEOMETRY_'+Math.round(b.width)+'x'+Math.round(b.height)+'_AT_'+Math.round(b.left)+'_'+Math.round(b.top)+'_VIEW_'+vw+'x'+vh;"+
