@@ -287,7 +287,15 @@ methods=r'''
             return;
         }
         galleryOriginalHolder.removeAllViews();
-        WebView player=new WebView(this);
+        WebView player=new WebView(this){
+            @Override public android.view.PointerIcon onResolvePointerIcon(android.view.MotionEvent event,int pointerIndex){
+                if(android.os.Build.VERSION.SDK_INT>=24&&event!=null&&event.isFromSource(android.view.InputDevice.SOURCE_MOUSE))
+                    return android.view.PointerIcon.getSystemIcon(MainActivity.this,android.view.PointerIcon.TYPE_ARROW);
+                return super.onResolvePointerIcon(event,pointerIndex);
+            }
+        };
+        if(android.os.Build.VERSION.SDK_INT>=24)
+            player.setPointerIcon(android.view.PointerIcon.getSystemIcon(this,android.view.PointerIcon.TYPE_ARROW));
         galleryOriginal=player;
         galleryFrameDiagnostic="WAITING_DOCUMENT";
         player.setBackgroundColor(Color.BLACK);
@@ -388,6 +396,7 @@ methods=r'''
                 fullscreenContainer.addView(view,new FrameLayout.LayoutParams(-1,-1));
                 ((ViewGroup)decor).addView(fullscreenContainer,new ViewGroup.LayoutParams(-1,-1));
                 rootLayout.setVisibility(View.INVISIBLE);
+                installFullscreenCursor(view);
                 view.setFocusable(true);view.setFocusableInTouchMode(true);view.requestFocus();
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_FULLSCREEN_ENTER_SAME_WEBVIEW");
                 decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
@@ -426,7 +435,13 @@ methods=r'''
             "var w=f.parentElement;if(!w||!w.classList.contains('fluid-width-video-wrapper'))return 'WRAPPER_NOT_FOUND';"+
             "function style(el,values){Object.keys(values).forEach(function(k){el.style.setProperty(k,values[k],'important');});}"+
             "var vw=Math.min(innerWidth,document.documentElement.clientWidth||innerWidth),vh=Math.min(innerHeight,document.documentElement.clientHeight||innerHeight);"+
-            "document.querySelectorAll('header.banner.navbar,.middle-header,footer.site-footer,a.back-to-top,nav,aside,[role=navigation]').forEach(function(el){if(!el.contains(f)&&!el.querySelector('iframe,video,form,[role=dialog]'))style(el,{display:'none'});});"+
+            "function hideChrome(el){if(!el||el===document.body||el===document.documentElement||el.contains(f)||el.querySelector('iframe,video,dialog,[role=dialog],[role=alert]'))return;style(el,{visibility:'hidden','pointer-events':'none'});}"+
+            "function outerChrome(){if(!f.isConnected)return;document.querySelectorAll('header.banner.navbar,.middle-header,footer.site-footer,a.back-to-top,nav,aside,[role=navigation]').forEach(function(el){if(!el.querySelector('form'))hideChrome(el);});"+
+            "document.querySelectorAll('form').forEach(function(el){if(el.contains(f)||el.querySelector('input[type=password],iframe,video'))return;var search=el.querySelector('input[type=search],input[name=search],input[name=story],input[name=q]');var submit=Array.from(el.querySelectorAll('button,input[type=submit]')).some(function(b){return (b.textContent||b.value||'').trim().toLowerCase()==='поиск';});if(search&&submit)hideChrome(el);});"+
+            "document.querySelectorAll('button,input[type=submit],input[type=button]').forEach(function(el){if((el.textContent||el.value||'').trim().toLowerCase()==='поиск'){var form=el.closest('form');if(form&&!form.querySelector('input[type=password]'))hideChrome(form);else if(!form)hideChrome(el);}});"+
+            "var links=Array.from(document.querySelectorAll('a[href]')).filter(function(el){if(el.contains(f)||el.closest('dialog,[role=dialog],[role=alert]'))return false;try{var u=new URL(el.href,location.href);return u.origin===location.origin&&/смотреть онлайн|все серии/i.test(el.textContent||'');}catch(e){return false;}});"+
+            "links.forEach(function(el){var group=null;for(var n=el.parentElement,k=0;n&&k<5;n=n.parentElement,k++){if(n===document.body||n.contains(f)||n.querySelector('iframe,video,form,dialog,[role=dialog],[role=alert]'))break;var aa=Array.from(n.querySelectorAll('a[href]'));if(aa.length>=2&&aa.length<=40&&aa.every(function(a){return links.indexOf(a)>=0;}))group=n;}hideChrome(group||el);});}"+
+            "outerChrome();if(window.__rfGalleryChromeObserver)window.__rfGalleryChromeObserver.disconnect();var pending=false;window.__rfGalleryChromeObserver=new MutationObserver(function(){if(pending)return;pending=true;requestAnimationFrame(function(){pending=false;outerChrome();});});window.__rfGalleryChromeObserver.observe(document.body,{childList:true,subtree:true});"+
             "style(document.documentElement,{overflow:'hidden','overscroll-behavior':'none'});"+
             "style(document.body,{overflow:'hidden','overscroll-behavior':'none'});"+
             "style(w,{position:'fixed',left:'0',top:'0',right:'auto',bottom:'auto',width:vw+'px',height:vh+'px','padding-top':'0',padding:'0',margin:'0','box-sizing':'border-box','max-width':'none','max-height':'none'});"+
@@ -437,7 +452,7 @@ methods=r'''
             "var b=f.getBoundingClientRect();if(!fits(b)){style(w,{position:'fixed',left:'0',top:'0',right:'auto',bottom:'auto'});b=f.getBoundingClientRect();}"+
             "if(!fits(b))return 'FRAME_GEOMETRY_'+Math.round(b.width)+'x'+Math.round(b.height)+'_AT_'+Math.round(b.left)+'_'+Math.round(b.top)+'_VIEW_'+vw+'x'+vh;"+
             "var l=Math.max(0,b.left),t=Math.max(0,b.top),r=Math.min(vw,b.right),d=Math.min(vh,b.bottom),ix=Math.min(8,(r-l)/4),iy=Math.min(8,(d-t)/4);"+
-            "var points=[[l+ix,t+iy],[r-ix,t+iy],[l+ix,d-iy],[r-ix,d-iy],[(l+r)/2,(t+d)/2]];"+
+            "var points=[[l+ix,t+iy],[r-ix,t+iy],[l+ix,d-iy],[r-ix,d-iy],[(l+r)/2,(t+d)/2],[r-(r-l)*.10,d-(d-t)*.07],[r-(r-l)*.05,d-(d-t)*.07],[r-(r-l)*.16,d-(d-t)*.07]];"+
             "var covered=points.filter(function(q){return document.elementFromPoint(q[0],q[1])!==f;}).length;"+
             "if(focus&&covered===0&&document.activeElement!==f)f.focus({preventScroll:true});"+
             "return covered===0?'READY':'READY_WITH_OVERLAY_'+covered;}catch(e){return 'JS_ERROR';}})("+org.json.JSONObject.quote(source)+","+(player.hasFocus()&&!player.isInTouchMode())+")";
