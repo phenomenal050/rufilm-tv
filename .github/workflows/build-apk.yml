@@ -78,6 +78,11 @@ jobs:
           python3 patches/patch_webview_inspector.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_video_fullscreen_button.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_okru_extractor.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          # Native TV catalog/detail UI only. Existing Build434 Alloha capture and Media3 handoff remain below unchanged.
+          python3 patches/native_tv_ui.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_tv_catalog.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_tv_detail.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/native_tv_topbar.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
       - name: Restore universal Media3 capture and isolate legacy cross-frame injection
         run: |
           python3 patches/patch_clean_alloha_webview416.py
@@ -214,7 +219,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.app.build434' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.app.nativeui434' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
@@ -233,7 +238,7 @@ jobs:
           cp rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk "direct-release/$APK_NAME"
           cd direct-release
           sha256sum "$APK_NAME" > "$APK_NAME.sha256"
-          gh release create "v${APP_VERSION_NAME}" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV ${APP_VERSION_NAME}" --notes "Signed RuFilmTV APK. Package: tv.rufilm.app.build434. Version code: ${APP_VERSION_CODE}. Download the .apk asset directly; no ZIP extraction required. SHA-256 checksum is provided as a separate asset." --prerelease
+          gh release create "v${APP_VERSION_NAME}" ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RuFilmTV ${APP_VERSION_NAME}" --notes "Signed RuFilmTV Native UI + Build434 Media3 test APK. Package: tv.rufilm.app.nativeui434. Version code: ${APP_VERSION_CODE}. SHA-256 checksum is provided as a separate asset." --prerelease
       - name: Publish audio and decoder diagnostics Build412
         if: github.ref == 'refs/heads/experiment/media3-audio-decoders412'
         env:
