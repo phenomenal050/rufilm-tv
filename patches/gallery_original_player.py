@@ -407,7 +407,7 @@ cat('new URL(s,location.href);return u.origin===location.origin','new URL(s,base
 cat("document.querySelectorAll('a[href]')","doc.querySelectorAll('a[href]')")
 cat("document.querySelectorAll('.pagination a", "doc.querySelectorAll('.pagination a")
 cat(r'''          "return JSON.stringify({items:out.slice(0,120),pages:pg});}catch(e){return '{\\\"items\\\":[],\\\"pages\\\":[]}';}})( )";''',r'''          "return {items:out.slice(0,120),pages:pg};}" +
-          "var key=location.href,requested="+requestedGalleryPage+",size=25,wanted=requested*size+1;" +
+          "var key=location.href,requested="+requestedGalleryPage+",size=16,wanted=requested*size+1;" +
           "function number(url){try{var u=new URL(url),m=u.pathname.match(/\\/page\\/(\\d+)\\/?$/i);return m?Number(m[1]):Number(u.searchParams.get('page')||1);}catch(e){return 1;}}" +
           "function nextLink(data,base,n){var direct=data.pages.find(function(p){return Number(p.label)===n+1;});var next=direct||data.pages.find(function(p){return /^(?:›|»|next|след|вперед)/i.test(p.label);});try{if(!next)return null;var u=new URL(next.url,base);return u.origin===location.origin&&u.href!==base?u.href:null;}catch(e){return null;}}" +
           "function append(state,data){data.items.forEach(function(x){if(!state.seen[x.url]){state.seen[x.url]=true;state.items.push(x);}});}" +

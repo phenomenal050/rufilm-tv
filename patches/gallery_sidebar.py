@@ -194,7 +194,7 @@ once("                addNativeFilmPagination(pages);","""                addNat
 # Gallery 5: five larger landscape cards per row, preserving measured-width sizing.
 if s.count("galleryColumns=7;") != 3:
     raise SystemExit("Unexpected catalog column configuration")
-s=s.replace("galleryColumns=7;","galleryColumns=5;")
+s=s.replace("galleryColumns=7;","galleryColumns=4;")
 # Reduce outside gaps while preserving 16:9 and the actual measured width.
 s=s.replace("int gap=dp(3);","int gap=dp(2);")
 s=s.replace("lp.setMargins(gap,gap,gap,dp(6));","lp.setMargins(gap,gap,gap,dp(3));")
