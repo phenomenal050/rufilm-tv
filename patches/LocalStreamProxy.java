@@ -69,6 +69,33 @@ public final class LocalStreamProxy {
         return makeProxyUrl(sourceUrl);
     }
 
+    // Preserve the existing separate audio/video Media3 path with one shared session token.
+    public static synchronized String[] startPair(String videoUrl, String audioUrl,
+                                                   Map<String, String> headers) throws IOException {
+        if (videoUrl == null || audioUrl == null ||
+                !(videoUrl.startsWith("http://") || videoUrl.startsWith("https://")) ||
+                !(audioUrl.startsWith("http://") || audioUrl.startsWith("https://")))
+            throw new IOException("Unsupported dual-track media URL");
+        if (server == null || server.isClosed()) {
+            ServerSocket socket = new ServerSocket(0, 24, InetAddress.getByName("127.0.0.1"));
+            server = socket;
+            localPort = socket.getLocalPort();
+            acceptThread = new Thread(() -> acceptLoop(socket), "RuFilmTV-StreamProxy");
+            acceptThread.setDaemon(true);
+            acceptThread.start();
+        }
+        sessionToken = UUID.randomUUID().toString().replace("-", "");
+        sessionHeaders = new ConcurrentHashMap<>();
+        if (headers != null) sessionHeaders.putAll(headers);
+        sessionResourceHeaders = new ConcurrentHashMap<>();
+        sessionMediaHeaderTemplate = new ConcurrentHashMap<>();
+        sessionMediaHeaderHost = "";
+        String videoProxy = makeProxyUrl(videoUrl);
+        String audioProxy = makeProxyUrl(audioUrl);
+        Log.i(TAG, "Created shared dual-track proxy session");
+        return new String[] { videoProxy, audioProxy };
+    }
+
     // Build433 Alloha handoff: original WebView headers, exact child-resource headers,
     // and a same-host fallback for media segments whose request headers are incomplete.
     public static synchronized String startAlloha(String sourceUrl, Map<String, String> headers,
