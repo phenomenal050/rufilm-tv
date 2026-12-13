@@ -96,6 +96,11 @@ helpers = r'''
     private void resetAllohaCaptureForPage(String pageUrl) {
         allohaCurrentPageUrl = pageUrl == null ? "" : pageUrl;
         synchronized (allohaCaptureLock) {
+            allohaSelectionGeneration++;
+            allohaEpisodeSelectionPending = false;
+            allohaLaunchRequested = false;
+            allohaExpectedSeason = 0;
+            allohaExpectedEpisode = 0;
             allohaCapturedUrl = null;
             allohaCapturedReferer = null;
             allohaCapturedUserAgent = null;
@@ -594,6 +599,15 @@ p = once(p, load_anchor, load_code + load_anchor, "read Alloha intent headers")
 
 # The Alloha source stays direct; the resolver adds only headers observed on matching WebView resources.
 resolver = r'''
+    private static void removeHeaderIgnoreCase(Map<String, String> values, String wanted) {
+        if (values == null) return;
+        java.util.Iterator<Map.Entry<String, String>> it = values.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, String> entry = it.next();
+            if (entry.getKey() != null && wanted.equalsIgnoreCase(entry.getKey())) it.remove();
+        }
+    }
+
     private boolean isKnownAllohaMediaHost(String host) {
         if (host == null) return false;
         String h = host.toLowerCase(Locale.ROOT);
@@ -656,7 +670,7 @@ p = once(p,
                context.contains("userplay.live");''',
 "Alloha direct host classification")
 
-# Match the working Build433 route: authenticated loopback proxy with exact/template headers.
+# Match Build433: keep Alloha on its original signed URL and resolve headers per resource.
 p = once(p,
 '''        android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" + (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30") +
             " source=" + diagnosticUrl(sourceUrl) +
@@ -665,21 +679,31 @@ p = once(p,
         if (!useSignedProxy) return sourceUrl;''',
 '''        boolean allohaPlayback = isAllohaPlayback(sourceUrl, headers);
         android.util.Log.i("RuFilmTV-DIAG", "Media3 route=" +
-            (allohaPlayback ? "OK_LOCAL_PROXY" : (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30")) +
+            (allohaPlayback ? "DIRECT_ALLOHA" : (useSignedProxy ? "SIGNED_CDN_LOCAL_PROXY" : "DIRECT_BETA30")) +
             " source=" + diagnosticUrl(sourceUrl) +
             " refererHost=" + headerHost(headers, "Referer") +
             " originHost=" + headerHost(headers, "Origin"));
-        if (allohaPlayback) {
-            try {
-                return LocalStreamProxy.startAlloha(sourceUrl, headers, currentResourceHeaders,
-                    mediaHeaderTemplate, mediaHeaderHost);
-            } catch (Exception e) {
-                android.util.Log.e("RuFilmTV-DIAG", "Alloha LocalStreamProxy startup failed type=" +
-                    e.getClass().getName());
-            }
+        // Keep Alloha on the original signed URL. ResolvingDataSource applies the
+        // exact observed headers to each resource without changing request origin.
+        if (allohaPlayback || !useSignedProxy) return sourceUrl;''',
+"Alloha Build433 direct route")
+
+# Keep Alloha's custom authorization headers resource-specific, as in Build433.
+p = once(p,
+'''        currentUserAgent = effectiveUa;
+        currentHeaders.putAll(headers);''',
+'''        currentUserAgent = effectiveUa;
+        if (isAllohaPlayback(rawUrl, headers)) {
+            removeHeaderIgnoreCase(headers, "Accepts-Controls");
+            removeHeaderIgnoreCase(headers, "Authorizations");
         }
-        if (!useSignedProxy) return sourceUrl;''',
-"Alloha Build433 proxy route")
+        currentHeaders.putAll(headers);''',
+"remove master-only headers from Media3 defaults")
+
+p = once(p,
+'''            if (!headers.containsKey("Origin")) {''',
+'''            if (!isAllohaPlayback(rawUrl, headers) && !headers.containsKey("Origin")) {''',
+"preserve captured Alloha Origin")
 
 # Use the resolver for the initial item. Other providers retain the original data source.
 p = once(p,
@@ -738,6 +762,11 @@ p = once(p,
 '''        String ua = (userAgent == null || userAgent.isEmpty())
             ? android.webkit.WebSettings.getDefaultUserAgent(this) : userAgent;
         headers.put("User-Agent", ua);
+        if (isAllohaPlayback(url, headers)) {
+            removeHeaderIgnoreCase(headers, "Accepts-Controls");
+            removeHeaderIgnoreCase(headers, "Authorizations");
+        }
+        currentResourceHeaders.clear();
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()''',
 '''        String ua = (userAgent == null || userAgent.isEmpty())
             ? android.webkit.WebSettings.getDefaultUserAgent(this) : userAgent;
