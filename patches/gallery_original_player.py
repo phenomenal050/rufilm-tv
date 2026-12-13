@@ -66,7 +66,7 @@ once('        page.setPadding(dp(32), dp(24), dp(32), dp(28));','        page.se
 once('int usableWidth=Math.max(dp(160),sidebarContentWidth()-dp(64));','int usableWidth=Math.max(dp(160),sidebarContentWidth()-dp(32));')
 # Page changes and activity lifecycle clean up the independent WebView.
 once('                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);','                galleryReleaseOriginal();\n                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);')
-once('        galleryPauseHero();','        galleryPauseHero();\n        if(galleryOriginal!=null)galleryOriginal.onPause();')
+once('    @Override protected void onPause(){\n        galleryPauseHero();','    @Override protected void onPause(){\n        galleryPauseHero();\n        if(galleryOriginal!=null)galleryOriginal.onPause();')
 once('        galleryScheduleHero();\n        boolean returningFromNativePlayer','        galleryScheduleHero();\n        if(galleryOriginal!=null)galleryOriginal.onResume();\n        boolean returningFromNativePlayer')
 once('if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())','if(customView!=null){hideCustomView();return;}if(galleryOriginal!=null&&galleryOriginal.hasFocus()&&gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){gallerySourceButtons.getChildAt(0).requestFocus();return;}if(web!=null&&web.canGoBack())')
 methods=r'''
