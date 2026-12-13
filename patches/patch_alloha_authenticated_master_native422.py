@@ -170,5 +170,34 @@ new_resolver = """                String path = dataSpec.uri.getPath();
                 return dataSpec.buildUpon().setHttpRequestHeaders(merged).build();"""
 
 p = once(p, old_resolver, new_resolver, "robust resource header resolution")
+
+# Mirror the first Media3 HTTP response failure into the app's exportable local
+# diagnostics journal. The URL and response-header values are already reduced
+# to a safe host/format and a small allowlist by NativePlayerActivity.
+http_log = '''                        android.util.Log.e("RuFilmTV-DIAG", "Media3 HTTP " + http.responseCode +
+                            " url=" + diagnosticUrl(http.dataSpec.uri.toString()) +
+                            " responseHeaders=" + safeResponseHeaders(http.headerFields));'''
+http_log_with_journal = http_log + '''
+                        RuFilmDiagnostics.mediaHttpError(this, http.responseCode,
+                            diagnosticUrl(http.dataSpec.uri.toString()),
+                            safeResponseHeaders(http.headerFields));'''
+p = once(p, http_log, http_log_with_journal, "export Media3 HTTP failures to local diagnostics")
 player.write_text(p, encoding="utf-8")
+
+# Add a bounded, opt-in journal record for the same HTTP failure. No signed URL,
+# cookies, authorization values, query strings or response bodies are persisted.
+diagnostics = base / "RuFilmDiagnostics.java"
+d = diagnostics.read_text(encoding="utf-8")
+method_anchor = "    public static void activityOpened(Context c){record(c,\"PLAYER_ACTIVITY_OPEN\",\"\");}"
+method = """    static void mediaHttpError(Context c,int status,String target,String responseHeaders){
+        if(!isRecording(c))return;
+        record(c,"MEDIA3_HTTP_ERROR","status="+status+" target="+safe(target,100)+
+            " response="+safe(responseHeaders,180));
+    }
+"""
+if d.count(method_anchor) != 1:
+    raise SystemExit("Media3 HTTP journal method anchor missing or ambiguous")
+d = d.replace(method_anchor, method + method_anchor, 1)
+diagnostics.write_text(d, encoding="utf-8")
+print("Build434 Native: authenticated Alloha master/resource resolution retained; Media3 HTTP status now appears in the exportable local diagnostics journal.")
 print("Build379: authenticated repeated master request refreshes the selected manifest; Media3 logs safe handoff counts and resolves normalized resource paths with a master-playlist-only fallback.")
