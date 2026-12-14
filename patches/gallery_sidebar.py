@@ -210,6 +210,18 @@ once("        nativeCatalogGrid.addView(bar, lp);","""        HorizontalScrollVi
 # Keep native playback logic unchanged in this first visual validation build.
 once("                    Button item = button(label, false);\n                    item.setTextSize(13);","                    Button item = button(label, false);\n                    sidebarProviderIcon(item,provider);\n                    item.setTextSize(13);")
 once("    private int sidebarWidth(){","""    private void sidebarProviderIcon(Button b,String provider){
+        if("RUTUBE".equalsIgnoreCase(provider)){
+            try{
+                byte[] raw=android.util.Base64.decode("iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAMAAAC7IEhfAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAAASFBMVEXY2t0rOEsLGi9cZXL3EkEJHDI8S2EYFjCgFDmSmKJxFTVudoQpN0cgLkJ/iJe5vsW8wckJGzf+/v4WJDkAAAAdK0A5RlqiqbM94/lcAAAAGHRSTlP//5v//x3///////83nf////7//QD9//8kbqyiAAAA30lEQVR42q3U2xLDEBAG4BVUjm3FJt7/TRs0xUTYi/5XGfNlsRKAR+Zlu49ZZmcAUXa6kU462HZeAhLcIRGkJkVCq+DYj74kmLrrhRC9e2hAJVzUH+FlamavGZ48buaE+1rMm/1K1+EaV9aA61SEkCZAW4RMmySDf/cGpi3kRKgnasUK5PsjhsM9LMRSIaeeDPEIrSnDiZ8JG1FJEzJoVNbsuMBKH8P5sTbUfvIXAYaRoQ3D5OU+Qv5RQDb2hYa55H+kH9u3HLYDmgo7muvo1x75IqVfzeTLHh01lTiG+AEY2WWK5O3wigAAAABJRU5ErkJggg==",android.util.Base64.DEFAULT);
+                android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeByteArray(raw,0,raw.length);
+                if(bm!=null){
+                    android.graphics.drawable.BitmapDrawable icon=new android.graphics.drawable.BitmapDrawable(getResources(),bm);
+                    icon.setBounds(0,0,dp(24),dp(24));b.setCompoundDrawableTintList(null);
+                    b.setCompoundDrawables(icon,null,null,null);b.setCompoundDrawablePadding(dp(4));
+                }
+            }catch(Exception ignored){}
+            return;
+        }
         int id="VK".equalsIgnoreCase(provider)?R.drawable.rf_side_vk:
             "OK.ru".equalsIgnoreCase(provider)?R.drawable.rf_side_ok:
             "Alloha".equalsIgnoreCase(provider)?R.drawable.rf_side_alloha:
