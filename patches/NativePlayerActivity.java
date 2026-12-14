@@ -736,6 +736,8 @@ public class NativePlayerActivity extends Activity {
         vkStartupGeneration++;
         vkPlaybackConfirmed=false;
         vkFirstFrameRendered=false;
+        vkActualVideoHeight=0;
+        updateVkQualityStatus();
     }
 
     private void confirmVkPlayback() {
@@ -1073,12 +1075,17 @@ public class NativePlayerActivity extends Activity {
         return options;
     }
 
+    private int actualVkHeight() {
+        if(!vkFirstFrameRendered||player==null||playerReleased)return 0;
+        androidx.media3.common.VideoSize size=player.getVideoSize();
+        return size.height>0 ? size.height : vkActualVideoHeight;
+    }
     private void updateVkQualityStatus() {
         if (vkQualityStatus == null) return;
-        String mode = vkQualityPreference == VK_QUALITY_MAX ? "Макс." :
-            vkQualityPreference == VK_QUALITY_AUTO ? "Авто" : vkQualityPreference+"p";
-        String actual = vkActualVideoHeight > 0 ? vkActualVideoHeight+"p" : "—";
-        vkQualityStatus.setText(mode+" / "+actual+" ▾");
+        int height=actualVkHeight();
+        // The stored preference is not proof of the displayed resolution.
+        // Always put the decoder's actual height first.
+        vkQualityStatus.setText("Качество: "+(height>0?height+"p":"—")+" ▾");
     }
 
     private void logVkQualityInventory(androidx.media3.common.Tracks tracks) {
@@ -1167,20 +1174,26 @@ public class NativePlayerActivity extends Activity {
         ArrayList<Integer> values = new ArrayList<>();
         ArrayList<String> labels = new ArrayList<>();
         values.add(VK_QUALITY_MAX);
-        labels.add("Максимальное ("+options.get(0).label()+")");
+        final int renderedHeight=actualVkHeight();
+        final boolean singleTrack=options.size()==1;
+        final boolean inconsistent=singleTrack&&renderedHeight>0&&options.get(0).height!=renderedHeight;
+        labels.add("Максимальное ("+(inconsistent?renderedHeight+"p сейчас":options.get(0).label())+")");
         values.add(VK_QUALITY_AUTO);
         labels.add("Авто");
         HashSet<Integer> seen = new HashSet<>();
         for (QualityOption option : options) {
-            if (seen.add(option.height)) { values.add(option.height); labels.add(option.label()); }
+            if (seen.add(option.height)&&!inconsistent) { values.add(option.height); labels.add(option.label()); }
         }
         int checked = values.indexOf(vkQualityPreference);
-        String actual = vkActualVideoHeight > 0 ? vkActualVideoHeight+"p" : "определяется";
+        String actual = renderedHeight > 0 ? renderedHeight+"p" : "определяется";
         String title = "Качество видео · сейчас "+actual;
-        if (seen.size() == 1) title += "\nИсточник Media3: одно разрешение";
-        else if (vkQualityPreference == VK_QUALITY_MAX && options.get(0).height > vkActualVideoHeight && vkActualVideoHeight > 0)
+        if (inconsistent) title += "\nОдна дорожка; метаданные не совпадают с декодером";
+        else if (seen.size() == 1) title += "\nИсточник Media3: одно разрешение";
+        else if (vkQualityPreference == VK_QUALITY_MAX && options.get(0).height > renderedHeight && renderedHeight > 0)
             title += "\nМаксимальное доступное: "+options.get(0).label();
-        else if (checked < 0) title += "\nСохранённое качество недоступно";
+        if (checked < 0) {title += "\nСохранённое качество недоступно; Авто";checked=1;}
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_QUALITY_MENU actual="+renderedHeight+
+            " supported="+options.size()+" singleMismatch="+inconsistent);
         AlertDialog dialog = new AlertDialog.Builder(this)
             .setTitle(title)
             .setSingleChoiceItems(labels.toArray(new String[0]), checked, (d,which) -> {

@@ -1543,6 +1543,36 @@ methods = r'''
                 logNativeVkConnectionProgress("waiting",index,started);
             },interval);
         }
+        // A stalled ordinary playback request may be retried once, within
+        // the original click deadline. Do not retry partial or rejected streams.
+        timer.postDelayed(() -> {
+            if(!token.equals(nativeVkConnectToken)||web==null||
+                !java.util.Objects.equals(page,web.getUrl())||!nativeVkConnectionOpen()||
+                nativeVkHandoffStarted||nativePlayerLaunching||nativeVkActiveRetry!=0||
+                !nativeVkFrameIsolated||nativeVkSelectionToken.isEmpty()||
+                !"VK".equalsIgnoreCase(nativeSelectedProvider)) return;
+            final String selected=nativeVkSelectedEmbed;
+            final int selectedIndex=nativeVkFrameIndex;
+            if(selectedIndex<0||!isNativeVkEmbed(selected))return;
+            Uri embed=Uri.parse(selected);
+            if(embed.getFragment()!=null||
+                !java.util.Arrays.asList("oid","id").containsAll(embed.getQueryParameterNames()))return;
+            synchronized(mediaCaptureLock){
+                if(capturedOkVideoUrl!=null||capturedOkAudioUrl!=null||
+                    capturedMediaUrl!=null||!nativeVkMetadataUrl.isEmpty())return;
+            }
+            final Button loading=nativeVkPendingButton;
+            final String label=nativeVkPendingLabel;
+            if(loading==null||loading.getParent()==null)return;
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_STALLED_SELECTION_RETRY index="+selectedIndex+" remainingMs="+
+                (nativeVkConnectDeadline-android.os.SystemClock.elapsedRealtime()));
+            startNativeVkFrameReload(selectedIndex,selected,1);
+            if(!nativeVkReloadToken.isEmpty()){
+                nativeVkPendingButton=loading;
+                nativeVkPendingLabel=label;
+                setNativeVkButtonState(1);
+            }
+        },30000L);
         timer.postDelayed(() -> {
             if(!token.equals(nativeVkConnectToken)||web==null||
                 !java.util.Objects.equals(page,web.getUrl())) return;
