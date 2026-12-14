@@ -509,7 +509,7 @@ methods=r'''
                 watch.setOnClickListener(w->{
                     if(isGalleryFirstChannelPage(src)){
                         clearCapturedMediaForNativeSelection();
-                        galleryOpenOfficialProvider(src,false);
+                        galleryStartFirstChannel(src);
                     }
                 });
                 watch.setEnabled(isGalleryFirstChannelPage(src));

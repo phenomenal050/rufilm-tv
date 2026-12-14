@@ -853,7 +853,7 @@ methods = r'''
                         if ("Первый канал".equals(provider)) {
                             if(isGalleryFirstChannelPage(frameSource)) {
                                 clearCapturedMediaForNativeSelection();
-                                galleryOpenOfficialProvider(frameSource,false);
+                                galleryStartFirstChannel(frameSource);
                             }
                             return;
                         }
@@ -1531,6 +1531,108 @@ methods = r'''
     }
     // Official playback stays in its own WebView. No media URL extraction,
     // header copying, access changes or synthetic player clicks.
+
+    // Gallery 44: ordinary official page navigation; only explicitly declared
+    // public HTTPS video sources. No cookie/header copying or network interception.
+    private void galleryStartFirstChannel(String source) {
+        if(!isGalleryFirstChannelPage(source)||isFinishing()||isDestroyed()||
+            nativePlayerLaunching||galleryOfficialDialog!=null)return;
+        final android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        galleryOfficialDialog=dialog;
+        final FrameLayout area=new FrameLayout(this);
+        area.setBackgroundColor(Color.BLACK);
+        final WebView hidden=new WebView(this);
+        hidden.setFocusable(false);
+        android.webkit.WebSettings ws=hidden.getSettings();
+        ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);
+        ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);
+        ws.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        ws.setMediaPlaybackRequiresUserGesture(true);
+        ws.setSupportMultipleWindows(false);ws.setJavaScriptCanOpenWindowsAutomatically(false);
+        hidden.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,android.webkit.WebResourceRequest req){
+                return req.isForMainFrame()&&!galleryOfficialNavigationAllowed(req.getUrl().toString(),false);
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v,String url){
+                return !galleryOfficialNavigationAllowed(url,false);
+            }
+        });
+        area.addView(hidden,new FrameLayout.LayoutParams(-1,-1));
+        TextView cover=new TextView(this);
+        cover.setBackgroundColor(Color.BLACK);cover.setTextColor(Color.WHITE);
+        cover.setGravity(Gravity.CENTER);cover.setTextSize(20);
+        cover.setText("Первый канал: подключение…");
+        area.addView(cover,new FrameLayout.LayoutParams(-1,-1));
+        final android.os.Handler ui=new android.os.Handler(android.os.Looper.getMainLooper());
+        final boolean[] closed={false},iframeOpened={false};
+        final long deadline=android.os.SystemClock.uptimeMillis()+20000L;
+        final Runnable fail=()->{
+            if(closed[0])return;
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PUBLIC_SOURCE_UNAVAILABLE");
+            dialog.dismiss();
+            android.widget.Toast.makeText(MainActivity.this,"Первый канал: доступный прямой источник не найден",android.widget.Toast.LENGTH_LONG).show();
+        };
+        final Runnable poll=new Runnable(){
+            @Override public void run(){
+                if(closed[0])return;
+                if(isFinishing()||isDestroyed()){dialog.dismiss();return;}
+                if(android.os.SystemClock.uptimeMillis()>=deadline){fail.run();return;}
+                String page=hidden.getUrl();
+                if(page==null||!galleryOfficialNavigationAllowed(page,false)){ui.postDelayed(this,500L);return;}
+                hidden.evaluateJavascript("(function(){return [Array.from(document.querySelectorAll('iframe[src]')).map(function(f){return f.src;}),Array.from(document.querySelectorAll('video[src],video source[src]')).map(function(v){return v.src;})];})()",value->{
+                    if(closed[0])return;
+                    try{
+                        org.json.JSONArray data=new org.json.JSONArray(value);
+                        org.json.JSONArray frames=data.getJSONArray(0),media=data.getJSONArray(1);
+                        if(!iframeOpened[0]){
+                            java.util.LinkedHashSet<String> embeds=new java.util.LinkedHashSet<>();
+                            for(int i=0;i<frames.length();i++){
+                                String candidate=frames.optString(i);
+                                java.net.URI u=new java.net.URI(candidate);
+                                if(galleryOfficialNavigationAllowed(candidate,false)&&
+                                    "static.1tv.ru".equalsIgnoreCase(u.getHost())&&
+                                    "/eump/embeds/public_vod.html".equals(u.getPath()))embeds.add(candidate);
+                            }
+                            if(embeds.size()==1){
+                                iframeOpened[0]=true;
+                                android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PUBLIC_EMBED_FOUND");
+                                hidden.loadUrl(embeds.iterator().next());
+                                ui.postDelayed(this,900L);return;
+                            }
+                        }
+                        java.util.LinkedHashSet<String> sources=new java.util.LinkedHashSet<>();
+                        for(int i=0;i<media.length();i++){
+                            String candidate=media.optString(i);
+                            if(NativePlayerActivity.isFirstChannelPublicMedia(candidate))sources.add(candidate);
+                        }
+                        if(sources.size()==1){
+                            String candidate=sources.iterator().next();
+                            dialog.dismiss();
+                            Intent intent=new Intent(MainActivity.this,NativePlayerActivity.class);
+                            intent.putExtra(NativePlayerActivity.EXTRA_FIRST_CHANNEL_PUBLIC,true);
+                            intent.putExtra(NativePlayerActivity.EXTRA_URL,candidate);
+                            intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE,candidate.toLowerCase(java.util.Locale.ROOT).endsWith(".m3u8")?"application/x-mpegURL":"video/mp4");
+                            android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PUBLIC_HANDOFF");
+                            startActivity(intent);return;
+                        }
+                    }catch(Exception ignored){}
+                    ui.postDelayed(this,750L);
+                });
+            }
+        };
+        dialog.setContentView(area);dialog.setCancelable(true);dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnDismissListener(d->{
+            closed[0]=true;ui.removeCallbacksAndMessages(null);
+            hidden.stopLoading();hidden.onPause();area.removeView(hidden);hidden.destroy();
+            if(galleryOfficialDialog==dialog)galleryOfficialDialog=null;
+        });
+        dialog.show();
+        android.view.Window window=dialog.getWindow();
+        if(window!=null){window.setLayout(-1,-1);window.getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_HIDDEN_START");
+        hidden.loadUrl(source);ui.postDelayed(poll,600L);ui.postDelayed(fail,20000L);
+    }
 
     private boolean isGalleryOriginalTvPage(String value) {
         try {

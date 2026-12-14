@@ -42,6 +42,19 @@ import java.util.Locale;
 import java.util.Map;
 
 public class NativePlayerActivity extends Activity {
+    public static final String EXTRA_FIRST_CHANNEL_PUBLIC = "rf_first_channel_public";
+    private boolean firstChannelPublic;
+    public static boolean isFirstChannelPublicMedia(String value){
+        try{
+            java.net.URI u=new java.net.URI(value);
+            String h=u.getHost(),p=u.getPath();
+            return "https".equalsIgnoreCase(u.getScheme())&&h!=null&&
+                (h.equalsIgnoreCase("1tv.ru")||h.toLowerCase(Locale.ROOT).endsWith(".1tv.ru"))&&
+                u.getRawUserInfo()==null&&(u.getPort()==-1||u.getPort()==443)&&
+                u.getRawQuery()==null&&u.getRawFragment()==null&&p!=null&&
+                (p.toLowerCase(Locale.ROOT).endsWith(".mp4")||p.toLowerCase(Locale.ROOT).endsWith(".m3u8"));
+        }catch(Exception ignored){return false;}
+    }
     public static final String EXTRA_PEERTUBE_PUBLIC = "rf_peertube_public";
     private boolean peerTubePublic;
     public static boolean isPeerTubePublicMedia(String value,String mime){
@@ -187,6 +200,11 @@ public class NativePlayerActivity extends Activity {
             renSelectionToken = token == null ? "" : token;
         }
         String rawUrl = getIntent().getStringExtra(EXTRA_URL);
+        firstChannelPublic=getIntent().getBooleanExtra(EXTRA_FIRST_CHANNEL_PUBLIC,false);
+        if(firstChannelPublic&&!isFirstChannelPublicMedia(rawUrl)){
+            Toast.makeText(this,"Первый канал: прямой источник не подтверждён",Toast.LENGTH_LONG).show();
+            finish();return;
+        }
         peerTubePublic=getIntent().getBooleanExtra(EXTRA_PEERTUBE_PUBLIC,false);
         if(peerTubePublic&&!isPeerTubePublicMedia(rawUrl,getIntent().getStringExtra(EXTRA_MIME_TYPE))){
             Toast.makeText(this,"PeerTube: неподдерживаемый адрес потока",Toast.LENGTH_LONG).show();
@@ -198,8 +216,8 @@ public class NativePlayerActivity extends Activity {
             finish(); return;
         }
         currentMediaUrl = rawUrl;
-        String referer = (renPublicMp4||peerTubePublic) ? null : getIntent().getStringExtra(EXTRA_REFERER);
-        String userAgent = (renPublicMp4||peerTubePublic) ? null : getIntent().getStringExtra(EXTRA_USER_AGENT);
+        String referer = (renPublicMp4||peerTubePublic||firstChannelPublic) ? null : getIntent().getStringExtra(EXTRA_REFERER);
+        String userAgent = (renPublicMp4||peerTubePublic||firstChannelPublic) ? null : getIntent().getStringExtra(EXTRA_USER_AGENT);
         currentReferer = referer;
         currentUserAgent = userAgent;
         String audioHost = referer == null ? "" : Uri.parse(referer).getHost();
@@ -225,7 +243,7 @@ public class NativePlayerActivity extends Activity {
         Map<String, String> headers = new HashMap<>();
         try {
             Object supplied = getIntent().getSerializableExtra(EXTRA_HEADERS);
-            if (!renPublicMp4 && !peerTubePublic && supplied instanceof Map) headers.putAll((Map<String, String>) supplied);
+            if (!renPublicMp4 && !peerTubePublic && !firstChannelPublic && supplied instanceof Map) headers.putAll((Map<String, String>) supplied);
         } catch (Exception ignored) { }
         if (userAgent != null && !userAgent.trim().isEmpty()) headers.put("User-Agent", userAgent);
         if (referer != null && !referer.trim().isEmpty()) {
@@ -238,7 +256,7 @@ public class NativePlayerActivity extends Activity {
                 } catch (Exception ignored) { }
             }
         }
-        if (!renPublicMp4 && !peerTubePublic) try {
+        if (!renPublicMp4 && !peerTubePublic && !firstChannelPublic) try {
             String cookie = CookieManager.getInstance().getCookie(rawUrl);
             if ((headers.get("Cookie") == null || headers.get("Cookie").isEmpty()) && cookie != null && !cookie.isEmpty())
                 headers.put("Cookie", cookie);
@@ -247,12 +265,13 @@ public class NativePlayerActivity extends Activity {
         String effectiveUa = userAgent == null || userAgent.isEmpty()
             ? android.webkit.WebSettings.getDefaultUserAgent(this)
             : userAgent;
+        if(firstChannelPublic)effectiveUa="RuFilmTV/4.3.151";
         currentUserAgent = effectiveUa;
         currentHeaders.putAll(headers);
         currentHeaders.put("User-Agent", effectiveUa);
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
             .setUserAgent(effectiveUa)
-            .setAllowCrossProtocolRedirects(!renPublicMp4 && !peerTubePublic)
+            .setAllowCrossProtocolRedirects(!renPublicMp4 && !peerTubePublic && !firstChannelPublic)
             .setConnectTimeoutMs(20000)
             .setReadTimeoutMs(45000)
             .setDefaultRequestProperties(headers);
@@ -517,7 +536,7 @@ public class NativePlayerActivity extends Activity {
         // Start in the familiar play/pause control; OK toggles playback immediately.
         if (playPauseButton != null) playPauseButton.requestFocus();
 
-        String audioRawUrl = (renPublicMp4||peerTubePublic) ? null : getIntent().getStringExtra(EXTRA_AUDIO_URL);
+        String audioRawUrl = (renPublicMp4||peerTubePublic||firstChannelPublic) ? null : getIntent().getStringExtra(EXTRA_AUDIO_URL);
         if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
             if (!vkValidationToken.isEmpty()) {
                 ArrayList<String> videos = getIntent().getStringArrayListExtra(EXTRA_VK_VIDEO_VARIANTS);
@@ -553,7 +572,7 @@ public class NativePlayerActivity extends Activity {
             boolean vkManifest = adaptiveManifest && (audioHost.equals("vkvideo.ru") ||
                 audioHost.endsWith(".vkvideo.ru") || audioHost.equals("vk.com") ||
                 audioHost.endsWith(".vk.com") || audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru"));
-            String playbackUrl = (renPublicMp4||peerTubePublic) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
+            String playbackUrl = (renPublicMp4||peerTubePublic||firstChannelPublic) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
             MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
             String lower = rawUrl.toLowerCase(Locale.ROOT);
             if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);
@@ -727,7 +746,7 @@ public class NativePlayerActivity extends Activity {
         });
         if (!vkValidationToken.isEmpty()) player.setPlayWhenReady(false);
         player.prepare();
-        if (!renPublicMp4) syncHandler.postDelayed(syncRunnable, 1200L);
+        if (!renPublicMp4 && !firstChannelPublic) syncHandler.postDelayed(syncRunnable, 1200L);
         assistantHandler.post(updateTimeline);
         scheduleAssistantHide();
     }
@@ -1510,7 +1529,7 @@ public class NativePlayerActivity extends Activity {
             long position = player.getCurrentPosition();
             if (playerView != null) playerView.setPlayer(null);
             player.release(); player = null;
-            if (!renPublicMp4) {
+            if (!renPublicMp4 && !firstChannelPublic) {
                 LocalStreamProxy.invalidateSession();
                 MainActivity.syncOriginalPlayback(position, false);
             }
