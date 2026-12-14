@@ -9,7 +9,7 @@ on:
     branches: ['experiment/gallery-isolated-signing']
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -176,7 +176,9 @@ jobs:
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
           grep -F 'GALLERY_RELEASE_API' "$UPD"
-          grep -F 'releases/tags/gallery-channel' "$UPD"
+          grep -F 'rufilm-tv-updates/releases/tags/' "$UPD"
+          grep -F 'gallery-test' "$UPD"
+          grep -F 'gallery-stable' "$UPD"
           grep -F 'sameSigningCertificates(installed, candidate)' "$UPD"
           if grep -E 'STABLE_RELEASE_API|TEST_RELEASE_POINTER_URL|release-metadata/test-channel.json' "$UPD"; then echo "Old updater channel present"; exit 1; fi
           grep -F 'NATIVE_VK_CONNECT_LIMIT_MS = 60000L;' "$SRC"
@@ -260,18 +262,31 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish signed APK to private Gallery update channel
+      - name: Publish verified APK to public Gallery test channel
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GALLERY_UPDATES_TOKEN }}
         run: |
           set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::GALLERY_UPDATES_TOKEN missing. APK artifact is available; public publication skipped."
+            exit 0
+          fi
+          REPO="phenomenal050/rufilm-tv-updates"
+          TAG="gallery-test"
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           NAME="RuFilmTV-Gallery-$APP_VERSION_NAME.apk"
+          test "${APP_VERSION_NAME##*.}" = "$APP_VERSION_CODE"
           cp "$APK" "$RUNNER_TEMP/$NAME"
-          if ! gh release view gallery-channel >/dev/null 2>&1; then
-            gh release create gallery-channel --target "$GITHUB_SHA" --prerelease --title "RuFilmTV Gallery — канал обновлений" --notes "Только Gallery. Отдельная подпись и applicationId. Установка с подтверждением Android."
+          DIGEST="sha256:$(sha256sum "$APK" | cut -d' ' -f1)"
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" --target main --prerelease --title "RuFilmTV Gallery — тестовые сборки" --notes "Тестовые сборки Gallery. Установка только после проверки подписи."
           fi
-          test "$(gh release view gallery-channel --json isPrerelease --jq .isPrerelease)" = true
-          test "$(gh release view gallery-channel --json isDraft --jq .isDraft)" = false
-          gh release upload gallery-channel "$RUNNER_TEMP/$NAME"
-          gh release view gallery-channel --json assets --jq '.assets[] | .name'
+          test "$(gh release view "$TAG" --repo "$REPO" --json isPrerelease --jq .isPrerelease)" = true
+          test "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)" = false
+          EXISTING="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')"
+          if [[ -n "$EXISTING" ]]; then
+            test "$EXISTING" = "$DIGEST"
+          else
+            gh release upload "$TAG" "$RUNNER_TEMP/$NAME" --repo "$REPO"
+          fi
+          test "$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')" = "$DIGEST"

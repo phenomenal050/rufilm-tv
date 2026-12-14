@@ -34,7 +34,7 @@ import java.util.concurrent.Executors;
 
 public final class AppUpdateManager {
     private static final String GALLERY_RELEASE_API =
-        "https://api.github.com/repos/phenomenal050/rufilm-tv/releases/tags/gallery-channel";
+        "https://api.github.com/repos/phenomenal050/rufilm-tv-updates/releases/tags/";
     private static final String USER_AGENT = "RuFilmTV-Gallery-Updater";
     private static final int REQUEST_UNKNOWN_SOURCES = 7421;
     private static final int REQUEST_INSTALL = 7422;
@@ -60,7 +60,6 @@ public final class AppUpdateManager {
         long size;
         long versionCode;
         String versionName;
-        String token;
     }
     private static final class ReleaseInfo {
         String name;
@@ -70,43 +69,59 @@ public final class AppUpdateManager {
         boolean prerelease;
     }
 
+    private static int dp(Activity a,int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
+    private static int appearance(Activity a){return a.getSharedPreferences("rufilm_tv_settings",Activity.MODE_PRIVATE).getInt("launcher_appearance",0);}
+    private static int accent(Activity a){switch(appearance(a)){case 1:return 0xffdcb866;case 2:return 0xffc5cdd8;case 3:return 0xffee3658;default:return 0xff12d6cb;}}
+    private static android.graphics.drawable.GradientDrawable surface(Activity a,boolean focus){
+        int panel=0xff122a2c;
+        switch(appearance(a)){case 1:panel=0xff29251e;break;case 2:panel=0xff272e35;break;case 3:panel=0xff301923;break;}
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{panel,0xff101418});
+        d.setCornerRadius(dp(a,12));d.setStroke(dp(a,focus?2:1),focus?accent(a):0xff526068);return d;
+    }
+    private static android.widget.Button channelButton(Activity a,String title){
+        android.widget.Button b=new android.widget.Button(a);b.setText(title);b.setTextSize(16);b.setAllCaps(false);
+        b.setTextColor(android.graphics.Color.WHITE);b.setBackgroundTintList(null);
+        android.graphics.drawable.StateListDrawable d=new android.graphics.drawable.StateListDrawable();
+        d.addState(new int[]{android.R.attr.state_focused},surface(a,true));d.addState(new int[]{android.R.attr.state_pressed},surface(a,true));d.addState(new int[]{},surface(a,false));
+        b.setBackground(d);b.setFocusable(true);b.setFocusableInTouchMode(true);return b;
+    }
     public static void check(Activity activity) {
-        if (!isAlive(activity) || !"tv.rufilm.gallery.test".equals(activity.getPackageName())) return;
-        android.widget.EditText input=new android.widget.EditText(activity);
-        input.setSingleLine(true);
-        input.setSaveEnabled(false);
-        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint("GitHub fine-grained token");
-        new AlertDialog.Builder(activity)
-            .setTitle("Обновления Gallery")
-            .setMessage("Репозиторий закрытый. Введите личный токен GitHub с доступом только на чтение Contents к rufilm-tv. Токен не сохраняется, не выводится в журналы и не передаётся другим сайтам.")
-            .setView(input)
-            .setPositiveButton("Проверить",(dialog,which)->{
-                String token=input.getText().toString().trim();
-                input.setText("");
-                if(token.isEmpty()){showError(activity,"Обновления Gallery","Требуется авторизация GitHub.");return;}
-                checkGallery(activity,token);
-            }).setNegativeButton("Отмена",(d,i)->input.setText("")).show();
+        if(!isAlive(activity)||!"tv.rufilm.gallery.test".equals(activity.getPackageName()))return;
+        android.widget.LinearLayout root=new android.widget.LinearLayout(activity);root.setOrientation(1);root.setPadding(dp(activity,22),dp(activity,18),dp(activity,22),dp(activity,16));
+        android.widget.TextView heading=new android.widget.TextView(activity);
+        heading.setText("RUFILM TV · GALLERY");heading.setTextColor(accent(activity));heading.setTextSize(20);root.addView(heading);
+        android.widget.TextView sub=new android.widget.TextView(activity);String current="";
+        try{current=getInstalledPackage(activity).versionName;}catch(Exception ignored){}
+        sub.setText("Обновления\nУстановлено: "+current);sub.setTextColor(0xffd3d7dc);sub.setTextSize(15);sub.setPadding(0,dp(activity,12),0,dp(activity,12));root.addView(sub);
+        android.widget.Button stable=channelButton(activity,"Стабильные обновления"),test=channelButton(activity,"Тестовые сборки");
+        android.widget.LinearLayout row=new android.widget.LinearLayout(activity);
+        for(android.widget.Button button:new android.widget.Button[]{stable,test}){
+            android.widget.LinearLayout.LayoutParams lp=new android.widget.LinearLayout.LayoutParams(0,dp(activity,64),1);
+            lp.setMargins(dp(activity,4),dp(activity,4),dp(activity,4),dp(activity,4));row.addView(button,lp);
+        }
+        root.addView(row);
+        AlertDialog d=new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert).setView(root).setNegativeButton("Закрыть",null).create();
+        stable.setOnClickListener(v->{d.dismiss();checkGallery(activity,false);});test.setOnClickListener(v->{d.dismiss();checkGallery(activity,true);});
+        d.show();if(d.getWindow()!=null)d.getWindow().setBackgroundDrawable(surface(activity,false));d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(accent(activity));stable.requestFocus();
     }
 
-    private static void checkGallery(Activity activity,String token) {
+    private static void checkGallery(Activity activity,boolean test) {
         if (!isAlive(activity)) return;
         ProgressDialog progress = new ProgressDialog(activity);
         progress.setTitle("RuFilmTV Gallery");
-        progress.setMessage("Проверяем обновления Gallery…");
+        progress.setMessage(test?"Проверяем тестовые сборки Gallery…":"Проверяем стабильные обновления Gallery…");
         progress.setIndeterminate(true);
         progress.setCancelable(false);
         progress.show();
         EXECUTOR.execute(() -> {
             try {
-                ReleaseInfo release=fetchGalleryRelease(token);
+                ReleaseInfo release=fetchGalleryRelease(test);
                 PackageInfo installed=getInstalledPackage(activity);
                 activity.runOnUiThread(() -> {
                     if (!isAlive(activity)) return;
                     progress.dismiss();
                     if(release.apk.versionCode<=versionCode(installed)){
-                        release.apk.token=null;
-                        new AlertDialog.Builder(activity).setTitle("Обновлений нет")
+                        new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert).setTitle("Обновлений нет")
                             .setMessage("Установлена актуальная Gallery: "+installed.versionName)
                             .setPositiveButton("OK",null).show();
                     }else showReleaseDialog(activity,release,installed);
@@ -121,16 +136,18 @@ public final class AppUpdateManager {
         });
     }
 
-    private static ReleaseInfo fetchGalleryRelease(String token) throws Exception {
-        HttpURLConnection c=openGalleryConnection(GALLERY_RELEASE_API,token,"application/vnd.github+json");
+    private static ReleaseInfo fetchGalleryRelease(boolean test) throws Exception {
+        String channel=test?"gallery-test":"gallery-stable";
+        HttpURLConnection c=openGalleryConnection(GALLERY_RELEASE_API+channel,"application/vnd.github+json");
         try{
             int status=c.getResponseCode();
-            if(status!=200)throw new java.io.IOException("GitHub HTTP "+status+". Проверьте доступ к закрытому репозиторию и наличие релиза Gallery.");
+            if(status==404)throw new java.io.IOException("В выбранном канале Gallery пока нет опубликованных сборок.");
+            if(status!=200)throw new java.io.IOException("GitHub HTTP "+status);
             JSONObject json=new JSONObject(readText(c.getInputStream(),2*1024*1024));
-            if(!"gallery-channel".equals(json.optString("tag_name"))||!json.optBoolean("prerelease")||json.optBoolean("draft"))
+            if(!channel.equals(json.optString("tag_name"))||json.optBoolean("prerelease")!=test||json.optBoolean("draft"))
                 throw new java.io.IOException("Это не канал Gallery.");
             ReleaseInfo release=new ReleaseInfo();
-            release.prerelease=true;
+            release.prerelease=test;
             release.body=json.optString("body","").trim();
             JSONArray assets=json.optJSONArray("assets");
             if(assets==null)throw new java.io.IOException("Нет списка APK Gallery.");
@@ -141,16 +158,16 @@ public final class AppUpdateManager {
                 java.util.regex.Matcher match=java.util.regex.Pattern.compile("^RuFilmTV-Gallery-([0-9]+\\.[0-9]+\\.[0-9]+-gallery\\.([0-9]+))\\.apk$").matcher(name);
                 if(!match.matches())continue;
                 long code=Long.parseLong(match.group(2));
-                String url=item.optString("url","");
+                String url=item.optString("browser_download_url","");
                 long size=item.optLong("size",0L);
                 String digest=item.optString("digest","");
-                if(!url.matches("https://api\\.github\\.com/repos/phenomenal050/rufilm-tv/releases/assets/[0-9]+")||
+                if(!url.equals("https://github.com/phenomenal050/rufilm-tv-updates/releases/download/"+channel+"/"+name)||
                    size<=0||size>MAX_APK_BYTES||!digest.matches("(?i)sha256:[0-9a-f]{64}")||
                    !"uploaded".equals(item.optString("state")))continue;
                 if(release.apk!=null&&code<=release.apk.versionCode)continue;
                 AssetInfo asset=new AssetInfo();
                 asset.name=name;asset.versionName=match.group(1);asset.versionCode=code;
-                asset.url=url;asset.size=size;asset.digest=digest.substring(7);asset.token=token;
+                asset.url=url;asset.size=size;asset.digest=digest.substring(7);
                 release.apk=asset;
             }
             if(release.apk==null)throw new java.io.IOException("В канале нет проверяемых APK Gallery.");
@@ -160,19 +177,19 @@ public final class AppUpdateManager {
         }finally{c.disconnect();}
     }
 
-    // Authenticate only to this repository's GitHub API. Never forward the
-    // credential to signed asset redirects or any third-party origin.
-    private static HttpURLConnection openGalleryConnection(String address,String token,String accept) throws Exception {
+    // Public HTTPS with restricted redirect destinations.
+    private static HttpURLConnection openGalleryConnection(String address,String accept) throws Exception {
         URL url=new URL(address);
         for(int redirects=0;redirects<6;redirects++){
             String host=url.getHost(),path=url.getPath();
             boolean api="api.github.com".equalsIgnoreCase(host)&&
-                path.startsWith("/repos/phenomenal050/rufilm-tv/releases/");
+                path.startsWith("/repos/phenomenal050/rufilm-tv-updates/releases/tags/");
+            boolean download="github.com".equalsIgnoreCase(host)&&path.startsWith("/phenomenal050/rufilm-tv-updates/releases/download/");
             boolean cdn="release-assets.githubusercontent.com".equalsIgnoreCase(host)||
                 "objects.githubusercontent.com".equalsIgnoreCase(host)||
                 "github-releases.githubusercontent.com".equalsIgnoreCase(host);
             if(!"https".equalsIgnoreCase(url.getProtocol())||url.getUserInfo()!=null||
-                (url.getPort()!=-1&&url.getPort()!=443)||(!api&&!cdn))
+                (url.getPort()!=-1&&url.getPort()!=443)||(!api&&!download&&!cdn))
                 throw new java.io.IOException("Недопустимый адрес обновления.");
             HttpURLConnection c=(HttpURLConnection)url.openConnection();
             c.setInstanceFollowRedirects(false);
@@ -180,7 +197,6 @@ public final class AppUpdateManager {
             c.setRequestProperty("User-Agent",USER_AGENT);
             c.setRequestProperty("Accept",accept);
             c.setRequestProperty("Cache-Control","no-cache");
-            if(api)c.setRequestProperty("Authorization","Bearer "+token);
             int status=c.getResponseCode();
             if(status==301||status==302||status==303||status==307||status==308){
                 String location=c.getHeaderField("Location");c.disconnect();
@@ -217,12 +233,12 @@ public final class AppUpdateManager {
             notes + "\n\n" +
             "После загрузки приложение проверит applicationId, versionCode/versionName, SHA-256 и сертификат подписи. Затем откроется штатный установщик Android с подтверждением.";
         String dialogTitle = release.prerelease ? "Тестовая сборка: " + releaseTitle : releaseTitle;
-        new AlertDialog.Builder(activity)
+        new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(dialogTitle.isEmpty() ? "Доступен GitHub Release" : dialogTitle)
             .setMessage(message)
             .setPositiveButton("Скачать и установить", (dialog, which) ->
                 downloadVerifyAndInstall(activity, release))
-            .setNegativeButton("Позже", (dialog,which)->release.apk.token=null)
+            .setNegativeButton("Позже", null)
             .show();
     }
 
@@ -290,13 +306,12 @@ public final class AppUpdateManager {
 
     private static void downloadAsset(AssetInfo asset, File destination,
                                       ProgressDialog progress, Activity activity) throws Exception {
-        HttpURLConnection connection = openGalleryConnection(asset.url,asset.token,"application/octet-stream");
-        asset.token=null;
+        HttpURLConnection connection = openGalleryConnection(asset.url,"application/octet-stream");
         try {
             int status = connection.getResponseCode();
             if (status != 200) throw new java.io.IOException("Не удалось скачать APK: HTTP " + status);
             long expected = connection.getContentLength();
-            if (expected > MAX_APK_BYTES) throw new java.io.IOException("APK превышает допустимый размер.");
+            if(expected>MAX_APK_BYTES||(expected>0&&expected!=asset.size))throw new java.io.IOException("Размер APK не совпадает с метаданными.");
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             try (InputStream input = connection.getInputStream();
                  FileOutputStream output = new FileOutputStream(destination)) {
@@ -316,6 +331,7 @@ public final class AppUpdateManager {
                     }
                 }
                 output.flush();
+                if(total!=asset.size)throw new java.io.IOException("Загружен неполный APK.");
             }
             String actual = toHex(digest.digest());
             if (!actual.equalsIgnoreCase(asset.digest))
@@ -390,7 +406,7 @@ public final class AppUpdateManager {
             "Новая версия: " + candidateName + " (versionCode " + candidateCode + ")\n\n" +
             "SHA-256 APK проверен. applicationId и сертификат подписи совпадают. " + comparison + "\n\n" +
             "Далее откроется штатный установщик Android, который отдельно запросит подтверждение.";
-        new AlertDialog.Builder(activity)
+        new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Обновление проверено")
             .setMessage(message)
             .setPositiveButton("Открыть установщик", (dialog, which) -> {
@@ -451,7 +467,7 @@ public final class AppUpdateManager {
     }
 
     private static void showError(Activity activity, String title, String message) {
-        new AlertDialog.Builder(activity)
+        new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(title)
             .setMessage(message)
             .setPositiveButton("Закрыть", null)

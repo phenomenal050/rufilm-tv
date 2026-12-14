@@ -258,7 +258,7 @@ methods=r'''
     private void galleryRenderEpisodeTiles(java.util.ArrayList<Button> items,int page,TextView state){
         if(galleryEpisodePanel==null)return;
         galleryEpisodePanel.removeAllViews();galleryEpisodePanel.setVisibility(View.VISIBLE);
-        int count=items.size(),size=24,pages=Math.max(1,(count+size-1)/size),current=Math.max(0,Math.min(page,pages-1));
+        int count=items.size(),size=12,pages=Math.max(1,(count+size-1)/size),current=Math.max(0,Math.min(page,pages-1));
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(2),dp(16),dp(2),dp(6));
         head.addView(text(count<=1?"Воспроизведение":"Серии",20,Color.WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
         if(pages>1){
@@ -270,15 +270,15 @@ methods=r'''
         }
         galleryEpisodePanel.addView(head,new LinearLayout.LayoutParams(-1,-2));
         if(count==0){galleryEpisodePanel.addView(text("Нет доступных серий",14,muted,false));return;}
-        int columns=count==1?1:Math.min(6,Math.max(2,(galleryEpisodePanel.getWidth()>0?galleryEpisodePanel.getWidth():Math.round(sidebarContentWidth()*.60f))/dp(74)));
+        int columns=count==1?1:Math.min(5,Math.max(1,(galleryEpisodePanel.getWidth()>0?galleryEpisodePanel.getWidth():Math.round(sidebarContentWidth()*.60f))/dp(96)));
         LinearLayout row=null;
         for(int i=current*size;i<Math.min(count,(current+1)*size);i++){
             if((i-current*size)%columns==0){row=new LinearLayout(this);row.setClipChildren(false);galleryEpisodePanel.addView(row,new LinearLayout.LayoutParams(-1,-2));}
             Button item=items.get(i);
             if(item.getParent() instanceof ViewGroup)((ViewGroup)item.getParent()).removeView(item);
             item.setMinWidth(0);item.setMinimumWidth(0);item.setMinHeight(0);item.setMinimumHeight(0);
-            item.setTextSize(15);item.setGravity(Gravity.CENTER);item.setSingleLine(false);item.setMaxLines(2);item.setPadding(dp(4),dp(2),dp(4),dp(2));
-            LinearLayout.LayoutParams lp=count==1?new LinearLayout.LayoutParams(dp(180),dp(48)):new LinearLayout.LayoutParams(0,dp(49),1);
+            item.setTextSize(19.5f);item.setGravity(Gravity.CENTER);item.setSingleLine(false);item.setMaxLines(2);item.setPadding(dp(4),dp(2),dp(4),dp(2));
+            LinearLayout.LayoutParams lp=count==1?new LinearLayout.LayoutParams(dp(234),dp(62)):new LinearLayout.LayoutParams(0,dp(64),1);
             lp.setMargins(dp(3),dp(4),dp(3),dp(4));row.addView(item,lp);
             if(i==Math.min(count,(current+1)*size)-1&&count>1)for(int j=(i-current*size)%columns+1;j<columns;j++){View spacer=new View(this);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,1,1);sp.setMargins(dp(3),0,dp(3),0);row.addView(spacer,sp);}
         }
