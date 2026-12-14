@@ -768,6 +768,9 @@ public class NativePlayerActivity extends Activity {
         MainActivity.reportNativeVkButtonState(vkValidationToken,false);
         if (player!=null && !playerReleased) { player.pause(); player.stop(); }
         android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_FAILURE_SHOWN frame="+vkFirstFrameRendered+" audio="+vkAudioAdvancing);
+        if(MainActivity.requestGalleryVkOfficialFallback(vkValidationToken)){
+            finish();return;
+        }
         new AlertDialog.Builder(this)
             .setTitle("Не удалось воспроизвести VK")
             .setMessage(detail+"\n\nПоток не подтвердил корректное воспроизведение. Вернитесь к выбору серии.")

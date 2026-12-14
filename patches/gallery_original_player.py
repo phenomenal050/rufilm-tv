@@ -153,7 +153,7 @@ once('            loadNativePlayerFrameButtons(page);','            loadNativePl
 once('        info.addView(text(title, 25, Color.WHITE, true), new LinearLayout.LayoutParams(-1, -2));','        info.addView(text(title, 20, Color.WHITE, true), new LinearLayout.LayoutParams(-1, -2));')
 # Page changes and activity lifecycle clean up the independent WebView.
 once('                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);','                galleryReleaseOriginal();\n                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);')
-once('    @Override protected void onPause(){\n        galleryPauseHero();','    @Override protected void onPause(){\n        galleryPauseHero();\n        if(galleryOriginal!=null)galleryOriginal.onPause();')
+once('    @Override protected void onPause(){\n        galleryPauseHero();','    @Override protected void onPause(){\n        galleryPauseHero();\n        if(galleryOfficialDialog!=null)galleryOfficialDialog.dismiss();\n        if(galleryOriginal!=null)galleryOriginal.onPause();')
 once('        galleryScheduleHero();\n        boolean returningFromNativePlayer','        galleryScheduleHero();\n        if(galleryOriginal!=null)galleryOriginal.onResume();\n        boolean returningFromNativePlayer')
 once('if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())','if(customView!=null){hideCustomView();return;}if(galleryOriginal!=null&&nativeFilmDetailLayer!=null&&nativeFilmDetailLayer.getVisibility()==View.VISIBLE&&web!=null&&web.canGoBack()){web.goBack();return;}if(web!=null&&web.canGoBack())')
 # Alloha fullscreen owns a separate display surface without reloading its document.
@@ -440,6 +440,18 @@ methods=r'''
             String label="VK".equals(provider)?"VK Видео":("ВГТРК".equals(provider)?"Россия 1":("NTV".equals(provider)?"НТВ":provider));
             Button badge=button(label,false);
             sidebarProviderIcon(badge,provider);
+            if("Первый канал".equals(provider)){
+                try{
+                    byte[] bytes=android.util.Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAGAAAAA0CAMAAABCWc3rAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAAAYFBMVEUaodc1oboQp99Tpqv/AAAEsO9/f3////85f7ljY7H//wAA//9Vqv8AAP8/f38HsOx/f/+/fz8AAAAAre0As/QLqeQGq+gEq+oIquYOqOMPqOMTptwTqNkUpt0tmNEmqddvoa8AAAAAIHRSTlMXB2MIAdYCAQQDAQEDAQSlAgQA/P5vsM6PTzAsFE8MDMauFP8AAAPxSURBVHjatZfZdts6DEUpeUrS3qEkAXDQ8P9/WYCSEoKWna5U4YOWJ2FTOMABbeyfLNOP9ovLfP6TKQXy8bsAA0d33jvzLYBpie6dR3s8YM7L3mV5OBrQpY/oHN+lQwEvKroAaDgOcEqgowvg6xI0gOtO9L+ToAa87UeXlQ4ALNF3w3uaqxsCBjNVEQBzyBZiQAy5XCAOLSDrvTcgH+odcU31ufqAHHCfI/BdBHIn8M1hqgAZUNeMdxhqgvKJmSUPCsA/jhb4Dh9QelJeEaDZAKbesLxE4CeugconGABUa0IgTjVybMd5kG85CKMoroBYh+fokr8bqS64KYADVz+BJCeWbcJgUkomMkcS5qYFsGVjiz6wauahBAwgBbgGTnzkbVaZfMsjPwWCfGBu8mwSnSCtteRMVCJHDQhYA+YeBRC8ksoE3hc53q8ZSt5LdJtKLXHfhocS2EEyXQFOhgQg21TdApImfnbZLEc/Lx/6pW/flATaJwxnSGmQSpnh3cwATh0zTR/y9V2vJW5Ozj/0CYO8jRoAfgW0hlUKV3mRKXE9vYCSIOsRB6gBuAHgpAFwB4hb0eATq57GRpUNoPu7qMWfzUY/U+lbozIU9G3nUToqxdhHvsSYqMjLjdWePK78TQ8V4GeRlvsju0c+saW2mA6iXMrbFwYEbH+J/G2oAHkrGi1BY9UTbaYD8koU8eEXBwO63wpQDYhrkTYS/GwATsK64ppyKW+NRTe6e0B0NWDtrjQ9k0DMzrlRfH/8Ty4oUo6WCO6SidT7SoNpkYDm6J9JMInv35pMM4Cz1vzUiOtHU3fkIoH2ifY8IdYStJQi7+KpakWWwFVluvpEPD/xibW6x5MC9G7cAXTkosOq0RZXdUN6fp4oANXJrPYoE60BgC+ymLo6RAKrJUg7AAzpbmRmagCjFDOdqlPFvk/MOwDAdmSO3EQaEGXCyWg1WgKX5ucSMGBnZI56ovEQkHz0UJ2LzqsE0ycSMGBnZI7LRHvtpm7uhhxCMZDpWgHmRYJPfKIAMKiROeI60TyEC11K7HKyAHWye+AT0w5Aj8yXj5EpBlJic31up5Z3wNpd+alVPxiZkiLazKkvJzyCQZ9NX1efOMenVl3OC0BUAyIR7zZcLqG/ECFfMA6mPfzmbcfPfYLXP/9OXfejdr+u605WLvLqderOe6frtbui1UV6s3+9TCUBF+lw1P+OBtDRWqTRH/S/owEsByHe8acSfBGwdlee3iXw3u8V6VcBi0/Q/+n9TwKFaOxhgHVahnIYK8f41NmDlvmwalcanrc+2AOX2SSQ03HHo+TQ6BsAl7zYH2d7+DLLDEFI9nuWAHIc7Let3/RpbndyXFOEAAAAAElFTkSuQmCC",android.util.Base64.DEFAULT);
+                    android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+                    if(bitmap!=null){
+                        android.graphics.drawable.BitmapDrawable logo=new android.graphics.drawable.BitmapDrawable(getResources(),bitmap);
+                        logo.setBounds(0,0,dp(55),dp(30));
+                        badge.setText("");badge.setCompoundDrawables(logo,null,null,null);
+                        badge.setGravity(Gravity.CENTER);
+                    }
+                }catch(Exception ignored){}
+            }
             badge.setTextSize(14);badge.setMinWidth(dp(88));badge.setTag(provider);badge.setId(View.generateViewId());
             badge.setContentDescription(label);
             badge.setFocusable(multiple);badge.setFocusableInTouchMode(multiple);

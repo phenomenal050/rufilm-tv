@@ -581,6 +581,7 @@ methods = r'''
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',episodeCaption:(p==='VK'||p==='OK.ru'||p==='ВГТРК')?vkEpisodeCaption(f):'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
+          "var externalSeen={};Array.from(root.querySelectorAll('a[href]')).forEach(function(link){try{var u=new URL(link.href,location.href),r=link.getBoundingClientRect();if(u.protocol!=='https:'||!['1tv.ru','www.1tv.ru'].includes(u.hostname)||u.pathname==='/'||u.username||u.password||(u.port&&u.port!=='443')||r.width<8||r.height<8||(!link.querySelector('img')&&!/смотреть|видео/i.test(link.textContent||''))||externalSeen[u.href])return;externalSeen[u.href]=true;a.push({index:100000+a.length,provider:'Первый канал',src:u.href,host:u.hostname,alloha:false});}catch(e){}});" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         scanView.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (web != scanView || !java.util.Objects.equals(scanPage, scanView.getUrl()) ||
@@ -849,6 +850,13 @@ methods = r'''
                         buttons.addView(item, bp);
                     }
                     item.setOnClickListener(v -> {
+                        if ("Первый канал".equals(provider)) {
+                            if(isGalleryFirstChannelPage(frameSource)) {
+                                clearCapturedMediaForNativeSelection();
+                                galleryOpenOfficialProvider(frameSource,false);
+                            }
+                            return;
+                        }
                         if ("РЕН ТВ".equals(provider)) {
                             showNativeRenOfficialEmbed(frameSource, item, label);
                             return;
@@ -1497,6 +1505,156 @@ methods = r'''
     private int nativeVkExitQueuedRetry = 0;
     private int nativeVkActiveRetry = 0;
     private boolean nativeVkRetryAfterPlayerExit = false;
+
+    private android.app.Dialog galleryOfficialDialog;
+    private String galleryVkFallbackAfterExit="";
+    private boolean isGalleryFirstChannelPage(String value) {
+        try {
+            java.net.URI u=new java.net.URI(value);
+            String h=u.getHost();
+            return "https".equalsIgnoreCase(u.getScheme())&&
+                ("1tv.ru".equalsIgnoreCase(h)||"www.1tv.ru".equalsIgnoreCase(h))&&
+                u.getRawUserInfo()==null&&(u.getPort()==-1||u.getPort()==443)&&
+                u.getRawPath()!=null&&u.getRawPath().length()>1;
+        }catch(Exception ignored){return false;}
+    }
+    private boolean galleryOfficialNavigationAllowed(String value,boolean vk) {
+        try {
+            java.net.URI u=new java.net.URI(value);
+            if(!"https".equalsIgnoreCase(u.getScheme())||u.getRawUserInfo()!=null||
+                (u.getPort()!=-1&&u.getPort()!=443)||u.getHost()==null)return false;
+            String h=u.getHost().toLowerCase(java.util.Locale.ROOT);
+            return vk ? ("vk.ru".equals(h)||"www.vk.ru".equals(h)||"vk.com".equals(h)||
+                "www.vk.com".equals(h)||"vkvideo.ru".equals(h)||"www.vkvideo.ru".equals(h)) :
+                ("1tv.ru".equals(h)||"www.1tv.ru".equals(h)||"static.1tv.ru".equals(h));
+        }catch(Exception ignored){return false;}
+    }
+    // Official playback stays in its own WebView. No media URL extraction,
+    // header copying, access changes or synthetic player clicks.
+    private void galleryOpenOfficialProvider(String source,boolean vk) {
+        if(isFinishing()||isDestroyed()||galleryOfficialDialog!=null||
+            !galleryOfficialNavigationAllowed(source,vk)||
+            !(vk?isNativeVkEmbed(source):isGalleryFirstChannelPage(source)))return;
+        final android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        galleryOfficialDialog=dialog;
+        final FrameLayout area=new FrameLayout(this);
+        area.setBackgroundColor(Color.BLACK);
+        final WebView official=new WebView(this);
+        official.setBackgroundColor(Color.BLACK);
+        official.setAlpha(vk?0f:1f);
+        official.setFocusable(!vk);official.setFocusableInTouchMode(!vk);
+        android.webkit.WebSettings settings=official.getSettings();
+        settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(!vk);
+        settings.setSupportMultipleWindows(false);settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        official.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view,android.webkit.WebResourceRequest req){
+                return req.isForMainFrame()&&!galleryOfficialNavigationAllowed(req.getUrl().toString(),vk);
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view,String target){
+                return !galleryOfficialNavigationAllowed(target,vk);
+            }
+        });
+        area.addView(official,new FrameLayout.LayoutParams(-1,-1));
+        final LinearLayout cover=new LinearLayout(this);
+        cover.setOrientation(LinearLayout.VERTICAL);cover.setGravity(Gravity.CENTER);
+        cover.setBackgroundColor(Color.BLACK);cover.setClickable(true);
+        final android.widget.ProgressBar progress=new android.widget.ProgressBar(this);
+        cover.addView(progress,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        final TextView status=text("Подключение официального VK Видео…",18,Color.WHITE,true);
+        status.setGravity(Gravity.CENTER);status.setPadding(dp(16),dp(16),dp(16),dp(16));
+        cover.addView(status,new LinearLayout.LayoutParams(-1,-2));
+        final Button manual=new Button(this);manual.setText("Открыть официальный плеер");
+        manual.setVisibility(View.GONE);cover.addView(manual,new LinearLayout.LayoutParams(-2,-2));
+        final Button close=new Button(this);close.setText("К сериям");
+        cover.addView(close,new LinearLayout.LayoutParams(-2,-2));
+        close.setOnClickListener(w->dialog.dismiss());
+        area.addView(cover,new FrameLayout.LayoutParams(-1,-1));
+        cover.setVisibility(vk?View.VISIBLE:View.GONE);
+        final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
+        final boolean[] finished={false},revealed={!vk},expired={false};
+        final long began=android.os.SystemClock.elapsedRealtime();
+        final Runnable reveal=()->{
+            if(finished[0]||!dialog.isShowing()||revealed[0]||expired[0])return;
+            revealed[0]=true;
+            official.setAlpha(1f);cover.setVisibility(View.GONE);
+            official.setFocusable(true);official.setFocusableInTouchMode(true);official.requestFocus();
+            setNativeVkButtonState(2);
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_VK_OFFICIAL_VISIBLE");
+        };
+        manual.setOnClickListener(w->{
+            if(finished[0])return;
+            revealed[0]=true;
+            official.onResume();official.setAlpha(1f);cover.setVisibility(View.GONE);
+            official.setFocusable(true);official.setFocusableInTouchMode(true);
+            official.loadUrl(source);official.requestFocus();
+        });
+        final Runnable sample=new Runnable(){
+            @Override public void run(){
+                if(finished[0]||revealed[0]||expired[0]||!dialog.isShowing())return;
+                if(android.os.SystemClock.elapsedRealtime()-began>=30000L){
+                    expired[0]=true;
+                    official.stopLoading();official.onPause();official.loadUrl("about:blank");
+                    progress.setVisibility(View.GONE);
+                    status.setText("VK: готовность видео не подтверждена. Можно открыть официальный плеер.");
+                    manual.setVisibility(View.VISIBLE);manual.requestFocus();
+                    setNativeVkButtonState(3);
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_VK_OFFICIAL_TIMEOUT");
+                    return;
+                }
+                if(!galleryOfficialNavigationAllowed(official.getUrl(),true)){
+                    timer.postDelayed(this,500L);return;
+                }
+                // Observe only the official top-level HTML video state.
+                // If the provider embeds another origin or requires a gesture,
+                // readiness remains unconfirmed and manual playback is offered.
+                official.evaluateJavascript("(function(){var v=document.querySelector('video');return !!(v&&!v.paused&&!v.ended&&!v.error&&v.readyState>=2&&v.videoWidth>0&&v.currentTime>0.25);})()",result->{
+                    if(finished[0]||revealed[0]||expired[0])return;
+                    if("true".equals(result)){
+                        official.postVisualStateCallback(1L,new WebView.VisualStateCallback(){
+                            @Override public void onComplete(long id){reveal.run();}
+                        });
+                    }
+                    timer.postDelayed(this,500L);
+                });
+            }
+        };
+        dialog.setContentView(area);dialog.setCancelable(true);dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnDismissListener(w->{
+            finished[0]=true;timer.removeCallbacksAndMessages(null);
+            official.stopLoading();official.onPause();area.removeView(official);official.destroy();
+            if(galleryOfficialDialog==dialog)galleryOfficialDialog=null;
+            if(vk&&!revealed[0])setNativeVkButtonState(3);
+        });
+        dialog.show();
+        android.view.Window window=dialog.getWindow();
+        if(window!=null){window.setLayout(-1,-1);window.getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}
+        if(vk){close.requestFocus();setNativeVkButtonState(1);timer.postDelayed(sample,500L);}
+        else official.requestFocus();
+        official.loadUrl(source);
+        android.util.Log.i("RuFilmTV-DIAG",vk?"GALLERY_VK_OFFICIAL_OPEN":"GALLERY_1TV_OFFICIAL_OPEN");
+    }
+    private boolean galleryStartVkOfficialFallback(String source,String page) {
+        if(web==null||nativePlayerLaunching||!java.util.Objects.equals(page,web.getUrl())||
+            !isNativeVkEmbed(source)||!galleryOfficialNavigationAllowed(source,true)||
+            galleryOfficialDialog!=null)return false;
+        clearCapturedMediaForNativeSelection();
+        galleryOpenOfficialProvider(source,true);
+        return galleryOfficialDialog!=null;
+    }
+    public static boolean requestGalleryVkOfficialFallback(String selection) {
+        MainActivity a=rufilmActiveInstance;
+        if(a==null||selection==null||selection.isEmpty()||
+            !selection.equals(a.nativeVkSelectionToken)||!a.nativeVkHandoffStarted||
+            !a.isNativeVkEmbed(a.nativeVkSelectedEmbed)||
+            !a.galleryOfficialNavigationAllowed(a.nativeVkSelectedEmbed,true))return false;
+        a.galleryVkFallbackAfterExit=selection;
+        return true;
+    }
+
     private static final long NATIVE_VK_CONNECT_LIMIT_MS = 60000L;
     private volatile long nativeVkConnectDeadline = 0L;
     private String nativeVkConnectToken = "";
@@ -1543,35 +1701,17 @@ methods = r'''
                 logNativeVkConnectionProgress("waiting",index,started);
             },interval);
         }
-        // A stalled ordinary playback request may be retried once, within
-        // the original click deadline. Do not retry partial or rejected streams.
+        // On a completely stalled connection, switch to the official player
+        // rather than repeating the native request.
         timer.postDelayed(() -> {
             if(!token.equals(nativeVkConnectToken)||web==null||
-                !java.util.Objects.equals(page,web.getUrl())||!nativeVkConnectionOpen()||
-                nativeVkHandoffStarted||nativePlayerLaunching||nativeVkActiveRetry!=0||
-                !nativeVkFrameIsolated||nativeVkSelectionToken.isEmpty()||
-                !"VK".equalsIgnoreCase(nativeSelectedProvider)) return;
-            final String selected=nativeVkSelectedEmbed;
-            final int selectedIndex=nativeVkFrameIndex;
-            if(selectedIndex<0||!isNativeVkEmbed(selected))return;
-            Uri embed=Uri.parse(selected);
-            if(embed.getFragment()!=null||
-                !java.util.Arrays.asList("oid","id").containsAll(embed.getQueryParameterNames()))return;
+                !java.util.Objects.equals(page,web.getUrl())||nativeVkHandoffStarted||
+                nativePlayerLaunching||!nativeVkFrameIsolated||nativeVkSelectionToken.isEmpty())return;
             synchronized(mediaCaptureLock){
                 if(capturedOkVideoUrl!=null||capturedOkAudioUrl!=null||
                     capturedMediaUrl!=null||!nativeVkMetadataUrl.isEmpty())return;
             }
-            final Button loading=nativeVkPendingButton;
-            final String label=nativeVkPendingLabel;
-            if(loading==null||loading.getParent()==null)return;
-            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_STALLED_SELECTION_RETRY index="+selectedIndex+" remainingMs="+
-                (nativeVkConnectDeadline-android.os.SystemClock.elapsedRealtime()));
-            startNativeVkFrameReload(selectedIndex,selected,1);
-            if(!nativeVkReloadToken.isEmpty()){
-                nativeVkPendingButton=loading;
-                nativeVkPendingLabel=label;
-                setNativeVkButtonState(1);
-            }
+            galleryStartVkOfficialFallback(nativeVkSelectedEmbed,page);
         },30000L);
         timer.postDelayed(() -> {
             if(!token.equals(nativeVkConnectToken)||web==null||
@@ -1583,6 +1723,7 @@ methods = r'''
             logNativeVkConnectionProgress("timeout",index,started);
             android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_CONNECT_TIMEOUT index="+index+
                 " elapsedMs="+(android.os.SystemClock.elapsedRealtime()-started));
+            if(nativeVkFrameIsolated&&galleryStartVkOfficialFallback(nativeVkSelectedEmbed,page))return;
             setNativeVkButtonState(3);
             clearCapturedMediaForNativeSelection();
             Toast.makeText(this,"VK: подключение не удалось за 60 секунд",Toast.LENGTH_LONG).show();
@@ -1602,6 +1743,10 @@ methods = r'''
         final String page = web.getUrl();
         if (page == null || !isNativeFilmDetailUrl(page) ||
                 !java.util.Objects.equals(nativeVkSelectionPage,page)) return;
+        final boolean officialFallback=!galleryVkFallbackAfterExit.isEmpty()&&
+            galleryVkFallbackAfterExit.equals(nativeVkSelectionToken);
+        galleryVkFallbackAfterExit="";
+        if(officialFallback&&galleryStartVkOfficialFallback(nativeVkSelectedEmbed,page))return;
         final boolean retryTracks = nativeVkRetryAfterPlayerExit;
         final int retryIndex = nativeVkFrameIndex;
         final String retryExpected = nativeVkSelectedEmbed;
@@ -1680,6 +1825,7 @@ methods = r'''
         if (web == null || nativePlayerLaunching || !java.util.Objects.equals(page,web.getUrl())) return;
         android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_ATTEMPT_FAILED index="+frameIndex+
             " retry="+retry+" reason="+reason+" automaticRetry=false");
+        if(galleryStartVkOfficialFallback(expectedSource,page))return;
         setNativeVkButtonState(3);
         clearCapturedMediaForNativeSelection();
         Toast.makeText(this,message,Toast.LENGTH_LONG).show();
