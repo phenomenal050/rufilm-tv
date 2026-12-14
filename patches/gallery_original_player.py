@@ -80,8 +80,10 @@ once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''   
         galleryOriginalHolder.setPadding(dp(3),dp(3),dp(3),dp(3));
         galleryOriginalHolder.setVisibility(View.GONE);
         LinearLayout.LayoutParams playerParams=new LinearLayout.LayoutParams(-1,Math.round(Math.max(1,cinemaWidth-dp(6))*9f/16f)+dp(6));
-        cinema.addView(galleryOriginalHolder,playerParams);
+        sourceParams.topMargin=0;
+        sourceParams.bottomMargin=dp(12);
         cinema.addView(sourceScroll,sourceParams);
+        cinema.addView(galleryOriginalHolder,playerParams);
         galleryEpisodePanel=new LinearLayout(this);
         galleryEpisodePanel.setOrientation(LinearLayout.VERTICAL);
         galleryEpisodePanel.setClipChildren(false);
@@ -285,7 +287,18 @@ methods=r'''
         }
         if(state!=null){if(state.getParent() instanceof ViewGroup)((ViewGroup)state.getParent()).removeView(state);galleryEpisodePanel.addView(state,new LinearLayout.LayoutParams(-1,-2));}
         final Button first=items.get(current*size);
-        first.post(()->{if(first.isShown()&&first.isEnabled()&&galleryEpisodePanel!=null&&galleryEpisodePanel.isShown())first.requestFocus();});
+        if(first.getId()==View.NO_ID)first.setId(View.generateViewId());
+        first.post(()->{
+            if(!first.isShown()||!first.isEnabled()||galleryEpisodePanel==null||!galleryEpisodePanel.isShown())return;
+            if(gallerySourceButtons!=null){
+                View source=gallerySourceButtons.findViewWithTag(galleryCurrentProvider);
+                if(source!=null&&source.isFocusable()){
+                    first.setNextFocusUpId(source.getId());
+                    source.setNextFocusDownId(first.getId());
+                }else first.setNextFocusUpId(View.NO_ID);
+            }
+            first.requestFocus();
+        });
     }
     private String galleryCurrentProvider="";
     private final java.util.ArrayList<String> galleryPeerTubeSources=new java.util.ArrayList<>();
@@ -422,28 +435,27 @@ methods=r'''
         java.util.ArrayList<String> order=new java.util.ArrayList<>();
         for(String provider:priority)if(providers.containsKey(provider))order.add(provider);
         for(String provider:providers.keySet())if(!order.contains(provider))order.add(provider);
+        final boolean multiple=order.size()>1;
         for(String provider:order){
             String label="VK".equals(provider)?"VK Видео":("ВГТРК".equals(provider)?"Россия 1":("NTV".equals(provider)?"НТВ":provider));
             Button badge=button(label,false);
             sidebarProviderIcon(badge,provider);
-            badge.setTextSize(14);badge.setMinWidth(dp(88));badge.setTag(provider);
-            badge.setFocusable(false);badge.setFocusableInTouchMode(false);badge.setClickable(false);badge.setLongClickable(false);
+            badge.setTextSize(14);badge.setMinWidth(dp(88));badge.setTag(provider);badge.setId(View.generateViewId());
+            badge.setContentDescription(label);
+            badge.setFocusable(multiple);badge.setFocusableInTouchMode(multiple);
+            badge.setClickable(multiple);badge.setLongClickable(false);
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(44));bp.rightMargin=dp(8);
             gallerySourceButtons.addView(badge,bp);
-        }
-        if(order.size()>1){
-            Button change=button("Источник ▾",false);
-            change.setTag("rf-source-picker");change.setId(View.generateViewId());
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));gallerySourceButtons.addView(change,lp);
-            change.setOnClickListener(v->{
-                String[] labels=new String[order.size()];
-                for(int i=0;i<order.size();i++){
-                    String name=order.get(i);
-                    labels[i]="ВГТРК".equals(name)?"Россия 1":("NTV".equals(name)?"НТВ":name);
+            if(multiple)badge.setOnClickListener(v->{
+                if(provider.equals(galleryCurrentProvider)){
+                    if("Alloha".equals(provider)&&galleryOriginal!=null&&galleryFrameShown)galleryOriginal.requestFocus();
+                    else if(galleryEpisodePanel!=null){
+                        java.util.ArrayList<View> focusable=galleryEpisodePanel.getFocusables(View.FOCUS_DOWN);
+                        for(View item:focusable)if(item instanceof Button&&item.isEnabled()&&item.isShown()){item.requestFocus();break;}
+                    }
+                    return;
                 }
-                new AlertDialog.Builder(this).setTitle("Выбор источника").setItems(labels,(d,i)->{
-                    String provider=order.get(i);gallerySelectSource(provider,providers.get(provider),pageUrl,section);
-                }).setNegativeButton("Отмена",null).show();
+                gallerySelectSource(provider,providers.get(provider),pageUrl,section);
             });
         }
         if(!order.isEmpty()){
@@ -455,9 +467,9 @@ methods=r'''
         if(gallerySourceButtons==null||galleryOriginalHolder==null)return;
         for(int i=0;i<gallerySourceButtons.getChildCount();i++){
             Button b=(Button)gallerySourceButtons.getChildAt(i);
-            if("rf-source-picker".equals(b.getTag()))continue;
             boolean selected=provider.equals(b.getTag());
-            b.setVisibility(selected?View.VISIBLE:View.GONE);
+            b.setVisibility(View.VISIBLE);
+            b.setSelected(selected);
             galleryButtons.put(b,selected);
             b.setBackground(galleryButtonBackground(selected));
         }
@@ -525,8 +537,11 @@ methods=r'''
             if(focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
         });
         if(gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){
-            View first=gallerySourceButtons.findViewWithTag("rf-source-picker");
-            if(first!=null){player.setNextFocusDownId(first.getId());first.setNextFocusUpId(player.getId());}
+            View first=gallerySourceButtons.findViewWithTag("Alloha");
+            if(first!=null&&first.isFocusable()){
+                player.setNextFocusUpId(first.getId());
+                first.setNextFocusDownId(player.getId());
+            }
         }
         android.webkit.WebSettings settings=player.getSettings();
         settings.setJavaScriptEnabled(true);
