@@ -9,7 +9,7 @@ on:
     branches: ['experiment/gallery-isolated-signing']
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -99,7 +99,7 @@ jobs:
           install -D patches/rf_native_vk_player.xml rufilm-tv-2.9/app/src/main/res/layout/rf_native_vk_player.xml
           install -D patches/OkRuExtractor.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/OkRuExtractor.java
           install -D patches/LocalStreamProxy.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/LocalStreamProxy.java
-          install -D patches/AppUpdateManager.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java
+          install -D patches/gallery/AppUpdateManager.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AppUpdateManager.java
           install -D patches/app-build.gradle.kts rufilm-tv-2.9/app/build.gradle.kts
           python3 patches/patch_player.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/patch_vk_clickthrough.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
@@ -175,10 +175,10 @@ jobs:
           grep -F 'launchCapturedMedia()' patches/patch_player.py
           grep -F 'try{v.pause();}catch(e){}' patches/patch_player.py
           grep -F 'refreshButton=button("↻",false)' "$SRC"
-          grep -F '.setSingleChoiceItems(new String[]{"Стабильные обновления", "Тестовые сборки"}' "$UPD"
-          grep -F 'TEST_RELEASE_POINTER_URL' "$UPD"
-          grep -F 'release-metadata/test-channel.json' "$UPD"
-          grep -F 'json = new JSONObject(response);' "$UPD"
+          grep -F 'GALLERY_RELEASE_API' "$UPD"
+          grep -F 'releases/tags/gallery-channel' "$UPD"
+          grep -F 'sameSigningCertificates(installed, candidate)' "$UPD"
+          if grep -E 'STABLE_RELEASE_API|TEST_RELEASE_POINTER_URL|release-metadata/test-channel.json' "$UPD"; then echo "Old updater channel present"; exit 1; fi
           grep -F 'NATIVE_VK_CONNECT_LIMIT_MS = 60000L;' "$SRC"
           grep -F 'VK: подключение не удалось за 60 секунд' "$SRC"
           if grep -F 'AV1 + OPUS · ТЕСТ' "$SRC"; then echo "Codec diagnostic button must not be visible"; exit 1; fi
@@ -260,4 +260,18 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
+      - name: Publish signed APK to private Gallery update channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
+          NAME="RuFilmTV-Gallery-$APP_VERSION_NAME.apk"
+          cp "$APK" "$RUNNER_TEMP/$NAME"
+          if ! gh release view gallery-channel >/dev/null 2>&1; then
+            gh release create gallery-channel --target "$GITHUB_SHA" --prerelease --title "RuFilmTV Gallery — канал обновлений" --notes "Только Gallery. Отдельная подпись и applicationId. Установка с подтверждением Android."
+          fi
+          test "$(gh release view gallery-channel --json isPrerelease --jq .isPrerelease)" = true
+          test "$(gh release view gallery-channel --json isDraft --jq .isDraft)" = false
+          gh release upload gallery-channel "$RUNNER_TEMP/$NAME"
+          gh release view gallery-channel --json assets --jq '.assets[] | .name'
