@@ -491,6 +491,23 @@ methods=r'''
             section.setVisibility(View.GONE);
             galleryOriginalHolder.setVisibility(View.VISIBLE);
             if(galleryOriginal==null)galleryOpenOriginal(src,pageUrl);
+        }else if("Первый канал".equals(provider)){
+            galleryReleaseOriginal();
+            galleryOriginalHolder.setVisibility(View.GONE);
+            if(galleryEpisodePanel!=null){
+                galleryEpisodePanel.removeAllViews();
+                galleryEpisodePanel.setVisibility(View.VISIBLE);
+                Button watch=button("СМОТРЕТЬ",false);
+                watch.setContentDescription("Смотреть Первый канал");
+                watch.setOnClickListener(w->{
+                    if(isGalleryFirstChannelPage(src)){
+                        clearCapturedMediaForNativeSelection();
+                        galleryOpenOfficialProvider(src,false);
+                    }
+                });
+                watch.setEnabled(isGalleryFirstChannelPage(src));
+                galleryEpisodePanel.addView(watch,new LinearLayout.LayoutParams(dp(180),dp(64)));
+            }
         }else if("PeerTube".equals(provider)){
             galleryReleaseOriginal();
             section.setVisibility(View.GONE);

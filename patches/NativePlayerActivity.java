@@ -70,7 +70,7 @@ public class NativePlayerActivity extends Activity {
                 "vod2ren.cdnvideo.ru".equalsIgnoreCase(u.getHost()) &&
                 u.getRawUserInfo()==null && (u.getPort()==-1 || u.getPort()==443) &&
                 u.getRawQuery()==null && u.getRawFragment()==null &&
-                u.getRawPath()!=null && u.getRawPath().matches("/ren2/tertium/[0-9]{4}/[0-9]{2}/[0-9]{2}/[A-Za-z0-9_-]+[.]mp4");
+                u.getRawPath()!=null && u.getRawPath().matches("/ren2/tertium/[0-9]{4}/(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12][0-9]|3[01])/[A-Za-z0-9_-]+[.]mp4");
         } catch (Exception ignored) { return false; }
     }
     public static final String EXTRA_URL = "media_url";

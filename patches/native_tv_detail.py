@@ -581,7 +581,7 @@ methods = r'''
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',episodeCaption:(p==='VK'||p==='OK.ru'||p==='ВГТРК')?vkEpisodeCaption(f):'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
-          "var externalSeen={};Array.from(root.querySelectorAll('a[href]')).forEach(function(link){try{var u=new URL(link.href,location.href),r=link.getBoundingClientRect();if(u.protocol!=='https:'||!['1tv.ru','www.1tv.ru'].includes(u.hostname)||u.pathname==='/'||u.username||u.password||(u.port&&u.port!=='443')||r.width<8||r.height<8||(!link.querySelector('img')&&!/смотреть|видео/i.test(link.textContent||''))||externalSeen[u.href])return;externalSeen[u.href]=true;a.push({index:100000+a.length,provider:'Первый канал',src:u.href,host:u.hostname,alloha:false});}catch(e){}});" +
+          "var externalSeen={};Array.from(document.querySelectorAll('a[href]')).forEach(function(link){try{var u=new URL(link.href,location.href);if(u.protocol!=='https:'||!['1tv.ru','www.1tv.ru'].includes(u.hostname)||u.pathname==='/'||u.username||u.password||(u.port&&u.port!=='443')||(!link.querySelector('img')&&!/смотреть|видео/i.test(link.textContent||'')&&!/^(?:[/]shows[/]|[/]video[/]|[/]movies[/])/.test(u.pathname))||externalSeen[u.href])return;externalSeen[u.href]=true;a.push({index:100000+a.length,provider:'Первый канал',src:u.href,host:u.hostname,alloha:false});}catch(e){}});" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         scanView.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (web != scanView || !java.util.Objects.equals(scanPage, scanView.getUrl()) ||
@@ -1531,6 +1531,18 @@ methods = r'''
     }
     // Official playback stays in its own WebView. No media URL extraction,
     // header copying, access changes or synthetic player clicks.
+    private String galleryVkAutoplayRequest(String source) {
+        // Only ordinary public embed links: preserve all other URLs unchanged.
+        // Do not alter signed links, access parameters or fragments.
+        try {
+            Uri u=Uri.parse(source);
+            if(!isNativeVkEmbed(source)||u.getFragment()!=null)return source;
+            java.util.Set<String> names=u.getQueryParameterNames();
+            for(String key:names)if(!"oid".equals(key)&&!"id".equals(key)&&!"autoplay".equals(key))return source;
+            if(names.contains("autoplay"))return source;
+            return u.buildUpon().appendQueryParameter("autoplay","1").build().toString();
+        }catch(Exception ignored){return source;}
+    }
     private void galleryOpenOfficialProvider(String source,boolean vk) {
         if(isFinishing()||isDestroyed()||galleryOfficialDialog!=null||
             !galleryOfficialNavigationAllowed(source,vk)||
@@ -1541,7 +1553,8 @@ methods = r'''
         area.setBackgroundColor(Color.BLACK);
         final WebView official=new WebView(this);
         official.setBackgroundColor(Color.BLACK);
-        official.setAlpha(vk?0f:1f);
+        // The opaque cover hides the real, attached WebView while it renders.
+        official.setAlpha(1f);
         official.setFocusable(!vk);official.setFocusableInTouchMode(!vk);
         android.webkit.WebSettings settings=official.getSettings();
         settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
@@ -1613,6 +1626,7 @@ methods = r'''
                 official.evaluateJavascript("(function(){var v=document.querySelector('video');return !!(v&&!v.paused&&!v.ended&&!v.error&&v.readyState>=2&&v.videoWidth>0&&v.currentTime>0.25);})()",result->{
                     if(finished[0]||revealed[0]||expired[0])return;
                     if("true".equals(result)){
+                        android.util.Log.i("RuFilmTV-DIAG","GALLERY_VK_OFFICIAL_PLAYING_CONFIRMED");
                         official.postVisualStateCallback(1L,new WebView.VisualStateCallback(){
                             @Override public void onComplete(long id){reveal.run();}
                         });
@@ -1634,13 +1648,15 @@ methods = r'''
             View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}
         if(vk){close.requestFocus();setNativeVkButtonState(1);timer.postDelayed(sample,500L);}
         else official.requestFocus();
-        official.loadUrl(source);
-        android.util.Log.i("RuFilmTV-DIAG",vk?"GALLERY_VK_OFFICIAL_OPEN":"GALLERY_1TV_OFFICIAL_OPEN");
+        String initial=vk?galleryVkAutoplayRequest(source):source;
+        official.loadUrl(initial);
+        android.util.Log.i("RuFilmTV-DIAG",vk?"GALLERY_VK_OFFICIAL_OPEN autoplayRequested="+!initial.equals(source):"GALLERY_1TV_OFFICIAL_OPEN");
     }
     private boolean galleryStartVkOfficialFallback(String source,String page) {
         if(web==null||nativePlayerLaunching||!java.util.Objects.equals(page,web.getUrl())||
             !isNativeVkEmbed(source)||!galleryOfficialNavigationAllowed(source,true)||
             galleryOfficialDialog!=null)return false;
+        unloadNativeVkOriginal(nativeVkSelectionToken);
         clearCapturedMediaForNativeSelection();
         galleryOpenOfficialProvider(source,true);
         return galleryOfficialDialog!=null;
@@ -2225,7 +2241,11 @@ methods = r'''
                             org.json.JSONArray state = data.optJSONArray("state");
                             if (state != null) RuFilmDiagnostics.renMediaState(MainActivity.this,state.toString());
                             String candidate = data.optString("url","");
-                            if (!NativePlayerActivity.isRenPublicMp4(candidate)) return;
+                            if (!NativePlayerActivity.isRenPublicMp4(candidate)) {
+                                android.util.Log.i("RuFilmTV-DIAG","GALLERY_REN_MP4_NOT_ACCEPTED present="+!candidate.isEmpty());
+                                return;
+                            }
+                            android.util.Log.i("RuFilmTV-DIAG","GALLERY_REN_MP4_ACCEPTED");
                             double seconds = data.optDouble("position",0.0);
                             if (Double.isNaN(seconds) || Double.isInfinite(seconds) || seconds<0.5) return;
                             handedOff = true;
