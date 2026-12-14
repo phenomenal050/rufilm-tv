@@ -176,8 +176,9 @@ once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @O
             if(galleryPlayerKey(key)){
                 WebView owner=galleryFullscreenOwner;
                 View surface=customView;
-                boolean handled=surface!=null&&surface.dispatchKeyEvent(event);
-                if(!handled&&galleryFullscreenOwner==owner)handled=owner.dispatchKeyEvent(event);
+                KeyEvent routed="RUTUBE".equals(galleryCurrentProvider)?galleryRutubeRemoteKey(event):event;
+                boolean handled=surface!=null&&surface.dispatchKeyEvent(routed);
+                if(!handled&&galleryFullscreenOwner==owner)handled=owner.dispatchKeyEvent(routed);
                 if(event.getAction()==KeyEvent.ACTION_DOWN)android.util.Log.d("RuFilmTV-DIAG","GALLERY_FULLSCREEN_KEY "+key+" handled="+handled);
                 return handled;
             }
@@ -185,6 +186,10 @@ once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @O
         }
         if(customView==null&&galleryOriginal!=null&&galleryOriginal.hasFocus()){
             int key=event.getKeyCode();
+            if("RUTUBE".equals(galleryCurrentProvider)){
+                KeyEvent routed=galleryRutubeRemoteKey(event);
+                if(routed!=event)return galleryOriginal.dispatchKeyEvent(routed);
+            }
             if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
                key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT||
                key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||
@@ -196,12 +201,26 @@ once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @O
             }
         }''')
 methods=r'''
+    private final java.util.HashMap<String,Integer> galleryCatalogPages=new java.util.HashMap<>();
     private WebView galleryOriginal;
     private WebView galleryFullscreenOwner;
     private int galleryVisualEpoch;
     private boolean galleryRevealPending,galleryFrameShown;
     private long galleryReadySince;
     private boolean galleryLocateInFlight;
+    // Official RUTUBE web keyboard shortcuts: K play/pause, J/L seek.
+    private KeyEvent galleryRutubeRemoteKey(KeyEvent event){
+        int key=event.getKeyCode(),mapped=key;
+        if(key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||
+            key==KeyEvent.KEYCODE_NUMPAD_ENTER||key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)mapped=KeyEvent.KEYCODE_K;
+        else if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_MEDIA_REWIND)mapped=KeyEvent.KEYCODE_J;
+        else if(key==KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)mapped=KeyEvent.KEYCODE_L;
+        if(mapped==key)return event;
+        if(event.getAction()==KeyEvent.ACTION_DOWN)android.util.Log.d("RuFilmTV-DIAG","GALLERY_RUTUBE_HOTKEY "+key+" -> "+mapped);
+        return new KeyEvent(event.getDownTime(),event.getEventTime(),event.getAction(),mapped,
+            event.getRepeatCount(),0,android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,0,
+            event.getFlags(),android.view.InputDevice.SOURCE_KEYBOARD);
+    }
     private boolean galleryPlayerKey(int key){
         return key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
             key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT||
@@ -828,7 +847,8 @@ cat(r'''          "return JSON.stringify({items:out.slice(0,120),pages:pg});}cat
           "fill();return JSON.stringify({pending:true});" +
           "}catch(e){return '{\\\"items\\\":[],\\\"pages\\\":[]}';}})( )";''')
 cat('    private void loadNativeFilmsFromPage(WebView view) {','''    private void loadNativeFilmsFromPage(WebView view) {
-        loadNativeFilmsFromPage(view,1);
+        Integer saved=view==null?null:galleryCatalogPages.get(view.getUrl());
+        loadNativeFilmsFromPage(view,saved==null?1:saved);
     }
     private void loadNativeFilmsFromPage(WebView view,int requestedGalleryPage) {''')
 cat('                org.json.JSONArray items = payload.optJSONArray("items");','''                if(payload.optBoolean("pending",false)){
@@ -854,6 +874,8 @@ once('''            button.setOnClickListener(v -> {
                 if (web == null) return;
                 int virtualPage=page.optInt("galleryPage",0);
                 if(virtualPage>0){
+                    if(web.getUrl()!=null)galleryCatalogPages.put(web.getUrl(),virtualPage);
+                    nativeCatalogGeneration++;
                     showNativeCatalogLoading();
                     loadNativeFilmsFromPage(web,virtualPage);
                     return;

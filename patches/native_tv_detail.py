@@ -551,7 +551,7 @@ methods = r'''
     }
 
     private void loadNativePlayerFrameButtons(LinearLayout container, int attempt) {
-        if (container == null || web == null) return;
+        if (container == null || web == null || galleryOfficialDialog!=null) return;
         final WebView scanView = web;
         final String scanPage = scanView.getUrl();
         if (scanPage == null || !isNativeFilmDetailUrl(scanPage)) return;
@@ -1597,18 +1597,19 @@ methods = r'''
         final android.os.Handler ui=new android.os.Handler(android.os.Looper.getMainLooper());
         final boolean[] closed={false},iframeOpened={false},officialFound={!fromOriginal};
         final String[] officialPage={fromOriginal?null:source};
+        final String[] fallbackPage={null};
         final long deadline=android.os.SystemClock.uptimeMillis()+25000L;
         final Runnable fail=()->{
             if(closed[0])return;
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PUBLIC_SOURCE_UNAVAILABLE");
-            dialog.dismiss();
             if(officialPage[0]!=null&&isGalleryFirstChannelPage(officialPage[0])){
+                fallbackPage[0]=officialPage[0];
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_OFFICIAL_FALLBACK");
-                galleryOpenOfficialProvider(officialPage[0],false);
             }else if(fromOriginal){
+                fallbackPage[0]=source;
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_VISIBLE_SOURCE_FALLBACK");
-                galleryOpenOfficialProvider(source,false);
             }
+            dialog.dismiss();
         };
         final Runnable poll=new Runnable(){
             @Override public void run(){
@@ -1698,6 +1699,15 @@ methods = r'''
             closed[0]=true;ui.removeCallbacksAndMessages(null);
             hidden.stopLoading();hidden.onPause();area.removeView(hidden);hidden.destroy();
             if(galleryOfficialDialog==dialog)galleryOfficialDialog=null;
+            if(fallbackPage[0]!=null&&!isFinishing()&&!isDestroyed()){
+                final String target=fallbackPage[0];
+                ui.post(()->{
+                    if(galleryOfficialDialog==null&&!isFinishing()&&!isDestroyed()){
+                        android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_FALLBACK_AFTER_DISMISS");
+                        galleryOpenOfficialProvider(target,false);
+                    }
+                });
+            }
         });
         dialog.show();
         android.view.Window window=dialog.getWindow();
