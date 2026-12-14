@@ -28,7 +28,7 @@ once("                section.setTag(\"rf-native-alloha-chooser\");\n           
                 galleryConfigureSources(frames,section,scanPage);""")
 once('                        LinearLayout cell = new LinearLayout(this);','                        LinearLayout cell = new LinearLayout(this);\n                        cell.setTag("rf-provider:"+provider);')
 once('                        buttons.addView(item, bp);','                        item.setTag("rf-provider:"+provider);\n                        buttons.addView(item, bp);')
-once('                    final String frameSource = frame.optString("src", "");','                    final String frameSource = frame.optString("src", "");\n                    if(galleryPeerTubeId(frameSource)!=null)continue;')
+once('                    final String frameSource = frame.optString("src", "");','                    final String frameSource = frame.optString("src", "");\n                    if(galleryPeerTubeId(frameSource)!=null||galleryRutubeId(frameSource)!=null)continue;')
 a=s.index('                    String label = "VK".equalsIgnoreCase(provider) ? "VK "')
 b=s.index('\n',a)
 s=s[:a]+'''                    if("VK".equalsIgnoreCase(provider))vkEpisodeNumber++;
@@ -468,7 +468,7 @@ methods=r'''
             gallerySourceButtons.addView(badge,bp);
             if(multiple)badge.setOnClickListener(v->{
                 if(provider.equals(galleryCurrentProvider)){
-                    if("Alloha".equals(provider)&&galleryOriginal!=null&&galleryFrameShown)galleryOriginal.requestFocus();
+                    if(("Alloha".equals(provider)||"RUTUBE".equals(provider))&&galleryOriginal!=null&&galleryFrameShown)galleryOriginal.requestFocus();
                     else if(galleryEpisodePanel!=null){
                         java.util.ArrayList<View> focusable=galleryEpisodePanel.getFocusables(View.FOCUS_DOWN);
                         for(View item:focusable)if(item instanceof Button&&item.isEnabled()&&item.isShown()){item.requestFocus();break;}
@@ -495,7 +495,8 @@ methods=r'''
         }
         section.setVisibility(View.GONE);
         if(galleryEpisodePanel!=null)galleryEpisodePanel.setVisibility(View.GONE);
-        if("Alloha".equals(provider)){
+        if("Alloha".equals(provider)||"RUTUBE".equals(provider)){
+            if(galleryOriginal!=null&&!provider.equals(galleryCurrentProvider))galleryReleaseOriginal();
             section.setVisibility(View.GONE);
             galleryOriginalHolder.setVisibility(View.VISIBLE);
             if(galleryOriginal==null)galleryOpenOriginal(src,pageUrl);
@@ -543,6 +544,7 @@ methods=r'''
             galleryOriginalHolder.removeAllViews();galleryOriginalHolder.addView(message);
             return;
         }
+        final boolean rutube="rutube.ru".equalsIgnoreCase(original.getHost())||"www.rutube.ru".equalsIgnoreCase(original.getHost());
         galleryOriginalHolder.removeAllViews();
         WebView player=new WebView(this){
             @Override public android.view.PointerIcon onResolvePointerIcon(android.view.MotionEvent event,int pointerIndex){
@@ -574,7 +576,7 @@ methods=r'''
             if(focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
         });
         if(gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){
-            View first=gallerySourceButtons.findViewWithTag("Alloha");
+            View first=gallerySourceButtons.findViewWithTag(rutube?"RUTUBE":"Alloha");
             if(first!=null&&first.isFocusable()){
                 player.setNextFocusUpId(first.getId());
                 first.setNextFocusDownId(player.getId());
@@ -600,7 +602,7 @@ methods=r'''
         android.util.Log.i("RuFilmTV-DIAG","GALLERY_AD_FILTER_ENABLED "+isAdFilteringEnabled());
         player.setWebViewClient(new android.webkit.WebViewClient(){
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v,android.webkit.WebResourceRequest request){
-                if(request==null||request.isForMainFrame()||!isAdFilteringEnabled())return super.shouldInterceptRequest(v,request);
+                if(rutube||request==null||request.isForMainFrame()||!isAdFilteringEnabled())return super.shouldInterceptRequest(v,request);
                 Uri u=request.getUrl();
                 String requestUrl=u.toString();
                 // Existing user-controlled filtering; preserve provider host and media.
@@ -705,7 +707,7 @@ methods=r'''
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
             if(galleryOriginal!=player||galleryPlayerStatus==null||galleryPlayerStatus.getVisibility()!=View.VISIBLE)return;
             galleryRevealPending=false;
-            galleryPlayerStatus.setText("Alloha: "+galleryFrameDiagnostic+"\nНажмите для повтора.");
+            galleryPlayerStatus.setText((rutube?"RUTUBE: ":"Alloha: ")+galleryFrameDiagnostic+"\nНажмите для повтора.");
             galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();galleryOpenOriginal(source,pageUrl);});
             android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_TIMEOUT");
         },15000L);
@@ -775,7 +777,7 @@ methods=r'''
             }else{
                 player.setFocusable(false);
                 if(galleryPlayerStatus!=null){
-                    galleryPlayerStatus.setText("Alloha: "+galleryFrameDiagnostic+"\nНажмите для повтора.");
+                    galleryPlayerStatus.setText((galleryRutubeId(source)!=null?"RUTUBE: ":"Alloha: ")+galleryFrameDiagnostic+"\nНажмите для повтора.");
                     galleryPlayerStatus.setVisibility(View.VISIBLE);
                 }
                 android.util.Log.w("RuFilmTV-DIAG","GALLERY_FRAME_FINAL "+galleryFrameDiagnostic);
