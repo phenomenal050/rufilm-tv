@@ -94,6 +94,9 @@ public class NativePlayerActivity extends Activity {
     private boolean vkTrackValidationFailed;
     private boolean vkRangeRecoveryAttempted;
     private boolean vkFirstFrameRendered;
+    private boolean vkPlaybackConfirmed;
+    private boolean vkFailureDialogShown;
+    private int vkStartupGeneration;
     private final ArrayList<String> vkVideoVariants = new ArrayList<>();
     private final ArrayList<String> vkAudioVariants = new ArrayList<>();
     private final HashSet<String> vkTriedPairs = new HashSet<>();
@@ -208,6 +211,7 @@ public class NativePlayerActivity extends Activity {
             audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru");
         String validationToken = getIntent().getStringExtra(EXTRA_VK_SELECTION_TOKEN);
         vkValidationToken = validationToken == null ? "" : validationToken;
+        if (!vkValidationToken.isEmpty()) vkAudioHandoff = true;
         if (vkAudioHandoff) {
             vkQualityPreference = Math.max(VK_QUALITY_MAX,
                 getSharedPreferences("rf_video_quality", MODE_PRIVATE).getInt("vk_height", VK_QUALITY_MAX));
@@ -307,7 +311,7 @@ public class NativePlayerActivity extends Activity {
                     android.util.Log.i("RuFilmTV-DIAG", "Media3 audio decoder=" + decoderName);
                 }
                 @Override public void onAudioPositionAdvancing(EventTime eventTime, long playoutStartSystemTimeMs) {
-                    if (vkAudioHandoff) vkAudioAdvancing = true;
+                    if (vkAudioHandoff) { vkAudioAdvancing = true; confirmVkPlayback(); }
                     logOkAudioOutput("position-advancing");
                 }
                 @Override public void onAudioSinkError(EventTime eventTime, Exception audioSinkError) {
@@ -567,6 +571,7 @@ public class NativePlayerActivity extends Activity {
                 }
                 if (vkAudioHandoff) {
                     vkFirstFrameRendered = true;
+                    confirmVkPlayback();
                     android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_FIRST_VIDEO_FRAME_RENDERED");
                     scheduleVkQualityPreference();
                 }
@@ -583,8 +588,10 @@ public class NativePlayerActivity extends Activity {
                 if (playbackState == Player.STATE_READY && !startPositionApplied) {
                     if (!vkValidationToken.isEmpty() && !validateVkPreparedTracks()) return;
                     startPositionApplied = true;
-                    if (!vkValidationToken.isEmpty())
-                        MainActivity.reportNativeVkButtonState(vkValidationToken, true);
+                    if (!vkValidationToken.isEmpty()) {
+                        confirmVkPlayback();
+                        scheduleVkStartupWatchdog();
+                    }
                     long duration = player.getDuration();
                     if (!vkValidationToken.isEmpty())
                         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DURATION_MS="+duration+
@@ -604,7 +611,7 @@ public class NativePlayerActivity extends Activity {
             }
             @Override public void onIsPlayingChanged(boolean isPlaying) {
                 if (isPlaying && renPublicMp4) reportRenConnectedIfReady();
-                if (isPlaying && vkAudioHandoff) scheduleVkAudioCheck();
+                if (isPlaying && vkAudioHandoff) { scheduleVkAudioCheck(); confirmVkPlayback(); }
             }
             @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
                 if (renPublicMp4) MainActivity.reportNativeRenButtonState(renSelectionToken,false);
@@ -648,6 +655,7 @@ public class NativePlayerActivity extends Activity {
                         player.seekTo(0L);
                         vkAudioAdvancing = false;
                         vkAudioRecoveryAttempted = false;
+                        resetVkStartup();
                         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_IO_2008_RETRY same-source-zero");
                         player.prepare();
                     });
@@ -664,8 +672,10 @@ public class NativePlayerActivity extends Activity {
                     queueVkSourceRecovery("decoder-"+error.errorCode, false);
                     return;
                 }
-                if (!vkValidationToken.isEmpty())
-                    MainActivity.reportNativeVkButtonState(vkValidationToken, false);
+                if (!vkValidationToken.isEmpty()) {
+                    showVkPlaybackFailure(detail);
+                    return;
+                }
                 Toast.makeText(NativePlayerActivity.this, detail, Toast.LENGTH_LONG).show();
                 // A failed native handoff must never strand the viewer on a black screen.
                 // Return to MainActivity, which restores and resumes the original HTML5 player.
@@ -722,6 +732,47 @@ public class NativePlayerActivity extends Activity {
         scheduleAssistantHide();
     }
 
+    private void resetVkStartup() {
+        vkStartupGeneration++;
+        vkPlaybackConfirmed=false;
+        vkFirstFrameRendered=false;
+    }
+
+    private void confirmVkPlayback() {
+        if (vkValidationToken.isEmpty() || vkPlaybackConfirmed || vkFailureDialogShown ||
+                player == null || playerReleased || !player.isPlaying() ||
+                !vkFirstFrameRendered || !vkAudioAdvancing) return;
+        vkPlaybackConfirmed=true;
+        MainActivity.reportNativeVkButtonState(vkValidationToken,true);
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PLAYBACK_CONFIRMED video=true audio=true");
+    }
+
+    private void scheduleVkStartupWatchdog() {
+        final int generation=++vkStartupGeneration;
+        assistantHandler.postDelayed(() -> {
+            if (generation!=vkStartupGeneration || vkPlaybackConfirmed || vkFailureDialogShown ||
+                    playerReleased || player==null || isFinishing() || isDestroyed()) return;
+            android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_STARTUP_INCOMPLETE frame="+vkFirstFrameRendered+
+                " audio="+vkAudioAdvancing+" state="+player.getPlaybackState());
+            if (player.getPlayWhenReady() && !vkFirstFrameRendered)
+                showVkPlaybackFailure("VK: видеокадр не получен. Источник не начал воспроизведение.");
+        }, 20000L);
+    }
+
+    private void showVkPlaybackFailure(String detail) {
+        if (vkFailureDialogShown || isFinishing() || isDestroyed()) return;
+        vkFailureDialogShown=true;
+        vkStartupGeneration++;
+        MainActivity.reportNativeVkButtonState(vkValidationToken,false);
+        if (player!=null && !playerReleased) { player.pause(); player.stop(); }
+        android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_FAILURE_SHOWN frame="+vkFirstFrameRendered+" audio="+vkAudioAdvancing);
+        new AlertDialog.Builder(this)
+            .setTitle("Не удалось воспроизвести VK")
+            .setMessage(detail+"\n\nПоток не подтвердил корректное воспроизведение. Вернитесь к выбору серии.")
+            .setPositiveButton("К сериям",(d,which)->finish())
+            .setOnCancelListener(d->finish()).show();
+    }
+
     // Media3 has prepared all children of the merged source at STATE_READY.
     // Validate actual extracted track types, never the URL or declared MIME.
     private boolean validateVkPreparedTracks() {
@@ -750,6 +801,10 @@ public class NativePlayerActivity extends Activity {
             boolean retry = MainActivity.requestNativeVkTrackRetry(vkValidationToken);
             if (!retry) MainActivity.reportNativeVkButtonState(vkValidationToken, false);
             android.util.Log.w("RuFilmTV-DIAG","NATIVE_VK_SOURCE_RECOVERY reason="+reason+" reload="+retry);
+            if (!retry && !vkValidationToken.isEmpty()) {
+                showVkPlaybackFailure("VK: не найден совместимый поток видео и звука");
+                return;
+            }
             Toast.makeText(this,retry ? "VK: повторное подключение" :
                 "VK: не найден совместимый поток видео и звука",Toast.LENGTH_LONG).show();
             releasePlayer();
@@ -793,6 +848,7 @@ public class NativePlayerActivity extends Activity {
         requestedStartPositionMs = Math.max(0L,resumeAt);
         vkAudioAdvancing = false;
         vkAudioRecoveryAttempted = false;
+        resetVkStartup();
         player.setMediaSource(new MergingMediaSource(pf.createMediaSource(video),pf.createMediaSource(audio)));
         vkTrackValidationFailed = false;
         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_VARIANT_RETRY attempt="+vkAlternativeAttempts+" reason="+reason);
