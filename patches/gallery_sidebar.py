@@ -212,7 +212,11 @@ once("                    Button item = button(label, false);\n                 
 once("    private int sidebarWidth(){","""    private void sidebarProviderIcon(Button b,String provider){
         int id="VK".equalsIgnoreCase(provider)?R.drawable.rf_side_vk:
             "OK.ru".equalsIgnoreCase(provider)?R.drawable.rf_side_ok:
-            "Alloha".equalsIgnoreCase(provider)?R.drawable.rf_side_alloha:0;
+            "Alloha".equalsIgnoreCase(provider)?R.drawable.rf_side_alloha:
+            "PeerTube".equalsIgnoreCase(provider)?R.drawable.rf_side_peertube:
+            "ВГТРК".equals(provider)?R.drawable.rf_side_russia1:
+            "РЕН ТВ".equals(provider)?R.drawable.rf_side_ren:
+            "NTV".equalsIgnoreCase(provider)?R.drawable.rf_side_ntv:0;
         if(id==0)return;
         android.graphics.drawable.Drawable icon=getDrawable(id);
         if(icon==null)return;
@@ -328,6 +332,10 @@ p.write_text(s,encoding="utf-8")
 res=Path("rufilm-tv-2.9/app/src/main/res/drawable")
 res.mkdir(parents=True,exist_ok=True)
 icons={
+"peertube":[("#F1680D","M3,1 L12,6 L3,12 Z M12,6 L22,12 L12,18 Z M3,12 L12,18 L3,23 Z")],
+"russia1":[("#0056A7","M0,4 L16,4 L16,20 L0,20 Z"),("#E32636","M16,4 L24,4 L24,20 L16,20 Z"),("#FFFFFF","M18,9 L20,7 L22,7 L22,17 L20,17 L20,10 L18,11 Z M2,8 L11,8 L11,12 L4,12 L4,16 L2,16 Z")],
+"ren":[("#F58220","M2,3 L22,3 L22,9 L15,12 L22,15 L22,21 L2,21 L2,15 L11,12 L2,9 Z"),("#FFFFFF","M7,7 L17,7 L13,12 L17,17 L7,17 L11,12 Z")],
+"ntv":[("#169B43","M2,2 L22,2 L22,18 Q22,22 18,22 L6,22 Q2,22 2,18 Z"),("#FFFFFF","M4,5 L7,5 L7,10 L10,10 L10,5 L13,5 L13,13 L10,13 L10,12 L7,12 L7,13 L4,13 Z M14,5 L20,5 L20,7 L18,7 L18,13 L16,13 L16,7 L14,7 Z M12,15 A3,3 0,1 0,12 21 A3,3 0,1 0,12 15")],
 "vk": [("#0077FF","M2,3 L20,3 Q22,3 22,5 L22,19 Q22,21 20,21 L2,21 Z"),("#FF3E52","M2,3 L12,3 L22,21 L2,21 Q0,21 0,19 L0,5 Q0,3 2,3 Z"),("#FFFFFF","M9,7 L17,12 L9,17 Z")],
 "ok": [("#FF7700","M12,1 A5,5 0,1 0,12 11 A5,5 0,1 0,12 1 M12,4 A2,2 0,1 1,12 8 A2,2 0,1 1,12 4"),("#FF7700","M4,11 Q5,10 7,12 Q12,15 17,12 Q19,10 20,11 Q22,13 19,15 L15,17 L19,21 Q20,23 18,23 L16,23 L12,19 L8,23 L6,23 Q4,22 5,21 L9,17 L5,15 Q2,13 4,11")],
 "alloha": [("#12D6CB","M2,21 L10,3 L14,3 L22,21 L17,21 L12,9 L7,21 Z"),("#12D6CB","M10,14 L16,18 L10,22 Z")]

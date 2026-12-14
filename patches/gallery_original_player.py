@@ -28,6 +28,13 @@ once("                section.setTag(\"rf-native-alloha-chooser\");\n           
                 galleryConfigureSources(frames,section,scanPage);""")
 once('                        LinearLayout cell = new LinearLayout(this);','                        LinearLayout cell = new LinearLayout(this);\n                        cell.setTag("rf-provider:"+provider);')
 once('                        buttons.addView(item, bp);','                        item.setTag("rf-provider:"+provider);\n                        buttons.addView(item, bp);')
+once('                    final String frameSource = frame.optString("src", "");','                    final String frameSource = frame.optString("src", "");\n                    if(galleryPeerTubeId(frameSource)!=null)continue;')
+a=s.index('                    String label = "VK".equalsIgnoreCase(provider) ? "VK "')
+b=s.index('\n',a)
+s=s[:a]+'''                    if("VK".equalsIgnoreCase(provider))vkEpisodeNumber++;
+                    String label=galleryEpisodeLabel(frame,frames,provider,i);'''+s[b:]
+once('        String second = status.isEmpty() ? " " : status;','        if(status.isEmpty())return label;\n        String second = status;')
+once('                web.setVisibility(View.INVISIBLE);web.loadUrl(target);','                web.setVisibility(View.INVISIBLE);\n                if(isNativeFilmDetailUrl(target)&&nativeFilmDetailLayer!=null){nativeFilmDetailLayer.setVisibility(View.VISIBLE);nativeFilmDetailLayer.bringToFront();showNativeFilmDetailLoading();}\n                web.loadUrl(target);')
 # The synopsis has its own focusable, bounded viewport; no truncation or popup.
 once('        if (!description.isEmpty()) {\n            TextView synopsis = text(description, 15, muted, false);','''        final ScrollView descriptionScroll=new ScrollView(this);
         descriptionScroll.setFillViewport(false);
@@ -75,6 +82,11 @@ once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''   
         LinearLayout.LayoutParams playerParams=new LinearLayout.LayoutParams(-1,Math.round(Math.max(1,cinemaWidth-dp(6))*9f/16f)+dp(6));
         cinema.addView(galleryOriginalHolder,playerParams);
         cinema.addView(sourceScroll,sourceParams);
+        galleryEpisodePanel=new LinearLayout(this);
+        galleryEpisodePanel.setOrientation(LinearLayout.VERTICAL);
+        galleryEpisodePanel.setClipChildren(false);
+        galleryEpisodePanel.setVisibility(View.GONE);
+        cinema.addView(galleryEpisodePanel,new LinearLayout.LayoutParams(-1,-2));
         hero.addView(cinema,narrow?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,0.64f));
         LinearLayout details=new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
@@ -177,7 +189,7 @@ methods=r'''
     private WebView galleryOriginal;
     private WebView galleryFullscreenOwner;
     private int galleryVisualEpoch;
-    private boolean galleryRevealPending;
+    private boolean galleryRevealPending,galleryFrameShown;
     private long galleryReadySince;
     private boolean galleryPlayerKey(int key){
         return key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
@@ -215,7 +227,63 @@ methods=r'''
     private TextView galleryPlayerStatus;
     private String galleryFrameDiagnostic="WAITING_DOCUMENT";
     private FrameLayout galleryOriginalHolder;
-    private LinearLayout gallerySourceButtons;
+    private LinearLayout gallerySourceButtons,galleryEpisodePanel;
+    private final java.util.LinkedHashMap<String,java.util.ArrayList<Button>> galleryEpisodeButtons=new java.util.LinkedHashMap<>();
+    private void galleryCollectEpisodeButtons(View v){
+        Object tag=v.getTag();
+        if(tag instanceof String&&((String)tag).startsWith("rf-provider:")){
+            Button item=v instanceof Button?(Button)v:null;
+            if(item==null&&v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(g.getChildAt(i) instanceof Button){item=(Button)g.getChildAt(i);break;}}
+            if(item!=null){
+                String provider=((String)tag).substring("rf-provider:".length());
+                java.util.ArrayList<Button> list=galleryEpisodeButtons.get(provider);
+                if(list==null){list=new java.util.ArrayList<>();galleryEpisodeButtons.put(provider,list);}
+                list.add(item);
+            }
+            return;
+        }
+        if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)galleryCollectEpisodeButtons(g.getChildAt(i));}
+    }
+    private String galleryEpisodeLabel(org.json.JSONObject frame,org.json.JSONArray frames,String provider,int index){
+        String caption=frame.optString("episodeCaption","").trim();
+        if(!caption.isEmpty())return caption;
+        int total=0,number=0;
+        for(int i=0;i<frames.length();i++){
+            org.json.JSONObject item=frames.optJSONObject(i);
+            if(item==null||item.optBoolean("alloha",false)||galleryPeerTubeId(item.optString("src",""))!=null||!provider.equals(item.optString("provider","Плеер")))continue;
+            total++;if(i<=index)number++;
+        }
+        return total<=1?"Смотреть":"Серия "+number;
+    }
+    private void galleryRenderEpisodeTiles(java.util.ArrayList<Button> items,int page,TextView state){
+        if(galleryEpisodePanel==null)return;
+        galleryEpisodePanel.removeAllViews();galleryEpisodePanel.setVisibility(View.VISIBLE);
+        int count=items.size(),size=24,pages=Math.max(1,(count+size-1)/size),current=Math.max(0,Math.min(page,pages-1));
+        LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(2),dp(16),dp(2),dp(6));
+        head.addView(text(count<=1?"Воспроизведение":"Серии",20,Color.WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
+        if(pages>1){
+            head.addView(text((current*size+1)+"–"+Math.min(count,(current+1)*size)+" из "+count,13,muted,false));
+            Button prev=button("‹",false),next=button("›",false);
+            prev.setEnabled(current>0);next.setEnabled(current+1<pages);
+            for(Button b:new Button[]{prev,next}){b.setMinWidth(0);b.setMinimumWidth(0);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(38),dp(34));lp.leftMargin=dp(6);head.addView(b,lp);}
+            prev.setOnClickListener(v->galleryRenderEpisodeTiles(items,current-1,state));next.setOnClickListener(v->galleryRenderEpisodeTiles(items,current+1,state));
+        }
+        galleryEpisodePanel.addView(head,new LinearLayout.LayoutParams(-1,-2));
+        if(count==0){galleryEpisodePanel.addView(text("Нет доступных серий",14,muted,false));return;}
+        int columns=count==1?1:Math.min(6,Math.max(2,(galleryEpisodePanel.getWidth()>0?galleryEpisodePanel.getWidth():Math.round(sidebarContentWidth()*.60f))/dp(74)));
+        LinearLayout row=null;
+        for(int i=current*size;i<Math.min(count,(current+1)*size);i++){
+            if((i-current*size)%columns==0){row=new LinearLayout(this);row.setClipChildren(false);galleryEpisodePanel.addView(row,new LinearLayout.LayoutParams(-1,-2));}
+            Button item=items.get(i);
+            if(item.getParent() instanceof ViewGroup)((ViewGroup)item.getParent()).removeView(item);
+            item.setMinWidth(0);item.setMinimumWidth(0);item.setMinHeight(0);item.setMinimumHeight(0);
+            item.setTextSize(15);item.setGravity(Gravity.CENTER);item.setSingleLine(false);item.setMaxLines(2);item.setPadding(dp(4),dp(2),dp(4),dp(2));
+            LinearLayout.LayoutParams lp=count==1?new LinearLayout.LayoutParams(dp(180),dp(48)):new LinearLayout.LayoutParams(0,dp(49),1);
+            lp.setMargins(dp(3),dp(4),dp(3),dp(4));row.addView(item,lp);
+            if(i==Math.min(count,(current+1)*size)-1&&count>1)for(int j=(i-current*size)%columns+1;j<columns;j++){View spacer=new View(this);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,1,1);sp.setMargins(dp(3),0,dp(3),0);row.addView(spacer,sp);}
+        }
+        if(state!=null){if(state.getParent() instanceof ViewGroup)((ViewGroup)state.getParent()).removeView(state);galleryEpisodePanel.addView(state,new LinearLayout.LayoutParams(-1,-2));}
+    }
     private String galleryCurrentProvider="";
     private final java.util.ArrayList<String> galleryPeerTubeSources=new java.util.ArrayList<>();
     private int galleryPeerTubeRequest;
@@ -231,27 +299,15 @@ methods=r'''
         }catch(Exception e){return null;}
     }
     private void galleryShowPeerTube(){
-        if(galleryOriginalHolder==null)return;
-        galleryOriginalHolder.removeAllViews();
-        galleryOriginalHolder.setVisibility(View.VISIBLE);
-        LinearLayout content=new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.CENTER);
-        content.setPadding(dp(12),dp(10),dp(12),dp(10));
-        ScrollView scroll=new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
-        galleryOriginalHolder.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-        TextView state=text("PeerTube · Media3",17,Color.WHITE,true);
-        state.setGravity(Gravity.CENTER);
-        content.addView(state,new LinearLayout.LayoutParams(-1,-2));
+        if(galleryEpisodePanel==null)return;
+        java.util.ArrayList<Button> items=new java.util.ArrayList<>();
+        TextView state=text("",13,muted,false);
         for(int i=0;i<galleryPeerTubeSources.size();i++){
             final String source=galleryPeerTubeSources.get(i);
-            Button play=button(galleryPeerTubeSources.size()==1?"Воспроизвести":("Видео "+(i+1)),false);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(44));
-            lp.topMargin=dp(8);content.addView(play,lp);
-            play.setOnClickListener(v->galleryPlayPeerTube(source,state));
+            Button play=button(galleryPeerTubeSources.size()==1?"Смотреть":("Видео "+(i+1)),false);
+            play.setOnClickListener(v->galleryPlayPeerTube(source,state));items.add(play);
         }
+        galleryRenderEpisodeTiles(items,0,state);
     }
     private void galleryPlayPeerTube(String source,TextView state){
         String id=galleryPeerTubeId(source);
@@ -345,6 +401,7 @@ methods=r'''
     private void galleryConfigureSources(org.json.JSONArray frames,LinearLayout section,String pageUrl){
         if(gallerySourceButtons==null||galleryOriginalHolder==null)return;
         gallerySourceButtons.removeAllViews();
+        galleryEpisodeButtons.clear();galleryCollectEpisodeButtons(section);
         galleryPeerTubeSources.clear();
         java.util.LinkedHashMap<String,String> providers=new java.util.LinkedHashMap<>();
         for(int i=0;i<frames.length();i++){
@@ -363,7 +420,7 @@ methods=r'''
         for(String provider:priority)if(providers.containsKey(provider))order.add(provider);
         for(String provider:providers.keySet())if(!order.contains(provider))order.add(provider);
         for(String provider:order){
-            String label="VK".equals(provider)?"VK Видео":provider;
+            String label="VK".equals(provider)?"VK Видео":("ВГТРК".equals(provider)?"Россия 1":("NTV".equals(provider)?"НТВ":provider));
             Button b=button(label,false);
             sidebarProviderIcon(b,provider);
             b.setTextSize(14);
@@ -373,6 +430,7 @@ methods=r'''
             gallerySourceButtons.addView(b,bp);
             final String src=providers.get(provider);
             b.setId(View.generateViewId());
+            b.setTag(provider);
             b.setOnClickListener(v->{
                 gallerySelectSource(provider,src,pageUrl,section);
                 if("Alloha".equals(provider)&&galleryOriginal!=null&&!v.isInTouchMode()&&galleryOriginal.getVisibility()==View.VISIBLE){
@@ -389,10 +447,12 @@ methods=r'''
         if(gallerySourceButtons==null||galleryOriginalHolder==null)return;
         for(int i=0;i<gallerySourceButtons.getChildCount();i++){
             Button b=(Button)gallerySourceButtons.getChildAt(i);
-            boolean selected=b.getText().toString().equals("VK".equals(provider)?"VK Видео":provider);
+            boolean selected=provider.equals(b.getTag());
             galleryButtons.put(b,selected);
             b.setBackground(galleryButtonBackground(selected));
         }
+        section.setVisibility(View.GONE);
+        if(galleryEpisodePanel!=null)galleryEpisodePanel.setVisibility(View.GONE);
         if("Alloha".equals(provider)){
             section.setVisibility(View.GONE);
             galleryOriginalHolder.setVisibility(View.VISIBLE);
@@ -400,12 +460,14 @@ methods=r'''
         }else if("PeerTube".equals(provider)){
             galleryReleaseOriginal();
             section.setVisibility(View.GONE);
+            galleryOriginalHolder.setVisibility(View.GONE);
             galleryShowPeerTube();
         }else{
             galleryReleaseOriginal();
             galleryOriginalHolder.setVisibility(View.GONE);
-            galleryFilterProvider(section,provider);
-            section.setVisibility(View.VISIBLE);
+            java.util.ArrayList<Button> items=galleryEpisodeButtons.get(provider);
+            if(items==null)items=new java.util.ArrayList<>();
+            galleryRenderEpisodeTiles(items,0,null);
         }
         galleryCurrentProvider=provider;
     }
@@ -434,7 +496,7 @@ methods=r'''
             player.setPointerIcon(android.view.PointerIcon.getSystemIcon(this,android.view.PointerIcon.TYPE_ARROW));
         galleryOriginal=player;
         galleryVisualEpoch++;
-        galleryRevealPending=false;
+        galleryRevealPending=false;galleryFrameShown=false;
         galleryReadySince=0L;
         galleryFrameDiagnostic="WAITING_DOCUMENT";
         player.setBackgroundColor(Color.BLACK);
@@ -443,7 +505,7 @@ methods=r'''
         player.setOverScrollMode(View.OVER_SCROLL_NEVER);
         player.setVisibility(View.VISIBLE);
         // Keep the renderer attached and measured, but never expose the unprepared page.
-        player.setAlpha(0f);
+        player.setAlpha(1f);
         player.setFocusable(false);
         player.setFocusableInTouchMode(false);
         player.setId(View.generateViewId());
@@ -493,11 +555,10 @@ methods=r'''
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 if(galleryOriginal!=v)return;
-                boolean wasVisible=v.getAlpha()>0f;
+                boolean wasVisible=galleryFrameShown;
                 galleryVisualEpoch++;
-                galleryRevealPending=false;
+                galleryRevealPending=false;galleryFrameShown=false;
                 galleryReadySince=0L;
-                v.setAlpha(0f);
                 if(galleryPlayerStatus!=null){
                     galleryPlayerStatus.setText("Загрузка оригинального плеера…");
                     galleryPlayerStatus.setVisibility(View.VISIBLE);
@@ -576,13 +637,14 @@ methods=r'''
         // A separate UI deadline also covers navigation errors and missing callbacks.
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
             if(galleryOriginal!=player||galleryPlayerStatus==null||galleryPlayerStatus.getVisibility()!=View.VISIBLE)return;
+            galleryRevealPending=false;
             galleryPlayerStatus.setText("Alloha: "+galleryFrameDiagnostic+"\nНажмите для повтора.");
             galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();galleryOpenOriginal(source,pageUrl);});
             android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_TIMEOUT");
         },20000L);
     }
     private void galleryLocateOriginalFrame(WebView player,String source,int attempt){
-        if(galleryOriginal!=player||galleryRevealPending||player.getAlpha()>0f)return;
+        if(galleryOriginal!=player||galleryRevealPending||galleryFrameShown)return;
         final int epoch=galleryVisualEpoch;
         String js="(function(src,focus){try{if(!document.body||location.protocol!=='https:')return 'DOCUMENT_NOT_READY';var want=new URL(src,location.href);"+
             "var frames=Array.from(document.querySelectorAll('iframe'));"+
@@ -616,7 +678,7 @@ methods=r'''
             "if(focus&&covered===0&&document.activeElement!==f)f.focus({preventScroll:true});"+
             "return covered===0?'READY':'READY_WITH_OVERLAY_'+covered;}catch(e){return 'JS_ERROR';}})("+org.json.JSONObject.quote(source)+","+(player.hasFocus()&&!player.isInTouchMode())+")";
         player.evaluateJavascript(js,result->{
-            if(galleryOriginal!=player||galleryVisualEpoch!=epoch||galleryRevealPending||player.getAlpha()>0f)return;
+            if(galleryOriginal!=player||galleryVisualEpoch!=epoch||galleryRevealPending||galleryFrameShown)return;
             String status=result==null?"NO_JS_RESULT":result.replace("\"","");
             if(!galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")&&!galleryFrameDiagnostic.startsWith("HTTP_"))galleryFrameDiagnostic=status;
             if("READY".equals(status)||status.startsWith("READY_WITH_OVERLAY_")){
@@ -628,26 +690,15 @@ methods=r'''
                     return;
                 }
                 galleryRevealPending=true;
-                // Chromium must commit the fitted frame before exposing the WebView.
                 player.postVisualStateCallback(epoch,new WebView.VisualStateCallback(){
                     @Override public void onComplete(long requestId){
-                        if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
-                        // Reveal under the opaque native cover, never above it.
-                        player.setVisibility(View.VISIBLE);
-                        player.setAlpha(1f);
-                        if(galleryPlayerStatus!=null)galleryPlayerStatus.bringToFront();
-                        player.postVisualStateCallback(epoch,new WebView.VisualStateCallback(){
-                            @Override public void onComplete(long committed){
-                                if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
-                                player.postOnAnimation(()->player.postOnAnimation(()->{
-                                    if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
-                                    galleryRevealPending=false;
-                                    player.setFocusable(true);
-                                    player.setFocusableInTouchMode(true);
-                                    if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
-                                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE "+status);
-                                }));
-                            }
+                        if(galleryOriginal!=player||galleryVisualEpoch!=epoch||!galleryRevealPending)return;
+                        player.postOnAnimation(()->{
+                            if(galleryOriginal!=player||galleryVisualEpoch!=epoch||!galleryRevealPending)return;
+                            galleryRevealPending=false;galleryFrameShown=true;
+                            player.setFocusable(true);player.setFocusableInTouchMode(true);
+                            if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
+                            android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE "+status);
                         });
                     }
                 });
