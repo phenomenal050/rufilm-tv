@@ -176,9 +176,9 @@ once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @O
             if(galleryPlayerKey(key)){
                 WebView owner=galleryFullscreenOwner;
                 View surface=customView;
-                KeyEvent routed="RUTUBE".equals(galleryCurrentProvider)?galleryRutubeRemoteKey(event):event;
-                boolean handled=surface!=null&&surface.dispatchKeyEvent(routed);
-                if(!handled&&galleryFullscreenOwner==owner)handled=owner.dispatchKeyEvent(routed);
+                if("RUTUBE".equals(galleryCurrentProvider)&&galleryRutubeCursorKey(event,surface,fullscreenContainer))return true;
+                boolean handled=surface!=null&&surface.dispatchKeyEvent(event);
+                if(!handled&&galleryFullscreenOwner==owner)handled=owner.dispatchKeyEvent(event);
                 if(event.getAction()==KeyEvent.ACTION_DOWN)android.util.Log.d("RuFilmTV-DIAG","GALLERY_FULLSCREEN_KEY "+key+" handled="+handled);
                 return handled;
             }
@@ -186,10 +186,8 @@ once('    @Override public boolean dispatchKeyEvent(KeyEvent event) {','''    @O
         }
         if(customView==null&&galleryOriginal!=null&&galleryOriginal.hasFocus()){
             int key=event.getKeyCode();
-            if("RUTUBE".equals(galleryCurrentProvider)){
-                KeyEvent routed=galleryRutubeRemoteKey(event);
-                if(routed!=event)return galleryOriginal.dispatchKeyEvent(routed);
-            }
+            if("RUTUBE".equals(galleryCurrentProvider)&&galleryFrameShown&&
+                galleryRutubeCursorKey(event,galleryOriginal,galleryOriginalHolder))return true;
             if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
                key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT||
                key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||
@@ -208,18 +206,76 @@ methods=r'''
     private boolean galleryRevealPending,galleryFrameShown;
     private long galleryReadySince;
     private boolean galleryLocateInFlight;
-    // Official RUTUBE web keyboard shortcuts: K play/pause, J/L seek.
-    private KeyEvent galleryRutubeRemoteKey(KeyEvent event){
-        int key=event.getKeyCode(),mapped=key;
-        if(key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||
-            key==KeyEvent.KEYCODE_NUMPAD_ENTER||key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)mapped=KeyEvent.KEYCODE_K;
-        else if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_MEDIA_REWIND)mapped=KeyEvent.KEYCODE_J;
-        else if(key==KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)mapped=KeyEvent.KEYCODE_L;
-        if(mapped==key)return event;
-        if(event.getAction()==KeyEvent.ACTION_DOWN)android.util.Log.d("RuFilmTV-DIAG","GALLERY_RUTUBE_HOTKEY "+key+" -> "+mapped);
-        return new KeyEvent(event.getDownTime(),event.getEventTime(),event.getAction(),mapped,
-            event.getRepeatCount(),0,android.view.KeyCharacterMap.VIRTUAL_KEYBOARD,0,
-            event.getFlags(),android.view.InputDevice.SOURCE_KEYBOARD);
+    private View galleryRutubeCursor, galleryRutubeCursorTarget;
+    private float galleryRutubeCursorX, galleryRutubeCursorY;
+    private final Runnable galleryRutubeHideCursor=()->{
+        if(galleryRutubeCursor!=null)galleryRutubeCursor.setVisibility(View.INVISIBLE);
+    };
+    private void galleryClearRutubeCursor(){
+        if(galleryRutubeCursor!=null){
+            galleryRutubeCursor.removeCallbacks(galleryRutubeHideCursor);
+            if(galleryRutubeCursor.getParent() instanceof ViewGroup)
+                ((ViewGroup)galleryRutubeCursor.getParent()).removeView(galleryRutubeCursor);
+        }
+        galleryRutubeCursor=null;galleryRutubeCursorTarget=null;
+    }
+    private boolean galleryRutubeCursorKey(KeyEvent event,View target,FrameLayout host){
+        int key=event.getKeyCode();
+        boolean arrow=key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT||
+            key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN;
+        boolean click=key==KeyEvent.KEYCODE_DPAD_CENTER||key==KeyEvent.KEYCODE_ENTER||key==KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if(!arrow&&!click)return false;
+        if(target==null||host==null||target.getWidth()<=0||target.getHeight()<=0)return false;
+        if(galleryRutubeCursorTarget!=target||galleryRutubeCursor==null||galleryRutubeCursor.getParent()!=host){
+            galleryClearRutubeCursor();
+            galleryRutubeCursorTarget=target;
+            galleryRutubeCursorX=target.getWidth()/2f;galleryRutubeCursorY=target.getHeight()/2f;
+            galleryRutubeCursor=new View(this){
+                @Override protected void onDraw(android.graphics.Canvas c){
+                    super.onDraw(c);
+                    float w=getWidth(),h=getHeight();
+                    android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    android.graphics.Path path=new android.graphics.Path();
+                    path.moveTo(w*.12f,h*.08f);path.lineTo(w*.12f,h*.83f);
+                    path.lineTo(w*.37f,h*.59f);path.lineTo(w*.55f,h*.93f);
+                    path.lineTo(w*.72f,h*.83f);path.lineTo(w*.55f,h*.51f);
+                    path.lineTo(w*.87f,h*.51f);path.close();
+                    p.setColor(Color.BLACK);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(3));c.drawPath(path,p);
+                    p.setColor(Color.WHITE);p.setStyle(android.graphics.Paint.Style.FILL);c.drawPath(path,p);
+                }
+            };
+            galleryRutubeCursor.setFocusable(false);galleryRutubeCursor.setClickable(false);
+            galleryRutubeCursor.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            galleryRutubeCursor.setElevation(dp(24));
+            host.addView(galleryRutubeCursor,new FrameLayout.LayoutParams(dp(28),dp(28)));
+        }
+        if(arrow&&event.getAction()==KeyEvent.ACTION_DOWN){
+            float step=dp(event.getRepeatCount()>4?28:14);
+            if(key==KeyEvent.KEYCODE_DPAD_LEFT)galleryRutubeCursorX-=step;
+            if(key==KeyEvent.KEYCODE_DPAD_RIGHT)galleryRutubeCursorX+=step;
+            if(key==KeyEvent.KEYCODE_DPAD_UP)galleryRutubeCursorY-=step;
+            if(key==KeyEvent.KEYCODE_DPAD_DOWN)galleryRutubeCursorY+=step;
+        }
+        galleryRutubeCursorX=Math.max(1,Math.min(target.getWidth()-2,galleryRutubeCursorX));
+        galleryRutubeCursorY=Math.max(1,Math.min(target.getHeight()-2,galleryRutubeCursorY));
+        int[] t=new int[2],h=new int[2];target.getLocationInWindow(t);host.getLocationInWindow(h);
+        galleryRutubeCursor.setTranslationX(t[0]-h[0]+galleryRutubeCursorX-dp(3));
+        galleryRutubeCursor.setTranslationY(t[1]-h[1]+galleryRutubeCursorY-dp(2));
+        galleryRutubeCursor.setVisibility(View.VISIBLE);
+        galleryRutubeCursor.removeCallbacks(galleryRutubeHideCursor);
+        galleryRutubeCursor.postDelayed(galleryRutubeHideCursor,5000L);
+        long now=android.os.SystemClock.uptimeMillis();
+        if(arrow&&event.getAction()==KeyEvent.ACTION_DOWN){
+            android.view.MotionEvent hover=android.view.MotionEvent.obtain(now,now,android.view.MotionEvent.ACTION_HOVER_MOVE,galleryRutubeCursorX,galleryRutubeCursorY,0);
+            hover.setSource(android.view.InputDevice.SOURCE_MOUSE);target.dispatchGenericMotionEvent(hover);hover.recycle();
+        }else if(click&&event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled()){
+            android.view.MotionEvent down=android.view.MotionEvent.obtain(now,now,android.view.MotionEvent.ACTION_DOWN,galleryRutubeCursorX,galleryRutubeCursorY,0);
+            android.view.MotionEvent up=android.view.MotionEvent.obtain(now,now+1,android.view.MotionEvent.ACTION_UP,galleryRutubeCursorX,galleryRutubeCursorY,0);
+            down.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            target.dispatchTouchEvent(down);target.dispatchTouchEvent(up);down.recycle();up.recycle();
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_RUTUBE_CURSOR_CLICK");
+        }
+        return true;
     }
     private boolean galleryPlayerKey(int key){
         return key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
@@ -236,6 +292,7 @@ methods=r'''
         WebView owner=galleryFullscreenOwner;
         if(owner==null)return false;
         galleryFullscreenOwner=null;
+        galleryClearRutubeCursor();
         android.webkit.WebChromeClient.CustomViewCallback callback=customViewCallback;
         customViewCallback=null;customView=null;
         View decor=getWindow().getDecorView();
@@ -421,6 +478,7 @@ methods=r'''
         },"GalleryPeerTube").start();
     }
     private void galleryReleaseOriginal(){
+        galleryClearRutubeCursor();
         galleryPeerTubeRequest++;galleryPeerTubeLoading=false;
         if(galleryFullscreenOwner!=null)galleryExitFullscreen();
         if(galleryOriginal!=null){
@@ -689,6 +747,7 @@ methods=r'''
         player.setWebChromeClient(new android.webkit.WebChromeClient(){
             @Override public void onShowCustomView(View view,CustomViewCallback callback){
                 if(galleryOriginal!=player||customView!=null){callback.onCustomViewHidden();return;}
+                galleryClearRutubeCursor();
                 galleryFullscreenOwner=player;
                 galleryRootVisibility=rootLayout.getVisibility();
                 galleryFullscreenKeepScreen=(getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)!=0;

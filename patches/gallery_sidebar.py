@@ -29,6 +29,8 @@ once("        setContentView(root);updateTabs();applyTheme(false);", """        
                 nav.addView(tab,Math.min(i,nav.getChildCount()));
             }
             Button tab=tabs[i];
+            final int menuIndex=i;
+            tab.setOnClickListener(v->{galleryCatalogPages.clear();navigate(menuIndex);});
             sidebarMenuButton(tab,labels[i],sidebarIcons[Math.min(i,sidebarIcons.length-1)]);
             LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-1,dp(36));
             tlp.bottomMargin=dp(3);

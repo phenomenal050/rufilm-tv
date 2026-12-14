@@ -1578,7 +1578,7 @@ methods = r'''
         ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);
         ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);
         ws.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        ws.setMediaPlaybackRequiresUserGesture(true);
+        ws.setMediaPlaybackRequiresUserGesture(fromOriginal);
         ws.setSupportMultipleWindows(false);ws.setJavaScriptCanOpenWindowsAutomatically(false);
         hidden.setWebViewClient(new android.webkit.WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,android.webkit.WebResourceRequest req){
@@ -1598,10 +1598,21 @@ methods = r'''
         final boolean[] closed={false},iframeOpened={false},officialFound={!fromOriginal};
         final String[] officialPage={fromOriginal?null:source};
         final String[] fallbackPage={null};
-        final long deadline=android.os.SystemClock.uptimeMillis()+25000L;
+        final long timeout=90000L;
+        final long deadline=android.os.SystemClock.uptimeMillis()+timeout;
+        final boolean[] revealed={false};
+        final Runnable reveal=()->{
+            if(closed[0]||revealed[0])return;
+            revealed[0]=true;ui.removeCallbacksAndMessages(null);
+            cover.setVisibility(View.GONE);hidden.setFocusable(true);hidden.setFocusableInTouchMode(true);hidden.requestFocus();
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_KEEP_OFFICIAL_EMBED");
+        };
         final Runnable fail=()->{
-            if(closed[0])return;
+            if(closed[0]||revealed[0])return;
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PUBLIC_SOURCE_UNAVAILABLE");
+            if(iframeOpened[0]&&galleryOfficialNavigationAllowed(hidden.getUrl(),false)){
+                reveal.run();return;
+            }
             if(officialPage[0]!=null&&isGalleryFirstChannelPage(officialPage[0])){
                 fallbackPage[0]=officialPage[0];
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_OFFICIAL_FALLBACK");
@@ -1613,7 +1624,7 @@ methods = r'''
         };
         final Runnable poll=new Runnable(){
             @Override public void run(){
-                if(closed[0])return;
+                if(closed[0]||revealed[0])return;
                 if(isFinishing()||isDestroyed()){dialog.dismiss();return;}
                 if(android.os.SystemClock.uptimeMillis()>=deadline){fail.run();return;}
                 String page=hidden.getUrl();
@@ -1640,6 +1651,7 @@ methods = r'''
                                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_ORIGINAL_LINK_FOUND");
                                 cover.setText("Первый канал: подключение…");
                                 officialPage[0]=matches.iterator().next();
+                                ws.setMediaPlaybackRequiresUserGesture(false);
                                 hidden.loadUrl(officialPage[0]);
                                 ui.postDelayed(this,900L);return;
                             }
@@ -1653,8 +1665,8 @@ methods = r'''
                 if(!galleryOfficialNavigationAllowed(page,false)){ui.postDelayed(this,500L);return;}
                 officialFound[0]=true;
                 if(isGalleryFirstChannelPage(page))officialPage[0]=page;
-                hidden.evaluateJavascript("(function(){return [Array.from(document.querySelectorAll('iframe[src],iframe[data-src],iframe[data-lazy-src]')).map(function(f){try{return new URL(f.getAttribute('src')||f.getAttribute('data-src')||f.getAttribute('data-lazy-src'),location.href).href;}catch(e){return '';}}),Array.from(document.querySelectorAll('video,video source[src]')).map(function(v){return v.currentSrc||v.src||'';})];})()",value->{
-                    if(closed[0])return;
+                hidden.evaluateJavascript("(function(){return [Array.from(document.querySelectorAll('iframe[src],iframe[data-src],iframe[data-lazy-src]')).map(function(f){try{return new URL(f.getAttribute('src')||f.getAttribute('data-src')||f.getAttribute('data-lazy-src'),location.href).href;}catch(e){return '';}}),Array.from(document.querySelectorAll('video,video source[src]')).map(function(v){return v.currentSrc||v.src||'';}),Array.from(document.querySelectorAll('video')).some(function(v){return !v.paused&&v.readyState>=2&&v.currentTime>0;})];})()",value->{
+                    if(closed[0]||revealed[0])return;
                     try{
                         org.json.JSONArray data=new org.json.JSONArray(value);
                         org.json.JSONArray frames=data.getJSONArray(0),media=data.getJSONArray(1);
@@ -1670,6 +1682,7 @@ methods = r'''
                             if(embeds.size()==1){
                                 iframeOpened[0]=true;
                                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PUBLIC_EMBED_FOUND");
+                                cover.setText("Первый канал: загрузка плеера…");
                                 hidden.loadUrl(embeds.iterator().next());
                                 ui.postDelayed(this,900L);return;
                             }
@@ -1688,6 +1701,10 @@ methods = r'''
                             intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE,candidate.toLowerCase(java.util.Locale.ROOT).endsWith(".m3u8")?"application/x-mpegURL":"video/mp4");
                             android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PUBLIC_HANDOFF");
                             startActivity(intent);return;
+                        }
+                        if(iframeOpened[0]&&data.optBoolean(2,false)){
+                            android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_OFFICIAL_PLAYING");
+                            reveal.run();return;
                         }
                     }catch(Exception ignored){}
                     ui.postDelayed(this,750L);
@@ -1714,7 +1731,7 @@ methods = r'''
         if(window!=null){window.setLayout(-1,-1);window.getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}
         android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_HIDDEN_START");
-        hidden.loadUrl(source);ui.postDelayed(poll,600L);ui.postDelayed(fail,25000L);
+        hidden.loadUrl(source);ui.postDelayed(poll,600L);ui.postDelayed(fail,timeout);
     }
 
     private boolean isGalleryOriginalTvPage(String value) {
