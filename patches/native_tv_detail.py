@@ -1538,7 +1538,33 @@ methods = r'''
 
     // Gallery 44: ordinary official page navigation; only explicitly declared
     // public HTTPS video sources. No cookie/header copying or network interception.
+    private String galleryFirstChannelLinksScript(){
+        return "(function(){var a=Array.from(document.querySelectorAll('a,img,picture,area,[data-href],[data-url],[data-link]')),r=[];a.forEach(function(x){var picture=x.matches('img,picture,area')||!!x.querySelector('img,picture');function add(u){if(!u)return;try{r.push([new URL(u,location.href).href,picture]);}catch(e){}}['href','data-href','data-url','data-link'].forEach(function(k){add(x.getAttribute(k));});if(picture&&x.matches('a[onclick]')){var h=(x.getAttribute('onclick')||'').trim();var m=h.match(/^window[.]open[ ]*[(][ ]*/);if(m){var tail=h.slice(m[0].length),q=tail.charCodeAt(0);if(q===39||q===34){var end=tail.indexOf(tail.charAt(0),1);if(end>1){var candidate=tail.slice(1,end);if(candidate.startsWith('https://')&&candidate.indexOf(String.fromCharCode(92))===-1)add(candidate);}}}}});return r;})()";
+    }
+    private boolean galleryFirstChannelResolving=false;
     private void galleryStartFirstChannel(String source) {
+        if(!isGalleryOriginalTvPage(source)||web==null||!java.util.Objects.equals(source,web.getUrl())){
+            galleryStartFirstChannelResolved(source);return;
+        }
+        if(galleryFirstChannelResolving||galleryOfficialDialog!=null||isFinishing()||isDestroyed())return;
+        galleryFirstChannelResolving=true;
+        final WebView active=web;
+        active.evaluateJavascript(galleryFirstChannelLinksScript(),value->{
+            galleryFirstChannelResolving=false;
+            if(web!=active||!java.util.Objects.equals(source,active.getUrl())||isFinishing()||isDestroyed()||galleryOfficialDialog!=null)return;
+            java.util.LinkedHashSet<String> matches=new java.util.LinkedHashSet<>();
+            try{
+                org.json.JSONArray rows=new org.json.JSONArray(value);
+                for(int i=0;i<rows.length();i++){
+                    org.json.JSONArray row=rows.optJSONArray(i);
+                    if(row!=null&&row.optBoolean(1,false)&&isGalleryFirstChannelPage(row.optString(0)))matches.add(row.optString(0));
+                }
+            }catch(Exception ignored){}
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_ACTIVE_PAGE_LINKS "+matches.size());
+            galleryStartFirstChannelResolved(matches.size()==1?matches.iterator().next():source);
+        });
+    }
+    private void galleryStartFirstChannelResolved(String source) {
         final boolean fromOriginal=isGalleryOriginalTvPage(source);
         if((!fromOriginal&&!isGalleryFirstChannelPage(source))||isFinishing()||isDestroyed()||
             nativePlayerLaunching||galleryOfficialDialog!=null)return;
@@ -1579,7 +1605,10 @@ methods = r'''
             if(officialPage[0]!=null&&isGalleryFirstChannelPage(officialPage[0])){
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_OFFICIAL_FALLBACK");
                 galleryOpenOfficialProvider(officialPage[0],false);
-            }else android.widget.Toast.makeText(MainActivity.this,"Ссылка на Первый канал не найдена. Долгое нажатие: открыть страницу вручную.",android.widget.Toast.LENGTH_LONG).show();
+            }else if(fromOriginal){
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_VISIBLE_SOURCE_FALLBACK");
+                galleryOpenOfficialProvider(source,false);
+            }
         };
         final Runnable poll=new Runnable(){
             @Override public void run(){
@@ -1591,7 +1620,7 @@ methods = r'''
                 if(fromOriginal&&isGalleryOriginalTvPage(page)){
                     // HAR: AJAX inserts an image anchor with href=#1 and a literal window.open URL.
                     // Read only the literal destination, never execute the handler.
-                    hidden.evaluateJavascript("(function(){var a=Array.from(document.querySelectorAll('a,img,picture,area,[data-href],[data-url],[data-link]')),r=[];a.forEach(function(x){var picture=x.matches('img,picture,area')||!!x.querySelector('img,picture');function add(u){if(!u)return;try{r.push([new URL(u,location.href).href,picture]);}catch(e){}}['href','data-href','data-url','data-link'].forEach(function(k){add(x.getAttribute(k));});if(picture&&x.matches('a[onclick]')){var h=(x.getAttribute('onclick')||'').trim();var m=h.match(/^window[.]open[ ]*[(][ ]*/);if(m){var tail=h.slice(m[0].length),q=tail.charCodeAt(0);if(q===39||q===34){var end=tail.indexOf(tail.charAt(0),1);if(end>1){var candidate=tail.slice(1,end);if(candidate.startsWith('https://')&&candidate.indexOf(String.fromCharCode(92))===-1)add(candidate);}}}}});return r;})()",value->{
+                    hidden.evaluateJavascript(galleryFirstChannelLinksScript(),value->{
                         if(closed[0])return;
                         try{
                             org.json.JSONArray links=new org.json.JSONArray(value);

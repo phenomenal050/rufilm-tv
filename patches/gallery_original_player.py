@@ -573,7 +573,7 @@ methods=r'''
         player.setOnFocusChangeListener((v,focused)->{
             if(galleryOriginal!=player)return;
             galleryOriginalHolder.setBackground(galleryRim(focused,false,12));
-            if(focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
+            if(!rutube&&focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
         });
         if(gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){
             View first=gallerySourceButtons.findViewWithTag(rutube?"RUTUBE":"Alloha");
@@ -585,7 +585,7 @@ methods=r'''
         android.webkit.WebSettings settings=player.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        if(web!=null)settings.setUserAgentString(web.getSettings().getUserAgentString());
+        if(!rutube&&web!=null)settings.setUserAgentString(web.getSettings().getUserAgentString());
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -614,6 +614,7 @@ methods=r'''
             @Override public boolean shouldOverrideUrlLoading(WebView v,android.webkit.WebResourceRequest request){
                 if(!request.isForMainFrame())return false;
                 Uri u=request.getUrl();
+                if(rutube)return !galleryRutubeNavigationAllowed(u.toString());
                 return !"https".equalsIgnoreCase(u.getScheme())||!java.util.Objects.equals(detail.getHost(),u.getHost());
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
@@ -629,7 +630,7 @@ methods=r'''
                     galleryPlayerStatus.bringToFront();
                 }
                 final int pageEpoch=galleryVisualEpoch;
-                v.postDelayed(()->{if(galleryOriginal==v&&galleryVisualEpoch==pageEpoch)galleryLocateOriginalFrame(v,source,0);},250L);
+                if(!rutube)v.postDelayed(()->{if(galleryOriginal==v&&galleryVisualEpoch==pageEpoch)galleryLocateOriginalFrame(v,source,0);},250L);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_START");
             }
             @Override public void onReceivedError(WebView v,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error){
@@ -653,10 +654,12 @@ methods=r'''
                 android.util.Log.w("RuFilmTV-DIAG","GALLERY_DOCUMENT_HTTP status="+response.getStatusCode());
             }
             @Override public void onPageCommitVisible(WebView v,String url){
-                if(galleryOriginal==v)galleryLocateOriginalFrame(v,source,0);
+                if(galleryOriginal!=v)return;
+                if(rutube)galleryRevealDirectRutube(v);else galleryLocateOriginalFrame(v,source,0);
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(galleryOriginal!=v)return;
+                if(rutube){galleryRevealDirectRutube(v);return;}
                 galleryLocateOriginalFrame(v,source,0);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_FINISH");
                 String color=String.format(java.util.Locale.US,"#%06X",accent&0xffffff);
@@ -701,7 +704,10 @@ methods=r'''
         // Navigate normally to the real detail document. The site creates
         // its own iframe and supplies its own player session and permissions.
         // Do not rewrite frame URLs, provider tokens, headers or access checks.
-        player.loadUrl(pageUrl);
+        if(rutube){
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_RUTUBE_EMBED_IN_FRAME");
+            player.loadUrl(source);
+        }else player.loadUrl(pageUrl);
         // onPageStarted owns the readiness polling for this navigation.
         // A separate UI deadline also covers navigation errors and missing callbacks.
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
@@ -711,6 +717,15 @@ methods=r'''
             galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();galleryOpenOriginal(source,pageUrl);});
             android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_TIMEOUT");
         },15000L);
+    }
+    private void galleryRevealDirectRutube(WebView player){
+        if(galleryOriginal!=player||galleryFrameShown)return;
+        if(galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")||galleryFrameDiagnostic.startsWith("HTTP_"))return;
+        galleryFrameShown=true;
+        player.setAlpha(1f);player.setFocusable(true);player.setFocusableInTouchMode(true);
+        if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
+        if(!player.isInTouchMode())player.requestFocus();
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY_RUTUBE_EMBED_VISIBLE");
     }
     private void galleryLocateOriginalFrame(WebView player,String source,int attempt){
         if(galleryOriginal!=player||galleryRevealPending||galleryFrameShown||galleryLocateInFlight)return;
