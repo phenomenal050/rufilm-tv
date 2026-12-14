@@ -276,13 +276,13 @@ methods=r'''
         int columns=count==1?1:Math.min(5,Math.max(1,(galleryEpisodePanel.getWidth()>0?galleryEpisodePanel.getWidth():Math.round(sidebarContentWidth()*.60f))/dp(96)));
         LinearLayout row=null;
         for(int i=current*size;i<Math.min(count,(current+1)*size);i++){
-            if((i-current*size)%columns==0){row=new LinearLayout(this);row.setClipChildren(false);galleryEpisodePanel.addView(row,new LinearLayout.LayoutParams(-1,-2));}
+            if((i-current*size)%columns==0){row=new LinearLayout(this);row.setBaselineAligned(false);row.setGravity(Gravity.TOP);row.setClipChildren(false);galleryEpisodePanel.addView(row,new LinearLayout.LayoutParams(-1,-2));}
             Button item=items.get(i);
             if(item.getParent() instanceof ViewGroup)((ViewGroup)item.getParent()).removeView(item);
             item.setMinWidth(0);item.setMinimumWidth(0);item.setMinHeight(0);item.setMinimumHeight(0);
             item.setTextSize(19.5f);item.setGravity(Gravity.CENTER);item.setSingleLine(false);item.setMaxLines(2);item.setPadding(dp(4),dp(2),dp(4),dp(2));
             LinearLayout.LayoutParams lp=count==1?new LinearLayout.LayoutParams(dp(234),dp(62)):new LinearLayout.LayoutParams(0,dp(64),1);
-            lp.setMargins(dp(3),dp(4),dp(3),dp(4));row.addView(item,lp);
+            lp.gravity=Gravity.TOP;lp.setMargins(dp(3),dp(4),dp(3),dp(4));row.addView(item,lp);
             if(i==Math.min(count,(current+1)*size)-1&&count>1)for(int j=(i-current*size)%columns+1;j<columns;j++){View spacer=new View(this);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,1,1);sp.setMargins(dp(3),0,dp(3),0);row.addView(spacer,sp);}
         }
         if(state!=null){if(state.getParent() instanceof ViewGroup)((ViewGroup)state.getParent()).removeView(state);galleryEpisodePanel.addView(state,new LinearLayout.LayoutParams(-1,-2));}
@@ -527,7 +527,7 @@ methods=r'''
         player.setOverScrollMode(View.OVER_SCROLL_NEVER);
         player.setVisibility(View.VISIBLE);
         // Keep the renderer attached and measured, but never expose the unprepared page.
-        player.setAlpha(1f);
+        player.setAlpha(0f);
         player.setFocusable(false);
         player.setFocusableInTouchMode(false);
         player.setId(View.generateViewId());
@@ -582,6 +582,8 @@ methods=r'''
                 galleryVisualEpoch++;
                 galleryRevealPending=false;galleryFrameShown=false;galleryLocateInFlight=false;
                 galleryReadySince=0L;
+                v.setAlpha(0f);
+                v.setFocusable(false);v.setFocusableInTouchMode(false);
                 if(galleryPlayerStatus!=null){
                     galleryPlayerStatus.setText("Загрузка оригинального плеера…");
                     galleryPlayerStatus.setVisibility(View.VISIBLE);
@@ -611,8 +613,12 @@ methods=r'''
                 galleryFrameDiagnostic="HTTP_"+response.getStatusCode();
                 android.util.Log.w("RuFilmTV-DIAG","GALLERY_DOCUMENT_HTTP status="+response.getStatusCode());
             }
+            @Override public void onPageCommitVisible(WebView v,String url){
+                if(galleryOriginal==v)galleryLocateOriginalFrame(v,source,0);
+            }
             @Override public void onPageFinished(WebView v,String url){
                 if(galleryOriginal!=v)return;
+                galleryLocateOriginalFrame(v,source,0);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_FINISH");
                 String color=String.format(java.util.Locale.US,"#%06X",accent&0xffffff);
                 String css=":focus-visible{outline:3px solid "+color+" !important;outline-offset:2px !important;}";
@@ -708,7 +714,7 @@ methods=r'''
             if(galleryRevealPending||galleryFrameShown)return;
             String status=result==null?"NO_JS_RESULT":result.replace("\"","");
             if(!galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")&&!galleryFrameDiagnostic.startsWith("HTTP_"))galleryFrameDiagnostic=status;
-            if("READY".equals(status)||status.startsWith("READY_WITH_OVERLAY_")){
+            if("READY".equals(status)){
                 galleryFrameDiagnostic=status;
                 galleryRevealPending=true;
                 player.postVisualStateCallback(epoch,new WebView.VisualStateCallback(){
@@ -717,6 +723,7 @@ methods=r'''
                         player.postOnAnimation(()->{
                             if(galleryOriginal!=player||galleryVisualEpoch!=epoch||!galleryRevealPending)return;
                             galleryRevealPending=false;galleryFrameShown=true;
+                            player.setAlpha(1f);
                             player.setFocusable(true);player.setFocusableInTouchMode(true);
                             if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
                             if(!player.isInTouchMode())player.requestFocus();
@@ -724,7 +731,7 @@ methods=r'''
                         });
                     }
                 });
-            }else if(attempt<35){
+            }else if(attempt<45){
                 galleryReadySince=0L;
                 if(attempt%5==0)android.util.Log.i("RuFilmTV-DIAG","GALLERY_FRAME_STATUS "+status+" attempt="+attempt);
                 player.postDelayed(()->{if(galleryOriginal==player&&galleryVisualEpoch==epoch)galleryLocateOriginalFrame(player,source,attempt+1);},300L);

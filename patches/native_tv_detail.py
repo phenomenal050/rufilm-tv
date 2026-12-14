@@ -1917,7 +1917,7 @@ methods = r'''
         }
         final LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.TRANSPARENT);
+        panel.setBackgroundColor(Color.BLACK);
         final Button close = new Button(this);
         close.setText("Отмена");
         final WebView official = new WebView(this);
@@ -1995,6 +1995,8 @@ methods = r'''
         showOfficial.setOnClickListener(v -> {
             // Show the official controls only on a deliberate user request.
             panel.setBackgroundColor(Color.BLACK);
+            official.onResume();
+            official.loadUrl(autoplayUrl);
             official.setAlpha(1f);
             loading.setVisibility(View.GONE);
             official.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -2006,7 +2008,7 @@ methods = r'''
         playerArea.addView(loading,new FrameLayout.LayoutParams(loadingWidth,-2,android.view.Gravity.CENTER));
         // Keep the current detail screen visible during normal connection.
         // Only reveal the native error/recovery panel if autoplay times out.
-        loading.setVisibility(View.INVISIBLE);
+        loading.setVisibility(View.VISIBLE);
         loading.bringToFront();
         panel.addView(playerArea,new LinearLayout.LayoutParams(-1,0,1f));
         dialog.setContentView(panel);
@@ -2020,7 +2022,7 @@ methods = r'''
             private boolean fallbackShown = false;
             private final long startedAt = android.os.SystemClock.elapsedRealtime();
             @Override public void run() {
-                if (!dialog.isShowing() || handedOff) return;
+                if (!dialog.isShowing() || handedOff || fallbackShown) return;
                 if (!fallbackShown && android.os.SystemClock.elapsedRealtime()-startedAt>=30000L) {
                     fallbackShown=true;
                     setNativeRenButtonState(renSelection,3);
@@ -2029,7 +2031,12 @@ methods = r'''
                     showOfficial.setVisibility(View.VISIBLE);
                     loading.setVisibility(View.VISIBLE);
                     close.requestFocus();
+                    // Stop the hidden playback before presenting recovery choices.
+                    official.stopLoading();
+                    official.onPause();
+                    official.loadUrl("about:blank");
                     RuFilmDiagnostics.playStage(MainActivity.this,"PLAY_REN_AUTO_TIMEOUT","РЕН ТВ");
+                    return;
                 }
                 if (remaining-- <= 0) return;
                 if (!isRenOfficialEmbed(official.getUrl())) {
@@ -2043,7 +2050,7 @@ methods = r'''
                 // protected media or access cross-origin frame contents.
                 official.evaluateJavascript("(function(){var v=document.querySelector('video');if(!v)return {state:[]};var s=[v.readyState,v.networkState,v.paused?1:0,v.error?v.error.code:0];if(location.origin!=='https://ren.tv'||v.paused||v.ended||v.error||v.readyState<2||v.mediaKeys||!(v.currentTime>0.5))return {state:s};return {state:s,url:v.currentSrc||'',position:v.currentTime};})()",
                     raw -> {
-                        if (!dialog.isShowing() || handedOff || !isRenOfficialEmbed(official.getUrl())) return;
+                        if (!dialog.isShowing() || handedOff || fallbackShown || !isRenOfficialEmbed(official.getUrl())) return;
                         try {
                             org.json.JSONObject data = new org.json.JSONObject(raw == null ? "{}" : raw);
                             org.json.JSONArray state = data.optJSONArray("state");
@@ -2079,6 +2086,8 @@ methods = r'''
             if (!renHandoff[0]) setNativeRenButtonState(renSelection,3);
             RuFilmDiagnostics.playStage(this,"PLAY_REN_EMBED_CLOSED","РЕН ТВ");
             official.stopLoading();
+            official.onPause();
+            official.loadUrl("about:blank");
             playerArea.removeView(official);
             official.destroy();
         });
