@@ -92,8 +92,9 @@ once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''   
         final String originalTvPage=web==null?"":web.getUrl();
         if(isGalleryOriginalTvPage(originalTvPage)){
             galleryEpisodePanel.setVisibility(View.VISIBLE);
-            Button openOriginal=button("ОТКРЫТЬ ОРИГИНАЛЬНУЮ СТРАНИЦУ",false);
-            openOriginal.setOnClickListener(v->galleryOpenOfficialProvider(originalTvPage,false));
+            Button openOriginal=button("СМОТРЕТЬ",false);
+            openOriginal.setOnClickListener(v->galleryStartFirstChannel(originalTvPage));
+            openOriginal.setOnLongClickListener(v->{new android.app.AlertDialog.Builder(this).setMessage("Открыть страницу вручную?").setPositiveButton("Открыть",(dlg,which)->galleryOpenOfficialProvider(originalTvPage,false)).setNegativeButton("Отмена",null).show();return true;});
             galleryEpisodePanel.addView(openOriginal,new LinearLayout.LayoutParams(-1,dp(64)));
         }
         hero.addView(cinema,narrow?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,0.64f));
