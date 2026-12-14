@@ -220,7 +220,11 @@ once("    private int sidebarWidth(){","""    private void sidebarProviderIcon(B
         if(id==0)return;
         android.graphics.drawable.Drawable icon=getDrawable(id);
         if(icon==null)return;
-        icon.setBounds(0,0,dp(20),dp(20));
+        if("ВГТРК".equals(provider)){
+            icon.setBounds(0,0,dp(96),dp(22));b.setText("");b.setContentDescription("Россия 1");
+        }else if("NTV".equalsIgnoreCase(provider)||"РЕН ТВ".equals(provider)){
+            icon.setBounds(0,0,dp(28),dp(25));
+        }else icon.setBounds(0,0,dp(20),dp(20));
         b.setCompoundDrawableTintList(null);
         b.setCompoundDrawables(icon,null,null,null);
         b.setCompoundDrawablePadding(dp(4));
@@ -341,8 +345,15 @@ icons={
 "alloha": [("#12D6CB","M2,21 L10,3 L14,3 L22,21 L17,21 L12,9 L7,21 Z"),("#12D6CB","M10,14 L16,18 L10,22 Z")]
 }
 for name,paths in icons.items():
+    if name in ("russia1","ntv","ren"):continue
     xml='<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">'+''.join('<path android:fillColor="'+color+'" android:pathData="'+data+'"/>' for color,data in paths)+'</vector>'
     (res/("rf_side_"+name+".xml")).write_text(xml,encoding="utf-8")
+import base64
+bitmap_dir=res.parent/"drawable-nodpi"
+bitmap_dir.mkdir(parents=True,exist_ok=True)
+for name,encoded in {"russia1":"iVBORw0KGgoAAAANSUhEUgAAAIQAAAAeBAMAAAAfl6uxAAAAMFBMVEX//////f38/f7n7PjBzOiksNujiq4/edUhZM/QKyvGAAEnQZkBM6oARsQAOLkAM68F8jjyAAACzElEQVR42s2Vu08UQRzHPzNznjbKHEe0Eld8xMSoC6fYWdydif8AWthgokdrY6WFJrZqjQmBykZNrIwPQCsfxIONNhb3WInGxHjs2JhI2BmLvZNF0Yha+G1mfzvz+/7eM6LOGmGbZuUPyV/jbyhcsmRurlVRHegwPDisATJ/YDxK1pmxwQggE6V3hU7EnDMpaSU6RmfGxGq56BiITFpaFTNjECxz2mnoHoB42uSLwIumyJWwU0bs9CdlkdqbEvEjkMUVDC7tVhUwRTsZ0KBIbQrUjt6HAczvb70r0por2ckA1hXTDLQDyTSAbUivMdu3FCi/OtvXW6eA8WqB8p0CLI9VuBRIr4ENYTdVlAXE0bj6zYuQHf6mwLYo6o2PbTPI9EEjZsCDEBdasC1K2r4LgfAIxIA42vtdOvswRmm6MY5+ACO99lYdMEp3go8BgTi09dbq3SnoTIAR7Q50JtF1qWNNcWjf7U9hkgtnQOPcQnK6CxdBUs0I0BCF3rzBmS5wBtYTelDwZ0wnnQaIcM2WxGASH1L2DLSknnfdtqFDlXhoGyjdALdgU71WB/WzfjYCECzfCkavbNcyEE9Jr7vc9fFtmaWpnr3TO33gnigDrubCYxteHdQHrkory4BSZwB4GojkI1MBvpzfdSo7zH0qfL6QHb6SrQDPqACLo1YOvqSiLzP0/H0FiOdyyyOVqkiuMgzaGcbRuXY23UR7us8CblZd+o0rx4svuiqe4DVcx4vnWJwAjgEshlL/BsVpnozcyQwrv37i+G1Oc2Pk5COQ/QBxWPjZzKavnLwf1DioKQUPUabHD26yoR0HV9n9a4rEwvohGRSOw7mwKvNkh2SwfRf5PaD6eVPwyW9ZlUIsJKVPAh01IxpYvCYqGj6Mbz5FJDQRuYgckdBAPJc02N0JMaq/UawJP1D8i0dgzYqd2g5m+VOKDnrK/8eD2MZXshsZl7KE8/UAAAAASUVORK5CYII=","ntv":"iVBORw0KGgoAAAANSUhEUgAAADgAAAApCAMAAABX0hoSAAAASFBMVEX///////7//v/+/v78/vz8/fz7/fro9ebP6sut26Z8xXJnvFxat05ErTY7qSw6qSs6qCs5qSs5qCs5qCo3pyg0piUxpCErohtHF3ibAAACpElEQVR42q2W23brIAxEaSHcwZxy+/8/PSMwtpM2bVZX9ZBQ29sSo0ENy78M9ndgfBIfP4ClPYnyLZhKcE8ilPQNGJtnT8K1+APIfw8K+RDiJVAw6x/C4G0vgb223nur+1e3uPgS2GJAnrgl+gqxPQMvba5ugM1in75WL4VwdYF40z3Y+tHmPktFce8DhMSuz1LxUC0xXsDi7BGOnrEhWM4HKN649YHEMc46H/sqGOBH0XcN4xxlCs4myOZffHRXauN7TifIBV/Qav8JXt8J1tRB7hn5HpOdywWeQTkZM+0CMu3hY08bNGOFXe0g7HAY3SKFhHbxBA16XiGp3Ff2BB0uICrZoRomuS4pXUF03w0wxnIPlg1dAFdj7nrc2I49KmN8XeBmjD73qI0B5o0x8ADeKIeJJiiwZ/KLE1IQqEijCZIkMmSYhzGV4mHbVSqXgkDGRkYlbpSxUEZxE2oHdY77HtJ0DqrAi20rVI9tCRlv0Bl7K04jgwpllOprrNQBcNOrpQfJSeUC6TCUqFRdrIkl9oA1wFSGOI22uNqRcz1Akj0RKH1XLFRsyo2M6xbZVu2q5gJzi1FqwMpXAjXqdjTXEhQAWDydgLpVqtVcxGGCX8Xh+KztYxxtw5c40G+qE+q2m/y2t4NLPttBn3HOBMMm+C7oKoEc/VgGuEnp2mEAJfU6dylrOUAMO2xugDd/gMwEH7YFZh+s6zNhtzb4LecxfWqMw3NQ7fRquXg1d6tCx+MJ7bCdhhK8CjfDxDjVuv775nSoIapV63SMfzzByrfZyIvJEViwfcUZJ6+yYfIVWtFRNrtzSFXJHkfHOR7vBhIe1LFsXw6rI2bGh1C2lLjGo9FfBln74ZKxoeftGMjl6/h8q/ZeYvrFj4cUY/r7Xx0vxn+b73UJp5EhvgAAAABJRU5ErkJggg==","ren":"iVBORw0KGgoAAAANSUhEUgAAACkAAAAwCAMAAAC7Z6OXAAAASFBMVEX///////7//v3//fz//Pz93sb6uHz6pEP4nFX4ljf3jzr3jDT2hzj1gTL1fDH0dzD0ci7zby7zbS7zaS3yZi3yYCvxWifwUBztJJ3yAAABfElEQVR42u2VV7aEIAxAaUGwgMqI+9/pSyyIjZkFvPuhlHtyMAZg7AIXfHmxMlwIfILWgvOyhw8FuqoqzUQ5plw0Agoqx3CmShRUwbStql/Uq/muXk1bqRdVXmNarZ5ztZg2A1Uh+C8mgmnlj2ZzEW0DOPyT+aw+mtY+5IrM+kZT31U0u7pZwPmthU1zS2tmNqZJ1J1RlwSg6doVB6lJPUyreDWZOannBKDp245oPXCFarfR+k3lK5LrfpvqQTBV+y7hKAHZatF0BJo4Aa3b6VwHuG+02an9NuPPXaTXtBNd6Df8DnWGo4sDQAUMLh97ZDC0SMkAo/UlfFgLBdVxKBJatZwFpH7GAsOUUo9Jj2N4Ywz+KBJSw+eFELO/yUn9vJKXqMB/OU+JmDObU4EKOpXiLmrI2T48r6V5DTbNUDwRlTxMLZU8uO4jlcXU2CvE/DfjFGfM/FeTtMmAKl5xZMY5thq+XJmLOWqQVFjlqxA3KdDqvmipoOTrAv8ABhIwdJ7oyIQAAAAASUVORK5CYII="}.items():
+    (res/("rf_side_"+name+".xml")).unlink(missing_ok=True)
+    (bitmap_dir/("rf_side_"+name+".png")).write_bytes(base64.b64decode(encoded,validate=True))
 nav_icons={
 "home":"M3,11 L12,3 L21,11 M5,10 L5,21 L10,21 L10,15 L14,15 L14,21 L19,21 L19,10",
 "films":"M3,5 L21,5 L21,19 L3,19 Z M7,5 L7,19 M17,5 L17,19 M3,10 L7,10 M3,14 L7,14 M17,10 L21,10 M17,14 L21,14",

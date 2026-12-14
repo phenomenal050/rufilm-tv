@@ -191,6 +191,7 @@ methods=r'''
     private int galleryVisualEpoch;
     private boolean galleryRevealPending,galleryFrameShown;
     private long galleryReadySince;
+    private boolean galleryLocateInFlight;
     private boolean galleryPlayerKey(int key){
         return key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
             key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT||
@@ -283,6 +284,8 @@ methods=r'''
             if(i==Math.min(count,(current+1)*size)-1&&count>1)for(int j=(i-current*size)%columns+1;j<columns;j++){View spacer=new View(this);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,1,1);sp.setMargins(dp(3),0,dp(3),0);row.addView(spacer,sp);}
         }
         if(state!=null){if(state.getParent() instanceof ViewGroup)((ViewGroup)state.getParent()).removeView(state);galleryEpisodePanel.addView(state,new LinearLayout.LayoutParams(-1,-2));}
+        final Button first=items.get(current*size);
+        first.post(()->{if(first.isShown()&&first.isEnabled()&&galleryEpisodePanel!=null&&galleryEpisodePanel.isShown())first.requestFocus();});
     }
     private String galleryCurrentProvider="";
     private final java.util.ArrayList<String> galleryPeerTubeSources=new java.util.ArrayList<>();
@@ -421,21 +424,26 @@ methods=r'''
         for(String provider:providers.keySet())if(!order.contains(provider))order.add(provider);
         for(String provider:order){
             String label="VK".equals(provider)?"VK Видео":("ВГТРК".equals(provider)?"Россия 1":("NTV".equals(provider)?"НТВ":provider));
-            Button b=button(label,false);
-            sidebarProviderIcon(b,provider);
-            b.setTextSize(14);
-            b.setMinWidth(dp(88));
-            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(44));
-            bp.rightMargin=dp(8);
-            gallerySourceButtons.addView(b,bp);
-            final String src=providers.get(provider);
-            b.setId(View.generateViewId());
-            b.setTag(provider);
-            b.setOnClickListener(v->{
-                gallerySelectSource(provider,src,pageUrl,section);
-                if("Alloha".equals(provider)&&galleryOriginal!=null&&!v.isInTouchMode()&&galleryOriginal.getVisibility()==View.VISIBLE){
-                    galleryOriginal.requestFocus();
+            Button badge=button(label,false);
+            sidebarProviderIcon(badge,provider);
+            badge.setTextSize(14);badge.setMinWidth(dp(88));badge.setTag(provider);
+            badge.setFocusable(false);badge.setFocusableInTouchMode(false);badge.setClickable(false);badge.setLongClickable(false);
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(44));bp.rightMargin=dp(8);
+            gallerySourceButtons.addView(badge,bp);
+        }
+        if(order.size()>1){
+            Button change=button("Источник ▾",false);
+            change.setTag("rf-source-picker");change.setId(View.generateViewId());
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));gallerySourceButtons.addView(change,lp);
+            change.setOnClickListener(v->{
+                String[] labels=new String[order.size()];
+                for(int i=0;i<order.size();i++){
+                    String name=order.get(i);
+                    labels[i]="ВГТРК".equals(name)?"Россия 1":("NTV".equals(name)?"НТВ":name);
                 }
+                new AlertDialog.Builder(this).setTitle("Выбор источника").setItems(labels,(d,i)->{
+                    String provider=order.get(i);gallerySelectSource(provider,providers.get(provider),pageUrl,section);
+                }).setNegativeButton("Отмена",null).show();
             });
         }
         if(!order.isEmpty()){
@@ -447,7 +455,9 @@ methods=r'''
         if(gallerySourceButtons==null||galleryOriginalHolder==null)return;
         for(int i=0;i<gallerySourceButtons.getChildCount();i++){
             Button b=(Button)gallerySourceButtons.getChildAt(i);
+            if("rf-source-picker".equals(b.getTag()))continue;
             boolean selected=provider.equals(b.getTag());
+            b.setVisibility(selected?View.VISIBLE:View.GONE);
             galleryButtons.put(b,selected);
             b.setBackground(galleryButtonBackground(selected));
         }
@@ -496,7 +506,7 @@ methods=r'''
             player.setPointerIcon(android.view.PointerIcon.getSystemIcon(this,android.view.PointerIcon.TYPE_ARROW));
         galleryOriginal=player;
         galleryVisualEpoch++;
-        galleryRevealPending=false;galleryFrameShown=false;
+        galleryRevealPending=false;galleryFrameShown=false;galleryLocateInFlight=false;
         galleryReadySince=0L;
         galleryFrameDiagnostic="WAITING_DOCUMENT";
         player.setBackgroundColor(Color.BLACK);
@@ -515,9 +525,8 @@ methods=r'''
             if(focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
         });
         if(gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){
-            View first=gallerySourceButtons.getChildAt(0);
-            player.setNextFocusDownId(first.getId());
-            first.setNextFocusUpId(player.getId());
+            View first=gallerySourceButtons.findViewWithTag("rf-source-picker");
+            if(first!=null){player.setNextFocusDownId(first.getId());first.setNextFocusUpId(player.getId());}
         }
         android.webkit.WebSettings settings=player.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -555,16 +564,16 @@ methods=r'''
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 if(galleryOriginal!=v)return;
-                boolean wasVisible=galleryFrameShown;
                 galleryVisualEpoch++;
-                galleryRevealPending=false;galleryFrameShown=false;
+                galleryRevealPending=false;galleryFrameShown=false;galleryLocateInFlight=false;
                 galleryReadySince=0L;
                 if(galleryPlayerStatus!=null){
                     galleryPlayerStatus.setText("Загрузка оригинального плеера…");
                     galleryPlayerStatus.setVisibility(View.VISIBLE);
                     galleryPlayerStatus.bringToFront();
                 }
-                if(wasVisible)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(v,source,0),500L);
+                final int pageEpoch=galleryVisualEpoch;
+                v.postDelayed(()->{if(galleryOriginal==v&&galleryVisualEpoch==pageEpoch)galleryLocateOriginalFrame(v,source,0);},250L);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_START");
             }
             @Override public void onReceivedError(WebView v,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error){
@@ -633,7 +642,7 @@ methods=r'''
         // its own iframe and supplies its own player session and permissions.
         // Do not rewrite frame URLs, provider tokens, headers or access checks.
         player.loadUrl(pageUrl);
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(player,source,0),500L);
+        // onPageStarted owns the readiness polling for this navigation.
         // A separate UI deadline also covers navigation errors and missing callbacks.
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
             if(galleryOriginal!=player||galleryPlayerStatus==null||galleryPlayerStatus.getVisibility()!=View.VISIBLE)return;
@@ -641,10 +650,11 @@ methods=r'''
             galleryPlayerStatus.setText("Alloha: "+galleryFrameDiagnostic+"\nНажмите для повтора.");
             galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();galleryOpenOriginal(source,pageUrl);});
             android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_TIMEOUT");
-        },20000L);
+        },15000L);
     }
     private void galleryLocateOriginalFrame(WebView player,String source,int attempt){
-        if(galleryOriginal!=player||galleryRevealPending||galleryFrameShown)return;
+        if(galleryOriginal!=player||galleryRevealPending||galleryFrameShown||galleryLocateInFlight)return;
+        galleryLocateInFlight=true;
         final int epoch=galleryVisualEpoch;
         String js="(function(src,focus){try{if(!document.body||location.protocol!=='https:')return 'DOCUMENT_NOT_READY';var want=new URL(src,location.href);"+
             "var frames=Array.from(document.querySelectorAll('iframe'));"+
@@ -653,7 +663,7 @@ methods=r'''
             "if(!f)return 'FRAME_NOT_FOUND_'+frames.length;"+
             "var st=getComputedStyle(f),before=f.getBoundingClientRect();if(st.visibility==='hidden'||st.display==='none'||before.width<8||before.height<8)return 'FRAME_HIDDEN';"+
             "if(innerWidth<8||innerHeight<8)return 'VIEWPORT_NOT_READY';"+
-            "var w=f.parentElement;if(!w||!w.classList.contains('fluid-width-video-wrapper'))return 'WRAPPER_NOT_FOUND';"+
+            "var w=f.parentElement;if(!w)return 'WRAPPER_NOT_FOUND';var wrap=w.classList.contains('fluid-width-video-wrapper');"+
             "function style(el,values){Object.keys(values).forEach(function(k){el.style.setProperty(k,values[k],'important');});}"+
             "var vw=Math.min(innerWidth,document.documentElement.clientWidth||innerWidth),vh=Math.min(innerHeight,document.documentElement.clientHeight||innerHeight);"+
             "function hideChrome(el){if(!el||el===document.body||el===document.documentElement||el.contains(f)||el.querySelector('iframe,video,dialog,[role=dialog],[role=alert]'))return;style(el,{visibility:'hidden','pointer-events':'none'});}"+
@@ -662,15 +672,15 @@ methods=r'''
             "document.querySelectorAll('button,input[type=submit],input[type=button]').forEach(function(el){if((el.textContent||el.value||'').trim().toLowerCase()==='поиск'){var form=el.closest('form');if(form&&!form.querySelector('input[type=password]'))hideChrome(form);else if(!form)hideChrome(el);}});"+
             "var links=Array.from(document.querySelectorAll('a[href]')).filter(function(el){if(el.contains(f)||el.closest('dialog,[role=dialog],[role=alert]'))return false;try{var u=new URL(el.href,location.href);return u.origin===location.origin&&/смотреть онлайн|все серии/i.test(el.textContent||'');}catch(e){return false;}});"+
             "links.forEach(function(el){var group=null;for(var n=el.parentElement,k=0;n&&k<5;n=n.parentElement,k++){if(n===document.body||n.contains(f)||n.querySelector('iframe,video,form,dialog,[role=dialog],[role=alert]'))break;var aa=Array.from(n.querySelectorAll('a[href]'));if(aa.length>=2&&aa.length<=40&&aa.every(function(a){return links.indexOf(a)>=0;}))group=n;}hideChrome(group||el);});}"+
-            "outerChrome();if(window.__rfGalleryChromeObserver)window.__rfGalleryChromeObserver.disconnect();var pending=false;window.__rfGalleryChromeObserver=new MutationObserver(function(){if(pending)return;pending=true;requestAnimationFrame(function(){pending=false;outerChrome();});});window.__rfGalleryChromeObserver.observe(document.body,{childList:true,subtree:true});"+
+            "if(window.__rfGalleryFittedFrame!==f){outerChrome();window.__rfGalleryFittedFrame=f;if(window.__rfGalleryChromeObserver)window.__rfGalleryChromeObserver.disconnect();var pending=false;var observer=new MutationObserver(function(){if(pending)return;pending=true;setTimeout(function(){pending=false;outerChrome();},500);});window.__rfGalleryChromeObserver=observer;observer.observe(document.body,{childList:true,subtree:true});setTimeout(function(){observer.disconnect();},8000);}"+
             "style(document.documentElement,{overflow:'hidden','overscroll-behavior':'none'});"+
             "style(document.body,{overflow:'hidden','overscroll-behavior':'none'});"+
-            "style(w,{position:'fixed',left:'0',top:'0',right:'auto',bottom:'auto',width:vw+'px',height:vh+'px','padding-top':'0',padding:'0',margin:'0','box-sizing':'border-box','max-width':'none','max-height':'none'});"+
-            "style(f,{width:'100%',height:'100%',left:'0',top:'0',margin:'0',border:'0','box-sizing':'border-box'});"+
+            "if(wrap)style(w,{position:'fixed',left:'0',top:'0',right:'auto',bottom:'auto',width:vw+'px',height:vh+'px','padding-top':'0',padding:'0',margin:'0','box-sizing':'border-box','max-width':'none','max-height':'none'});"+
+            "style(f,wrap?{width:'100%',height:'100%',left:'0',top:'0',margin:'0',border:'0','box-sizing':'border-box'}:{position:'fixed',width:vw+'px',height:vh+'px',left:'0',top:'0',right:'auto',bottom:'auto',margin:'0',border:'0','box-sizing':'border-box'});"+
             "window.scrollTo(0,0);"+
             "if(!window.__rfGalleryOuterScrollLock){window.__rfGalleryOuterScrollLock=true;window.addEventListener('scroll',function(){if(window.scrollX||window.scrollY)window.scrollTo(0,0);},{passive:true});}"+
             "function fits(b){var dx=Math.max(4,vw*.035),dy=Math.max(4,vh*.035);return b.width>=vw*.965&&b.height>=vh*.965&&Math.abs(b.left)<=dx&&Math.abs(b.top)<=dy&&Math.abs(b.right-vw)<=dx&&Math.abs(b.bottom-vh)<=dy;}"+
-            "var b=f.getBoundingClientRect();if(!fits(b)){style(w,{position:'fixed',left:'0',top:'0',right:'auto',bottom:'auto'});b=f.getBoundingClientRect();}"+
+            "var b=f.getBoundingClientRect();"+
             "if(!fits(b))return 'FRAME_GEOMETRY_'+Math.round(b.width)+'x'+Math.round(b.height)+'_AT_'+Math.round(b.left)+'_'+Math.round(b.top)+'_VIEW_'+vw+'x'+vh;"+
             "var l=Math.max(0,b.left),t=Math.max(0,b.top),r=Math.min(vw,b.right),d=Math.min(vh,b.bottom),ix=Math.min(8,(r-l)/4),iy=Math.min(8,(d-t)/4);"+
             "var points=[[l+ix,t+iy],[r-ix,t+iy],[l+ix,d-iy],[r-ix,d-iy],[(l+r)/2,(t+d)/2],[r-(r-l)*.10,d-(d-t)*.07],[r-(r-l)*.05,d-(d-t)*.07],[r-(r-l)*.16,d-(d-t)*.07]];"+
@@ -678,17 +688,13 @@ methods=r'''
             "if(focus&&covered===0&&document.activeElement!==f)f.focus({preventScroll:true});"+
             "return covered===0?'READY':'READY_WITH_OVERLAY_'+covered;}catch(e){return 'JS_ERROR';}})("+org.json.JSONObject.quote(source)+","+(player.hasFocus()&&!player.isInTouchMode())+")";
         player.evaluateJavascript(js,result->{
-            if(galleryOriginal!=player||galleryVisualEpoch!=epoch||galleryRevealPending||galleryFrameShown)return;
+            if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
+            galleryLocateInFlight=false;
+            if(galleryRevealPending||galleryFrameShown)return;
             String status=result==null?"NO_JS_RESULT":result.replace("\"","");
             if(!galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")&&!galleryFrameDiagnostic.startsWith("HTTP_"))galleryFrameDiagnostic=status;
             if("READY".equals(status)||status.startsWith("READY_WITH_OVERLAY_")){
                 galleryFrameDiagnostic=status;
-                long now=android.os.SystemClock.uptimeMillis();
-                if(galleryReadySince==0L)galleryReadySince=now;
-                if(now-galleryReadySince<700L){
-                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(player,source,attempt),350L);
-                    return;
-                }
                 galleryRevealPending=true;
                 player.postVisualStateCallback(epoch,new WebView.VisualStateCallback(){
                     @Override public void onComplete(long requestId){
@@ -698,6 +704,7 @@ methods=r'''
                             galleryRevealPending=false;galleryFrameShown=true;
                             player.setFocusable(true);player.setFocusableInTouchMode(true);
                             if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
+                            if(!player.isInTouchMode())player.requestFocus();
                             android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE "+status);
                         });
                     }
@@ -705,7 +712,7 @@ methods=r'''
             }else if(attempt<35){
                 galleryReadySince=0L;
                 if(attempt%5==0)android.util.Log.i("RuFilmTV-DIAG","GALLERY_FRAME_STATUS "+status+" attempt="+attempt);
-                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(player,source,attempt+1),400L);
+                player.postDelayed(()->{if(galleryOriginal==player&&galleryVisualEpoch==epoch)galleryLocateOriginalFrame(player,source,attempt+1);},300L);
             }else{
                 player.setFocusable(false);
                 if(galleryPlayerStatus!=null){
