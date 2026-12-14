@@ -178,6 +178,7 @@ methods=r'''
     private WebView galleryFullscreenOwner;
     private int galleryVisualEpoch;
     private boolean galleryRevealPending;
+    private long galleryReadySince;
     private boolean galleryPlayerKey(int key){
         return key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||
             key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT||
@@ -319,6 +320,7 @@ methods=r'''
         galleryOriginal=player;
         galleryVisualEpoch++;
         galleryRevealPending=false;
+        galleryReadySince=0L;
         galleryFrameDiagnostic="WAITING_DOCUMENT";
         player.setBackgroundColor(Color.BLACK);
         player.setVerticalScrollBarEnabled(false);
@@ -379,6 +381,7 @@ methods=r'''
                 boolean wasVisible=v.getAlpha()>0f;
                 galleryVisualEpoch++;
                 galleryRevealPending=false;
+                galleryReadySince=0L;
                 v.setAlpha(0f);
                 if(galleryPlayerStatus!=null){
                     galleryPlayerStatus.setText("Загрузка оригинального плеера…");
@@ -446,7 +449,10 @@ methods=r'''
         galleryPlayerStatus.setGravity(Gravity.CENTER);
         galleryPlayerStatus.setBackgroundColor(bg|0xff000000);
         galleryPlayerStatus.setClickable(true);
+        galleryPlayerStatus.setElevation(dp(12));
+        galleryPlayerStatus.setAlpha(1f);
         galleryOriginalHolder.addView(galleryPlayerStatus,new FrameLayout.LayoutParams(-1,-1));
+        galleryPlayerStatus.bringToFront();
         // Navigate normally to the real detail document. The site creates
         // its own iframe and supplies its own player session and permissions.
         // Do not rewrite frame URLs, provider tokens, headers or access checks.
@@ -500,21 +506,38 @@ methods=r'''
             if(!galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")&&!galleryFrameDiagnostic.startsWith("HTTP_"))galleryFrameDiagnostic=status;
             if("READY".equals(status)||status.startsWith("READY_WITH_OVERLAY_")){
                 galleryFrameDiagnostic=status;
+                long now=android.os.SystemClock.uptimeMillis();
+                if(galleryReadySince==0L)galleryReadySince=now;
+                if(now-galleryReadySince<700L){
+                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(player,source,attempt),350L);
+                    return;
+                }
                 galleryRevealPending=true;
                 // Chromium must commit the fitted frame before exposing the WebView.
                 player.postVisualStateCallback(epoch,new WebView.VisualStateCallback(){
                     @Override public void onComplete(long requestId){
                         if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
-                        galleryRevealPending=false;
+                        // Reveal under the opaque native cover, never above it.
                         player.setVisibility(View.VISIBLE);
                         player.setAlpha(1f);
-                        player.setFocusable(true);
-                        player.setFocusableInTouchMode(true);
-                        if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
-                        android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE "+status);
+                        if(galleryPlayerStatus!=null)galleryPlayerStatus.bringToFront();
+                        player.postVisualStateCallback(epoch,new WebView.VisualStateCallback(){
+                            @Override public void onComplete(long committed){
+                                if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
+                                player.postOnAnimation(()->player.postOnAnimation(()->{
+                                    if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
+                                    galleryRevealPending=false;
+                                    player.setFocusable(true);
+                                    player.setFocusableInTouchMode(true);
+                                    if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
+                                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_ORIGINAL_FRAME_VISIBLE "+status);
+                                }));
+                            }
+                        });
                     }
                 });
             }else if(attempt<35){
+                galleryReadySince=0L;
                 if(attempt%5==0)android.util.Log.i("RuFilmTV-DIAG","GALLERY_FRAME_STATUS "+status+" attempt="+attempt);
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->galleryLocateOriginalFrame(player,source,attempt+1),400L);
             }else{
