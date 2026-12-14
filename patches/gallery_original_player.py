@@ -217,7 +217,112 @@ methods=r'''
     private FrameLayout galleryOriginalHolder;
     private LinearLayout gallerySourceButtons;
     private String galleryCurrentProvider="";
+    private final java.util.ArrayList<String> galleryPeerTubeSources=new java.util.ArrayList<>();
+    private int galleryPeerTubeRequest;
+    private boolean galleryPeerTubeLoading;
+    // Recognize only explicitly supported HTTPS PeerTube watch/embed URLs.
+    private String galleryPeerTubeId(String source){
+        try{
+            java.net.URI u=new java.net.URI(source);
+            if(!"https".equalsIgnoreCase(u.getScheme())||!"tankie.tube".equalsIgnoreCase(u.getHost())||
+               u.getUserInfo()!=null||(u.getPort()!=-1&&u.getPort()!=443))return null;
+            java.util.regex.Matcher m=java.util.regex.Pattern.compile("^/(?:w/|videos/(?:watch|embed)/)([A-Za-z0-9-]{16,64})/?$").matcher(u.getPath());
+            return m.matches()?m.group(1):null;
+        }catch(Exception e){return null;}
+    }
+    private void galleryShowPeerTube(){
+        if(galleryOriginalHolder==null)return;
+        galleryOriginalHolder.removeAllViews();
+        galleryOriginalHolder.setVisibility(View.VISIBLE);
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER);
+        content.setPadding(dp(12),dp(10),dp(12),dp(10));
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
+        galleryOriginalHolder.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+        TextView state=text("PeerTube · Media3",17,Color.WHITE,true);
+        state.setGravity(Gravity.CENTER);
+        content.addView(state,new LinearLayout.LayoutParams(-1,-2));
+        for(int i=0;i<galleryPeerTubeSources.size();i++){
+            final String source=galleryPeerTubeSources.get(i);
+            Button play=button(galleryPeerTubeSources.size()==1?"Воспроизвести":("Видео "+(i+1)),false);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(44));
+            lp.topMargin=dp(8);content.addView(play,lp);
+            play.setOnClickListener(v->galleryPlayPeerTube(source,state));
+        }
+    }
+    private void galleryPlayPeerTube(String source,TextView state){
+        String id=galleryPeerTubeId(source);
+        if(id==null||galleryPeerTubeLoading)return;
+        galleryPeerTubeLoading=true;
+        final int request=++galleryPeerTubeRequest;
+        state.setText("PeerTube: получение сведений о видео…");
+        new Thread(()->{
+            String media=null,mime=null;
+            String error="Не удалось получить доступный поток";
+            java.net.HttpURLConnection connection=null;
+            try{
+                java.net.URL api=new java.net.URL("https://tankie.tube/api/v1/videos/"+id);
+                connection=(java.net.HttpURLConnection)api.openConnection();
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(12000);connection.setReadTimeout(12000);
+                connection.setRequestProperty("Accept","application/json");
+                int status=connection.getResponseCode();
+                if(status!=200)throw new java.io.IOException("HTTP "+status);
+                java.io.ByteArrayOutputStream data=new java.io.ByteArrayOutputStream();
+                try(java.io.InputStream input=connection.getInputStream()){
+                    byte[] bytes=new byte[8192];int count;
+                    while((count=input.read(bytes))!=-1){
+                        if(data.size()+count>2*1024*1024)throw new java.io.IOException("API response too large");
+                        data.write(bytes,0,count);
+                    }
+                }
+                org.json.JSONObject video=new org.json.JSONObject(data.toString("UTF-8"));
+                org.json.JSONObject privacy=video.optJSONObject("privacy");
+                if(privacy==null||privacy.optInt("id",-1)!=1||video.optBoolean("nsfw",true))
+                    throw new java.io.IOException("Видео недоступно для публичного воспроизведения");
+                org.json.JSONArray lists=video.optJSONArray("streamingPlaylists");
+                if(lists!=null)for(int i=0;i<lists.length();i++){
+                    org.json.JSONObject list=lists.optJSONObject(i);
+                    if(list==null||list.optInt("type",-1)!=1)continue;
+                    String url=list.optString("playlistUrl","");
+                    if(NativePlayerActivity.isPeerTubePublicMedia(url,"application/x-mpegURL")){media=url;mime="application/x-mpegURL";break;}
+                }
+                if(media==null){
+                    org.json.JSONArray files=video.optJSONArray("files");int best=-1;
+                    if(files!=null)for(int i=0;i<files.length();i++){
+                        org.json.JSONObject file=files.optJSONObject(i);if(file==null)continue;
+                        org.json.JSONObject resolution=file.optJSONObject("resolution");
+                        int height=resolution==null?0:resolution.optInt("id",0);
+                        String url=file.optString("fileUrl","");
+                        if(height>0&&height>best&&file.optBoolean("hasAudio",true)&&file.optBoolean("hasVideo",true)&&NativePlayerActivity.isPeerTubePublicMedia(url,"video/mp4")){
+                            best=height;media=url;mime="video/mp4";
+                        }
+                    }
+                }
+            }catch(Exception e){
+                android.util.Log.w("RuFilmTV-DIAG","GALLERY_PEERTUBE_API_ERROR "+e.getClass().getSimpleName());
+            }finally{if(connection!=null)connection.disconnect();}
+            final String result=media,resultMime=mime,message=error;
+            runOnUiThread(()->{
+                if(request!=galleryPeerTubeRequest)return;
+                galleryPeerTubeLoading=false;
+                if(isFinishing()||isDestroyed()||!state.isAttachedToWindow()||!"PeerTube".equals(galleryCurrentProvider))return;
+                if(result==null){state.setText(message);return;}
+                state.setText("PeerTube · Media3");
+                Intent intent=new Intent(MainActivity.this,NativePlayerActivity.class);
+                intent.putExtra(NativePlayerActivity.EXTRA_PEERTUBE_PUBLIC,true);
+                intent.putExtra(NativePlayerActivity.EXTRA_URL,result);
+                intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE,resultMime);
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_PEERTUBE_NATIVE_OPEN mime="+resultMime);
+                startActivity(intent);
+            });
+        },"GalleryPeerTube").start();
+    }
     private void galleryReleaseOriginal(){
+        galleryPeerTubeRequest++;galleryPeerTubeLoading=false;
         if(galleryFullscreenOwner!=null)galleryExitFullscreen();
         if(galleryOriginal!=null){
             WebView old=galleryOriginal;galleryOriginal=null;
@@ -240,14 +345,20 @@ methods=r'''
     private void galleryConfigureSources(org.json.JSONArray frames,LinearLayout section,String pageUrl){
         if(gallerySourceButtons==null||galleryOriginalHolder==null)return;
         gallerySourceButtons.removeAllViews();
+        galleryPeerTubeSources.clear();
         java.util.LinkedHashMap<String,String> providers=new java.util.LinkedHashMap<>();
         for(int i=0;i<frames.length();i++){
             org.json.JSONObject f=frames.optJSONObject(i);
             if(f==null||f.optInt("index",-1)<0)continue;
+            String frameSource=f.optString("src","");
             String provider=f.optBoolean("alloha",false)?"Alloha":f.optString("provider","Плеер");
-            if(!providers.containsKey(provider))providers.put(provider,f.optString("src",""));
+            if(galleryPeerTubeId(frameSource)!=null){
+                provider="PeerTube";
+                if(!galleryPeerTubeSources.contains(frameSource))galleryPeerTubeSources.add(frameSource);
+            }
+            if(!providers.containsKey(provider))providers.put(provider,frameSource);
         }
-        String[] priority={"Alloha","OK.ru","VK"};
+        String[] priority={"Alloha","OK.ru","VK","PeerTube"};
         java.util.ArrayList<String> order=new java.util.ArrayList<>();
         for(String provider:priority)if(providers.containsKey(provider))order.add(provider);
         for(String provider:providers.keySet())if(!order.contains(provider))order.add(provider);
@@ -286,6 +397,10 @@ methods=r'''
             section.setVisibility(View.GONE);
             galleryOriginalHolder.setVisibility(View.VISIBLE);
             if(galleryOriginal==null)galleryOpenOriginal(src,pageUrl);
+        }else if("PeerTube".equals(provider)){
+            galleryReleaseOriginal();
+            section.setVisibility(View.GONE);
+            galleryShowPeerTube();
         }else{
             galleryReleaseOriginal();
             galleryOriginalHolder.setVisibility(View.GONE);

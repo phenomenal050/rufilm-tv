@@ -42,6 +42,19 @@ import java.util.Locale;
 import java.util.Map;
 
 public class NativePlayerActivity extends Activity {
+    public static final String EXTRA_PEERTUBE_PUBLIC = "rf_peertube_public";
+    private boolean peerTubePublic;
+    public static boolean isPeerTubePublicMedia(String value,String mime){
+        try{
+            java.net.URI u=new java.net.URI(value);
+            String host=u.getHost(),path=u.getPath();
+            return "https".equalsIgnoreCase(u.getScheme())&&
+                ("tankie.tube".equalsIgnoreCase(host)||"medias.tankie.tube".equalsIgnoreCase(host))&&
+                u.getUserInfo()==null&&(u.getPort()==-1||u.getPort()==443)&&u.getRawQuery()==null&&u.getRawFragment()==null&&
+                path!=null&&(("application/x-mpegURL".equalsIgnoreCase(mime)&&path.endsWith(".m3u8"))||
+                ("video/mp4".equalsIgnoreCase(mime)&&path.endsWith(".mp4")));
+        }catch(Exception e){return false;}
+    }
     public static final String EXTRA_REN_PUBLIC_MP4 = "rf_ren_public_mp4";
     private boolean renPublicMp4;
     public static final String EXTRA_REN_SELECTION_TOKEN = "rf_ren_selection_token";
@@ -171,14 +184,19 @@ public class NativePlayerActivity extends Activity {
             renSelectionToken = token == null ? "" : token;
         }
         String rawUrl = getIntent().getStringExtra(EXTRA_URL);
+        peerTubePublic=getIntent().getBooleanExtra(EXTRA_PEERTUBE_PUBLIC,false);
+        if(peerTubePublic&&!isPeerTubePublicMedia(rawUrl,getIntent().getStringExtra(EXTRA_MIME_TYPE))){
+            Toast.makeText(this,"PeerTube: неподдерживаемый адрес потока",Toast.LENGTH_LONG).show();
+            finish();return;
+        }
         if (renPublicMp4 && !isRenPublicMp4(rawUrl)) {
             MainActivity.reportNativeRenButtonState(renSelectionToken,false);
             Toast.makeText(this,"РЕН ТВ: публичный MP4 не подтверждён",Toast.LENGTH_LONG).show();
             finish(); return;
         }
         currentMediaUrl = rawUrl;
-        String referer = renPublicMp4 ? null : getIntent().getStringExtra(EXTRA_REFERER);
-        String userAgent = renPublicMp4 ? null : getIntent().getStringExtra(EXTRA_USER_AGENT);
+        String referer = (renPublicMp4||peerTubePublic) ? null : getIntent().getStringExtra(EXTRA_REFERER);
+        String userAgent = (renPublicMp4||peerTubePublic) ? null : getIntent().getStringExtra(EXTRA_USER_AGENT);
         currentReferer = referer;
         currentUserAgent = userAgent;
         String audioHost = referer == null ? "" : Uri.parse(referer).getHost();
@@ -203,7 +221,7 @@ public class NativePlayerActivity extends Activity {
         Map<String, String> headers = new HashMap<>();
         try {
             Object supplied = getIntent().getSerializableExtra(EXTRA_HEADERS);
-            if (!renPublicMp4 && supplied instanceof Map) headers.putAll((Map<String, String>) supplied);
+            if (!renPublicMp4 && !peerTubePublic && supplied instanceof Map) headers.putAll((Map<String, String>) supplied);
         } catch (Exception ignored) { }
         if (userAgent != null && !userAgent.trim().isEmpty()) headers.put("User-Agent", userAgent);
         if (referer != null && !referer.trim().isEmpty()) {
@@ -216,7 +234,7 @@ public class NativePlayerActivity extends Activity {
                 } catch (Exception ignored) { }
             }
         }
-        if (!renPublicMp4) try {
+        if (!renPublicMp4 && !peerTubePublic) try {
             String cookie = CookieManager.getInstance().getCookie(rawUrl);
             if ((headers.get("Cookie") == null || headers.get("Cookie").isEmpty()) && cookie != null && !cookie.isEmpty())
                 headers.put("Cookie", cookie);
@@ -230,7 +248,7 @@ public class NativePlayerActivity extends Activity {
         currentHeaders.put("User-Agent", effectiveUa);
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
             .setUserAgent(effectiveUa)
-            .setAllowCrossProtocolRedirects(!renPublicMp4)
+            .setAllowCrossProtocolRedirects(!renPublicMp4 && !peerTubePublic)
             .setConnectTimeoutMs(20000)
             .setReadTimeoutMs(45000)
             .setDefaultRequestProperties(headers);
@@ -495,7 +513,7 @@ public class NativePlayerActivity extends Activity {
         // Start in the familiar play/pause control; OK toggles playback immediately.
         if (playPauseButton != null) playPauseButton.requestFocus();
 
-        String audioRawUrl = renPublicMp4 ? null : getIntent().getStringExtra(EXTRA_AUDIO_URL);
+        String audioRawUrl = (renPublicMp4||peerTubePublic) ? null : getIntent().getStringExtra(EXTRA_AUDIO_URL);
         if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
             if (!vkValidationToken.isEmpty()) {
                 ArrayList<String> videos = getIntent().getStringArrayListExtra(EXTRA_VK_VIDEO_VARIANTS);
@@ -531,7 +549,7 @@ public class NativePlayerActivity extends Activity {
             boolean vkManifest = adaptiveManifest && (audioHost.equals("vkvideo.ru") ||
                 audioHost.endsWith(".vkvideo.ru") || audioHost.equals("vk.com") ||
                 audioHost.endsWith(".vk.com") || audioHost.equals("vk.ru") || audioHost.endsWith(".vk.ru"));
-            String playbackUrl = (renPublicMp4) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
+            String playbackUrl = (renPublicMp4||peerTubePublic) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);
             MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(playbackUrl));
             String lower = rawUrl.toLowerCase(Locale.ROOT);
             if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);
