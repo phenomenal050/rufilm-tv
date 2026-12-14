@@ -1426,10 +1426,22 @@ methods = r'''
     }
 
     private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {
+        // Only consider a normal, anonymously accessible public embed.
+        Uri requested=Uri.parse(embed);
+        if(!isNativeVkEmbed(embed)||requested.getFragment()!=null||
+            !java.util.Arrays.asList("oid","id").containsAll(requested.getQueryParameterNames())) {
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_DISCOVERY skipped=nonstandard-embed");
+            return;
+        }
         final long generation = mediaCaptureGeneration;
         final String userAgent = cachedWebViewUserAgent;
+        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_DISCOVERY start");
         new Thread(() -> {
-            NativeVkSource media = readNativeVkPublicMetadata(embed, userAgent);
+            NativeVkSource candidate = readNativeVkPublicMetadata(embed, userAgent);
+            final NativeVkSource media = candidate != null &&
+                "application/dash+xml".equals(candidate.mime) &&
+                Uri.parse(candidate.url).getEncodedQuery()==null &&
+                Uri.parse(candidate.url).getFragment()==null ? candidate : null;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || web == null || nativePlayerLaunching ||
                     !nativeVkConnectionOpen() || !selection.equals(nativeVkSelectionToken) || generation != mediaCaptureGeneration ||
@@ -1808,6 +1820,7 @@ methods = r'''
                     return;
                 }
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_SELECTION index=" + frameIndex + " isolated=true loaded=true");
+                resolveNativeVkSelection(selectedEmbed,selection,page,frameIndex);
                 android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_AUTOPLAY_ARMED index=" + frameIndex + " freshFrame=true");
             });
             // The click-scoped timer records progress at 10/20/30 seconds.

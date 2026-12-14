@@ -199,6 +199,35 @@ public final class LocalStreamProxy {
                     (type != null && (type.toLowerCase(Locale.ROOT).contains("mpegurl") ||
                     type.toLowerCase(Locale.ROOT).contains("dash+xml")));
 
+            // For a standard HTTP byte range, distinguish a complete entity
+            // from a short response that cannot satisfy Media3's requested offset.
+            // Never fabricate Content-Range or modify a provider's access parameters.
+            if ("GET".equals(method) && !manifest && isVkProxySession()) {
+                String requestedRange=incoming.get("range");
+                if(requestedRange!=null){
+                    Matcher rm=Pattern.compile("(?i)bytes=(\\d+)-(\\d*)").matcher(requestedRange.trim());
+                    if(rm.matches()){
+                        long start=Long.parseLong(rm.group(1));
+                        long length=-1L;
+                        try{length=Long.parseLong(upstream.getHeaderField("Content-Length"));}catch(Exception ignored){}
+                        String actualRange=upstream.getHeaderField("Content-Range");
+                        Log.i(TAG,"VK_HTTP_RANGE requestedStart="+start+" status="+status+
+                            " length="+length+" hasContentRange="+(actualRange!=null));
+                        if(status==206){
+                            long[] range=parseOkContentRange(actualRange);
+                            if(range==null||range[0]!=start||range[1]<range[0]||range[2]<=range[1]||
+                                (length>=0&&length!=range[1]-range[0]+1L)){
+                                Log.w(TAG,"VK_HTTP_RANGE_REJECT reason=invalid-partial-response");
+                                writeError(output,502,"Invalid upstream partial response");return;
+                            }
+                        }else if(status==200&&start>0&&length>=0&&length<=start){
+                            Log.w(TAG,"VK_HTTP_RANGE_REJECT reason=full-response-too-short");
+                            writeError(output,502,"Upstream response cannot satisfy requested range");return;
+                        }
+                    }
+                }
+            }
+
             byte[] manifestBytes = null;
             if ("GET".equals(method) && manifest && status >= 200 && status < 300) {
                 try (InputStream body = upstream.getInputStream()) {
@@ -311,6 +340,22 @@ public final class LocalStreamProxy {
         }
         am.appendTail(a);
         return a.toString();
+    }
+
+    private static boolean isVkProxySession() {
+        for(Map.Entry<String,String> entry:sessionHeaders.entrySet()){
+            if(!"Referer".equalsIgnoreCase(entry.getKey()))continue;
+            try{
+                Uri ref=Uri.parse(entry.getValue());
+                String host=ref.getHost();
+                if(host==null||!"https".equalsIgnoreCase(ref.getScheme()))return false;
+                host=host.toLowerCase(Locale.ROOT);
+                return host.equals("vk.ru")||host.endsWith(".vk.ru")||
+                    host.equals("vk.com")||host.endsWith(".vk.com")||
+                    host.equals("vkvideo.ru")||host.endsWith(".vkvideo.ru");
+            }catch(Exception ignored){return false;}
+        }
+        return false;
     }
 
     private static String safeHost(String value) {
