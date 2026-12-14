@@ -1570,12 +1570,16 @@ methods = r'''
         area.addView(cover,new FrameLayout.LayoutParams(-1,-1));
         final android.os.Handler ui=new android.os.Handler(android.os.Looper.getMainLooper());
         final boolean[] closed={false},iframeOpened={false},officialFound={!fromOriginal};
+        final String[] officialPage={fromOriginal?null:source};
         final long deadline=android.os.SystemClock.uptimeMillis()+25000L;
         final Runnable fail=()->{
             if(closed[0])return;
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PUBLIC_SOURCE_UNAVAILABLE");
             dialog.dismiss();
-            android.widget.Toast.makeText(MainActivity.this,officialFound[0]?"Первый канал: доступный прямой источник не найден":"Ссылка на Первый канал не найдена. Долгое нажатие: открыть страницу вручную.",android.widget.Toast.LENGTH_LONG).show();
+            if(officialPage[0]!=null&&isGalleryFirstChannelPage(officialPage[0])){
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_OFFICIAL_FALLBACK");
+                galleryOpenOfficialProvider(officialPage[0],false);
+            }else android.widget.Toast.makeText(MainActivity.this,"Ссылка на Первый канал не найдена. Долгое нажатие: открыть страницу вручную.",android.widget.Toast.LENGTH_LONG).show();
         };
         final Runnable poll=new Runnable(){
             @Override public void run(){
@@ -1585,9 +1589,9 @@ methods = r'''
                 String page=hidden.getUrl();
                 if(page==null){ui.postDelayed(this,500L);return;}
                 if(fromOriginal&&isGalleryOriginalTvPage(page)){
-                    // Follow the explicit image link as ordinary navigation, including
-                    // target=_blank links, without running arbitrary click handlers.
-                    hidden.evaluateJavascript("(function(){var a=Array.from(document.querySelectorAll('a,img,picture,area,[data-href],[data-url],[data-link]')),r=[];a.forEach(function(x){['href','data-href','data-url','data-link'].forEach(function(k){var u=x.getAttribute(k);if(!u)return;try{r.push([new URL(u,location.href).href,x.matches('img,picture,area')||!!x.querySelector('img,picture')]);}catch(e){}});});return r;})()",value->{
+                    // HAR: AJAX inserts an image anchor with href=#1 and a literal window.open URL.
+                    // Read only the literal destination, never execute the handler.
+                    hidden.evaluateJavascript("(function(){var a=Array.from(document.querySelectorAll('a,img,picture,area,[data-href],[data-url],[data-link]')),r=[];a.forEach(function(x){var picture=x.matches('img,picture,area')||!!x.querySelector('img,picture');function add(u){if(!u)return;try{r.push([new URL(u,location.href).href,picture]);}catch(e){}}['href','data-href','data-url','data-link'].forEach(function(k){add(x.getAttribute(k));});if(picture&&x.matches('a[onclick]')){var h=(x.getAttribute('onclick')||'').trim();var m=h.match(/^window[.]open[ ]*[(][ ]*/);if(m){var tail=h.slice(m[0].length),q=tail.charCodeAt(0);if(q===39||q===34){var end=tail.indexOf(tail.charAt(0),1);if(end>1){var candidate=tail.slice(1,end);if(candidate.startsWith('https://')&&candidate.indexOf(String.fromCharCode(92))===-1)add(candidate);}}}}});return r;})()",value->{
                         if(closed[0])return;
                         try{
                             org.json.JSONArray links=new org.json.JSONArray(value);
@@ -1605,7 +1609,8 @@ methods = r'''
                                 officialFound[0]=true;
                                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_ORIGINAL_LINK_FOUND");
                                 cover.setText("Первый канал: подключение…");
-                                hidden.loadUrl(matches.iterator().next());
+                                officialPage[0]=matches.iterator().next();
+                                hidden.loadUrl(officialPage[0]);
                                 ui.postDelayed(this,900L);return;
                             }
                             if(matches.size()>1)android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_AMBIGUOUS_LINKS count="+matches.size());
@@ -1617,6 +1622,7 @@ methods = r'''
                 }
                 if(!galleryOfficialNavigationAllowed(page,false)){ui.postDelayed(this,500L);return;}
                 officialFound[0]=true;
+                if(isGalleryFirstChannelPage(page))officialPage[0]=page;
                 hidden.evaluateJavascript("(function(){return [Array.from(document.querySelectorAll('iframe[src],iframe[data-src],iframe[data-lazy-src]')).map(function(f){try{return new URL(f.getAttribute('src')||f.getAttribute('data-src')||f.getAttribute('data-lazy-src'),location.href).href;}catch(e){return '';}}),Array.from(document.querySelectorAll('video,video source[src]')).map(function(v){return v.currentSrc||v.src||'';})];})()",value->{
                     if(closed[0])return;
                     try{
