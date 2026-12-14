@@ -89,6 +89,13 @@ once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''   
         galleryEpisodePanel.setClipChildren(false);
         galleryEpisodePanel.setVisibility(View.GONE);
         cinema.addView(galleryEpisodePanel,new LinearLayout.LayoutParams(-1,-2));
+        final String originalTvPage=web==null?"":web.getUrl();
+        if(isGalleryOriginalTvPage(originalTvPage)){
+            galleryEpisodePanel.setVisibility(View.VISIBLE);
+            Button openOriginal=button("ОТКРЫТЬ ОРИГИНАЛЬНУЮ СТРАНИЦУ",false);
+            openOriginal.setOnClickListener(v->galleryOpenOfficialProvider(originalTvPage,false));
+            galleryEpisodePanel.addView(openOriginal,new LinearLayout.LayoutParams(-1,dp(64)));
+        }
         hero.addView(cinema,narrow?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,0.64f));
         LinearLayout details=new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);

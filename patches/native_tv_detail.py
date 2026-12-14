@@ -1531,126 +1531,133 @@ methods = r'''
     }
     // Official playback stays in its own WebView. No media URL extraction,
     // header copying, access changes or synthetic player clicks.
-    private String galleryVkAutoplayRequest(String source) {
-        // Only ordinary public embed links: preserve all other URLs unchanged.
-        // Do not alter signed links, access parameters or fragments.
+
+    private boolean isGalleryOriginalTvPage(String value) {
         try {
-            Uri u=Uri.parse(source);
-            if(!isNativeVkEmbed(source)||u.getFragment()!=null)return source;
-            java.util.Set<String> names=u.getQueryParameterNames();
-            for(String key:names)if(!"oid".equals(key)&&!"id".equals(key)&&!"autoplay".equals(key))return source;
-            if(names.contains("autoplay"))return source;
-            return u.buildUpon().appendQueryParameter("autoplay","1").build().toString();
-        }catch(Exception ignored){return source;}
+            java.net.URI u=new java.net.URI(value);
+            return "https".equalsIgnoreCase(u.getScheme())&&u.getRawUserInfo()==null&&
+                (u.getPort()==-1||u.getPort()==443)&&u.getHost()!=null&&
+                ("rufilmtv.tv".equalsIgnoreCase(u.getHost())||"www.rufilmtv.tv".equalsIgnoreCase(u.getHost()))&&
+                u.getPath()!=null&&u.getPath().matches("/tv-show/[^/]+[.]html");
+        }catch(Exception ignored){return false;}
     }
     private void galleryOpenOfficialProvider(String source,boolean vk) {
+        final boolean original=isGalleryOriginalTvPage(source)&&!vk;
         if(isFinishing()||isDestroyed()||galleryOfficialDialog!=null||
-            !galleryOfficialNavigationAllowed(source,vk)||
-            !(vk?isNativeVkEmbed(source):isGalleryFirstChannelPage(source)))return;
+            !(original||(galleryOfficialNavigationAllowed(source,vk)&&
+                (vk?isNativeVkEmbed(source):isGalleryFirstChannelPage(source)))))return;
         final android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         galleryOfficialDialog=dialog;
         final FrameLayout area=new FrameLayout(this);
         area.setBackgroundColor(Color.BLACK);
         final WebView official=new WebView(this);
         official.setBackgroundColor(Color.BLACK);
-        // The opaque cover hides the real, attached WebView while it renders.
-        official.setAlpha(1f);
-        official.setFocusable(!vk);official.setFocusableInTouchMode(!vk);
+        official.setFocusable(true);official.setFocusableInTouchMode(true);
         android.webkit.WebSettings settings=official.getSettings();
         settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
         settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setMediaPlaybackRequiresUserGesture(!vk);
+        settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setSupportMultipleWindows(false);settings.setJavaScriptCanOpenWindowsAutomatically(false);
         official.setWebViewClient(new android.webkit.WebViewClient(){
+            private boolean allowed(String target){
+                return galleryOfficialNavigationAllowed(target,vk)||(original&&isGalleryOriginalTvPage(target));
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view,android.webkit.WebResourceRequest req){
-                return req.isForMainFrame()&&!galleryOfficialNavigationAllowed(req.getUrl().toString(),vk);
+                if(!req.isForMainFrame())return false;
+                boolean ok=allowed(req.getUrl().toString());
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_OFFICIAL_NAV allowed="+ok);
+                return !ok;
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view,String target){
-                return !galleryOfficialNavigationAllowed(target,vk);
+                return !allowed(target);
             }
         });
         area.addView(official,new FrameLayout.LayoutParams(-1,-1));
-        final LinearLayout cover=new LinearLayout(this);
-        cover.setOrientation(LinearLayout.VERTICAL);cover.setGravity(Gravity.CENTER);
-        cover.setBackgroundColor(Color.BLACK);cover.setClickable(true);
-        final android.widget.ProgressBar progress=new android.widget.ProgressBar(this);
-        cover.addView(progress,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        final TextView status=text("Подключение официального VK Видео…",18,Color.WHITE,true);
-        status.setGravity(Gravity.CENTER);status.setPadding(dp(16),dp(16),dp(16),dp(16));
-        cover.addView(status,new LinearLayout.LayoutParams(-1,-2));
-        final Button manual=new Button(this);manual.setText("Открыть официальный плеер");
-        manual.setVisibility(View.GONE);cover.addView(manual,new LinearLayout.LayoutParams(-2,-2));
-        final Button close=new Button(this);close.setText("К сериям");
-        cover.addView(close,new LinearLayout.LayoutParams(-2,-2));
-        close.setOnClickListener(w->dialog.dismiss());
-        area.addView(cover,new FrameLayout.LayoutParams(-1,-1));
-        cover.setVisibility(vk?View.VISIBLE:View.GONE);
-        final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
-        final boolean[] finished={false},revealed={!vk},expired={false};
-        final long began=android.os.SystemClock.elapsedRealtime();
-        final Runnable reveal=()->{
-            if(finished[0]||!dialog.isShowing()||revealed[0]||expired[0])return;
-            revealed[0]=true;
-            official.setAlpha(1f);cover.setVisibility(View.GONE);
-            official.setFocusable(true);official.setFocusableInTouchMode(true);official.requestFocus();
-            setNativeVkButtonState(2);
-            android.util.Log.i("RuFilmTV-DIAG","GALLERY_VK_OFFICIAL_VISIBLE");
+        final FrameLayout fullscreen=new FrameLayout(this);
+        fullscreen.setBackgroundColor(Color.BLACK);fullscreen.setVisibility(View.GONE);
+        area.addView(fullscreen,new FrameLayout.LayoutParams(-1,-1));
+        final android.webkit.WebChromeClient.CustomViewCallback[] custom={null};
+        final Runnable exitCustom=()->{
+            fullscreen.removeAllViews();fullscreen.setVisibility(View.GONE);
+            official.setVisibility(View.VISIBLE);
+            if(custom[0]!=null){android.webkit.WebChromeClient.CustomViewCallback cb=custom[0];custom[0]=null;cb.onCustomViewHidden();}
+            official.requestFocus();
         };
-        manual.setOnClickListener(w->{
-            if(finished[0])return;
-            revealed[0]=true;
-            official.onResume();official.setAlpha(1f);cover.setVisibility(View.GONE);
-            official.setFocusable(true);official.setFocusableInTouchMode(true);
-            official.loadUrl(source);official.requestFocus();
-        });
-        final Runnable sample=new Runnable(){
-            @Override public void run(){
-                if(finished[0]||revealed[0]||expired[0]||!dialog.isShowing())return;
-                if(android.os.SystemClock.elapsedRealtime()-began>=30000L){
-                    expired[0]=true;
-                    official.stopLoading();official.onPause();official.loadUrl("about:blank");
-                    progress.setVisibility(View.GONE);
-                    status.setText("VK: готовность видео не подтверждена. Можно открыть официальный плеер.");
-                    manual.setVisibility(View.VISIBLE);manual.requestFocus();
-                    setNativeVkButtonState(3);
-                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_VK_OFFICIAL_TIMEOUT");
-                    return;
-                }
-                if(!galleryOfficialNavigationAllowed(official.getUrl(),true)){
-                    timer.postDelayed(this,500L);return;
-                }
-                // Observe only the official top-level HTML video state.
-                // If the provider embeds another origin or requires a gesture,
-                // readiness remains unconfirmed and manual playback is offered.
-                official.evaluateJavascript("(function(){var v=document.querySelector('video');return !!(v&&!v.paused&&!v.ended&&!v.error&&v.readyState>=2&&v.videoWidth>0&&v.currentTime>0.25);})()",result->{
-                    if(finished[0]||revealed[0]||expired[0])return;
-                    if("true".equals(result)){
-                        android.util.Log.i("RuFilmTV-DIAG","GALLERY_VK_OFFICIAL_PLAYING_CONFIRMED");
-                        official.postVisualStateCallback(1L,new WebView.VisualStateCallback(){
-                            @Override public void onComplete(long id){reveal.run();}
-                        });
-                    }
-                    timer.postDelayed(this,500L);
-                });
+        official.setWebChromeClient(new android.webkit.WebChromeClient(){
+            @Override public void onShowCustomView(View view,CustomViewCallback callback){
+                if(custom[0]!=null){callback.onCustomViewHidden();return;}
+                custom[0]=callback;official.setVisibility(View.GONE);
+                fullscreen.addView(view,new FrameLayout.LayoutParams(-1,-1));
+                fullscreen.setVisibility(View.VISIBLE);view.requestFocus();
             }
+            @Override public void onHideCustomView(){exitCustom.run();}
+        });
+        // A visible remote-controlled pointer sends ordinary user-initiated touch events.
+        final TextView pointer=new TextView(this);
+        pointer.setText("+");pointer.setTextColor(Color.WHITE);pointer.setTextSize(30);
+        pointer.setGravity(Gravity.CENTER);pointer.setBackgroundColor(0x99202020);
+        pointer.setFocusable(false);pointer.setClickable(false);
+        final int cursorSize=dp(36);
+        area.addView(pointer,new FrameLayout.LayoutParams(cursorSize,cursorSize));
+        final float[] pos={-1f,-1f};
+        final android.os.Handler ui=new android.os.Handler(android.os.Looper.getMainLooper());
+        final Runnable hidePointer=()->pointer.setVisibility(View.INVISIBLE);
+        final Runnable showPointer=()->{
+            if(area.getWidth()<=0||area.getHeight()<=0)return;
+            if(pos[0]<0){pos[0]=area.getWidth()/2f;pos[1]=area.getHeight()/2f;}
+            pos[0]=Math.max(cursorSize/2f,Math.min(area.getWidth()-cursorSize/2f,pos[0]));
+            pos[1]=Math.max(cursorSize/2f,Math.min(area.getHeight()-cursorSize/2f,pos[1]));
+            pointer.setTranslationX(pos[0]-cursorSize/2f);pointer.setTranslationY(pos[1]-cursorSize/2f);
+            pointer.setVisibility(View.VISIBLE);
+            ui.removeCallbacks(hidePointer);ui.postDelayed(hidePointer,4000L);
         };
+        area.post(showPointer);
+        dialog.setOnKeyListener((d,key,event)->{
+            if(key==android.view.KeyEvent.KEYCODE_BACK){
+                if(event.getAction()==android.view.KeyEvent.ACTION_UP){
+                    if(custom[0]!=null)exitCustom.run();else dialog.dismiss();
+                }
+                return true;
+            }
+            boolean arrow=key==android.view.KeyEvent.KEYCODE_DPAD_LEFT||key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT||
+                key==android.view.KeyEvent.KEYCODE_DPAD_UP||key==android.view.KeyEvent.KEYCODE_DPAD_DOWN;
+            boolean click=key==android.view.KeyEvent.KEYCODE_DPAD_CENTER||key==android.view.KeyEvent.KEYCODE_ENTER||
+                key==android.view.KeyEvent.KEYCODE_NUMPAD_ENTER;
+            if(!arrow&&!click)return false;
+            if(arrow&&event.getAction()==android.view.KeyEvent.ACTION_DOWN){
+                if(pos[0]<0)showPointer.run();
+                float step=dp(event.getRepeatCount()>4?32:16);
+                if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT)pos[0]-=step;
+                if(key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT)pos[0]+=step;
+                if(key==android.view.KeyEvent.KEYCODE_DPAD_UP)pos[1]-=step;
+                if(key==android.view.KeyEvent.KEYCODE_DPAD_DOWN)pos[1]+=step;
+                showPointer.run();
+            }else if(click&&event.getAction()==android.view.KeyEvent.ACTION_UP){
+                showPointer.run();
+                View target=custom[0]!=null?fullscreen:official;
+                long t=android.os.SystemClock.uptimeMillis();
+                android.view.MotionEvent down=android.view.MotionEvent.obtain(t,t,android.view.MotionEvent.ACTION_DOWN,pos[0],pos[1],0);
+                android.view.MotionEvent up=android.view.MotionEvent.obtain(t,t+1,android.view.MotionEvent.ACTION_UP,pos[0],pos[1],0);
+                down.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                target.dispatchTouchEvent(down);target.dispatchTouchEvent(up);down.recycle();up.recycle();
+            }
+            return true;
+        });
         dialog.setContentView(area);dialog.setCancelable(true);dialog.setCanceledOnTouchOutside(false);
         dialog.setOnDismissListener(w->{
-            finished[0]=true;timer.removeCallbacksAndMessages(null);
+            ui.removeCallbacksAndMessages(null);
+            if(custom[0]!=null)exitCustom.run();
             official.stopLoading();official.onPause();area.removeView(official);official.destroy();
             if(galleryOfficialDialog==dialog)galleryOfficialDialog=null;
-            if(vk&&!revealed[0])setNativeVkButtonState(3);
         });
         dialog.show();
         android.view.Window window=dialog.getWindow();
         if(window!=null){window.setLayout(-1,-1);window.getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}
-        if(vk){close.requestFocus();setNativeVkButtonState(1);timer.postDelayed(sample,500L);}
-        else official.requestFocus();
-        String initial=vk?galleryVkAutoplayRequest(source):source;
-        official.loadUrl(initial);
-        android.util.Log.i("RuFilmTV-DIAG",vk?"GALLERY_VK_OFFICIAL_OPEN autoplayRequested="+!initial.equals(source):"GALLERY_1TV_OFFICIAL_OPEN");
+        official.requestFocus();
+        official.loadUrl(source);
+        android.util.Log.i("RuFilmTV-DIAG",vk?"GALLERY_VK_OFFICIAL_DIRECT_OPEN":original?"GALLERY_ORIGINAL_TV_OPEN":"GALLERY_1TV_OFFICIAL_OPEN");
     }
     private boolean galleryStartVkOfficialFallback(String source,String page) {
         if(web==null||nativePlayerLaunching||!java.util.Objects.equals(page,web.getUrl())||
