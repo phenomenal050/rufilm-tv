@@ -438,7 +438,7 @@ methods=r'''
             }
             if(!providers.containsKey(provider))providers.put(provider,frameSource);
         }
-        String[] priority={"Alloha","OK.ru","VK","PeerTube"};
+        String[] priority={"Alloha","OK.ru","VK","PeerTube","RUTUBE"};
         java.util.ArrayList<String> order=new java.util.ArrayList<>();
         for(String provider:priority)if(providers.containsKey(provider))order.add(provider);
         for(String provider:providers.keySet())if(!order.contains(provider))order.add(provider);

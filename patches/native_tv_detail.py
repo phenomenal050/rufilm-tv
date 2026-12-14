@@ -577,7 +577,7 @@ methods = r'''
           "var seasons=window.__rfNativeApiSeasons||window.__rfNativeSeasonInventory||seasonList;" +
           "function vkEpisodeCaption(f){try{var n=f;for(var depth=0;n&&n!==root&&depth<5;depth++,n=n.parentNode){var p=n.previousSibling;for(var k=0;p&&k<12;k++,p=p.previousSibling){if(p.nodeType===1&&(p.tagName==='IFRAME'||p.querySelector('iframe')))return '';if(p.nodeType!==1&&p.nodeType!==3)continue;var t=(p.textContent||'').replace(/\\s+/g,' ').trim();if(!t)continue;if(t.length<=100&&/^(?:\\d{1,4}\\s*(?:серия|эпизод)|(?:серия|эпизод)\\s*\\d{1,4})(?:\\s*[:—–-]\\s*.+)?$/i.test(t))return t;return '';}}}catch(e){}return '';}" +
           "var a=[].slice.call(root.querySelectorAll('iframe')).map(function(f,i){var r=f.getBoundingClientRect(),st=getComputedStyle(f),u=f.getAttribute('src')||f.getAttribute('data-src')||'';function vk(f){if(!f)return null;var vals=[f.getAttribute('src'),f.getAttribute('data-src'),f.getAttribute('data-lazy-src')];for(var j=0;j<vals.length;j++){try{if(!vals[j])continue;var u=new URL(vals[j],location.href);if(u.protocol==='https:'&&/(^|\\.)(vk\\.com|vk\\.ru|vkvideo\\.ru)$/.test(u.hostname)&&u.pathname==='/video_ext.php'&&u.searchParams.get('oid')&&u.searchParams.get('id'))return u;}catch(e){}}return null;}var vku=vk(f);if(vku)u=vku.href;if(!vku&&(r.width<8||r.height<8||st.display==='none'||st.visibility==='hidden'))return null;var h='',q={};try{var z=new URL(u,location.href);h=z.hostname.toLowerCase();z.searchParams.forEach(function(v,k){q[k.toLowerCase()]=v;});}catch(e){}" +
-          "var p=h==='ren.tv'?'РЕН ТВ':/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/(^|\\.)(vgtrk\\.com|smotrim\\.ru)$/.test(h)?'ВГТРК':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер'))));" +
+          "var p=(h==='rutube.ru'||h==='www.rutube.ru')?'RUTUBE':h==='ren.tv'?'РЕН ТВ':/ok\\.ru|okcdn/.test(h)?'OK.ru':(/vk\\.com|vk\\.ru|vkvideo|vkuser/.test(h)?'VK':(/ntv\\.ru/.test(h)?'NTV':(/(^|\\.)(vgtrk\\.com|smotrim\\.ru)$/.test(h)?'ВГТРК':(/alloha|quartz|stravers|userplay|play-revers/.test(h)?'Внешний плеер':'Плеер'))));" +
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',episodeCaption:(p==='VK'||p==='OK.ru'||p==='ВГТРК')?vkEpisodeCaption(f):'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
@@ -850,6 +850,10 @@ methods = r'''
                         buttons.addView(item, bp);
                     }
                     item.setOnClickListener(v -> {
+                        if ("RUTUBE".equals(provider)) {
+                            galleryStartRutube(frameSource);
+                            return;
+                        }
                         if ("Первый канал".equals(provider)) {
                             if(isGalleryFirstChannelPage(frameSource)) {
                                 clearCapturedMediaForNativeSelection();
@@ -1643,10 +1647,109 @@ methods = r'''
                 u.getPath()!=null&&u.getPath().matches("/tv-show/[^/]+[.]html");
         }catch(Exception ignored){return false;}
     }
+    private int galleryRutubeRequest;
+    private boolean galleryRutubeLoading;
+    private String galleryRutubeOriginalOnly="";
+    private String galleryRutubePage="";
+    private String galleryRutubeId(String value){
+        try{
+            java.net.URI u=new java.net.URI(value);
+            String h=u.getHost(),path=u.getPath();
+            if(!"https".equalsIgnoreCase(u.getScheme())||h==null||
+                !("rutube.ru".equalsIgnoreCase(h)||"www.rutube.ru".equalsIgnoreCase(h))||
+                u.getRawUserInfo()!=null||(u.getPort()!=-1&&u.getPort()!=443)||
+                u.getRawQuery()!=null||u.getRawFragment()!=null||path==null)return null;
+            java.util.regex.Matcher m=java.util.regex.Pattern.compile("^/play/embed/([a-fA-F0-9]{32})/?$").matcher(path);
+            return m.matches()?m.group(1):null;
+        }catch(Exception ignored){return null;}
+    }
+    private boolean galleryRutubeNavigationAllowed(String value){
+        try{
+            java.net.URI u=new java.net.URI(value);
+            String h=u.getHost();
+            return "https".equalsIgnoreCase(u.getScheme())&&h!=null&&
+                ("rutube.ru".equalsIgnoreCase(h)||"www.rutube.ru".equalsIgnoreCase(h))&&
+                u.getRawUserInfo()==null&&(u.getPort()==-1||u.getPort()==443);
+        }catch(Exception ignored){return false;}
+    }
+    private void galleryStartRutube(String source){
+        final String id=galleryRutubeId(source);
+        if(id==null){Toast.makeText(this,"RUTUBE: неподдерживаемая ссылка",Toast.LENGTH_SHORT).show();return;}
+        if(isFinishing()||isDestroyed()||nativePlayerLaunching||galleryOfficialDialog!=null||galleryRutubeLoading||web==null)return;
+        final String page=web.getUrl();
+        if(source.equals(galleryRutubeOriginalOnly)&&java.util.Objects.equals(page,galleryRutubePage)){
+            galleryOpenOfficialProvider(source,false);return;
+        }
+        galleryRutubeLoading=true;
+        final int request=++galleryRutubeRequest;
+        Toast.makeText(this,"RUTUBE: проверка доступного источника…",Toast.LENGTH_SHORT).show();
+        new Thread(()->{
+            String media="";
+            java.net.HttpURLConnection connection=null;
+            try{
+                // Documented public metadata endpoint. Do not pass private keys,
+                // cookies, tokens, referer or browser-session headers.
+                connection=(java.net.HttpURLConnection)new java.net.URL("https://rutube.ru/api/play/options/"+id+"/").openConnection();
+                connection.setInstanceFollowRedirects(false);
+                connection.setConnectTimeout(3500);connection.setReadTimeout(3500);
+                connection.setRequestProperty("Accept","application/json");
+                if(connection.getResponseCode()==200){
+                    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                    try(java.io.InputStream in=connection.getInputStream()){
+                        byte[] buf=new byte[4096];int n;
+                        while((n=in.read(buf))!=-1){
+                            if(out.size()+n>524288)throw new java.io.IOException("metadata too large");
+                            out.write(buf,0,n);
+                        }
+                    }
+                    org.json.JSONObject data=new org.json.JSONObject(out.toString("UTF-8"));
+                    org.json.JSONObject acl=data.optJSONObject("acl_access"),rating=data.optJSONObject("pg_rating"),
+                        ads=data.optJSONObject("advert"),balancer=data.optJSONObject("video_balancer");
+                    org.json.JSONArray limits=data.optJSONArray("limits");
+                    // Native playback only for explicitly public, unrestricted,
+                    // unlicensed, ad-free metadata and unsigned direct sources.
+                    // Otherwise use the provider's official player unchanged.
+                    if(acl!=null&&acl.optBoolean("allowed",false)&&rating!=null&&
+                        rating.optInt("age",99)<=12&&rating.optInt("age",-1)>=0&&
+                        data.has("is_adult")&&!data.optBoolean("is_adult",true)&&
+                        data.has("is_hidden")&&!data.optBoolean("is_hidden",true)&&
+                        data.has("is_licensed")&&!data.optBoolean("is_licensed",true)&&
+                        data.has("is_harm_health")&&!data.optBoolean("is_harm_health",true)&&
+                        data.optBoolean("has_video",false)&&data.isNull("drm_token")&&
+                        data.isNull("purchase_ttl")&&limits!=null&&limits.length()==0&&
+                        ads!=null&&ads.length()==0&&balancer!=null){
+                        String candidate=balancer.optString("m3u8","");
+                        if(NativePlayerActivity.isRutubePublicMedia(candidate))media=candidate;
+                    }
+                }
+            }catch(Exception ignored){}finally{if(connection!=null)connection.disconnect();}
+            final String result=media;
+            runOnUiThread(()->{
+                if(request!=galleryRutubeRequest)return;
+                galleryRutubeLoading=false;
+                if(isFinishing()||isDestroyed()||web==null||
+                    !java.util.Objects.equals(page,web.getUrl())||nativePlayerLaunching||
+                    galleryOfficialDialog!=null)return;
+                if(result.isEmpty()){
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_RUTUBE_OFFICIAL_FALLBACK");
+                    galleryOpenOfficialProvider(source,false);return;
+                }
+                galleryRutubeOriginalOnly=source;galleryRutubePage=page;
+                Intent intent=new Intent(MainActivity.this,NativePlayerActivity.class);
+                intent.putExtra(NativePlayerActivity.EXTRA_RUTUBE_PUBLIC,true);
+                intent.putExtra(NativePlayerActivity.EXTRA_URL,result);
+                intent.putExtra(NativePlayerActivity.EXTRA_MIME_TYPE,"application/x-mpegURL");
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_RUTUBE_PUBLIC_HANDOFF");
+                startActivity(intent);
+            });
+        },"GalleryRutubePublicMetadata").start();
+    }
+
     private void galleryOpenOfficialProvider(String source,boolean vk) {
         final boolean original=isGalleryOriginalTvPage(source)&&!vk;
+        final boolean rutube=!vk&&galleryRutubeId(source)!=null;
         if(isFinishing()||isDestroyed()||galleryOfficialDialog!=null||
-            !(original||(galleryOfficialNavigationAllowed(source,vk)&&
+            !(rutube||original||(galleryOfficialNavigationAllowed(source,vk)&&
                 (vk?isNativeVkEmbed(source):isGalleryFirstChannelPage(source)))))return;
         final android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         galleryOfficialDialog=dialog;
@@ -1663,7 +1766,7 @@ methods = r'''
         settings.setSupportMultipleWindows(false);settings.setJavaScriptCanOpenWindowsAutomatically(false);
         official.setWebViewClient(new android.webkit.WebViewClient(){
             private boolean allowed(String target){
-                return galleryOfficialNavigationAllowed(target,vk)||(original&&isGalleryOriginalTvPage(target));
+                return rutube?galleryRutubeNavigationAllowed(target):galleryOfficialNavigationAllowed(target,vk)||(original&&isGalleryOriginalTvPage(target));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view,android.webkit.WebResourceRequest req){
                 if(!req.isForMainFrame())return false;
@@ -1759,7 +1862,7 @@ methods = r'''
             View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);}
         official.requestFocus();
         official.loadUrl(source);
-        android.util.Log.i("RuFilmTV-DIAG",vk?"GALLERY_VK_OFFICIAL_DIRECT_OPEN":original?"GALLERY_ORIGINAL_TV_OPEN":"GALLERY_1TV_OFFICIAL_OPEN");
+        android.util.Log.i("RuFilmTV-DIAG",rutube?"GALLERY_RUTUBE_OFFICIAL_OPEN":vk?"GALLERY_VK_OFFICIAL_DIRECT_OPEN":original?"GALLERY_ORIGINAL_TV_OPEN":"GALLERY_1TV_OFFICIAL_OPEN");
     }
     private boolean galleryStartVkOfficialFallback(String source,String page) {
         if(web==null||nativePlayerLaunching||!java.util.Objects.equals(page,web.getUrl())||
