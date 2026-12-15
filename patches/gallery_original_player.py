@@ -162,7 +162,9 @@ once('        info.addView(text(title, 25, Color.WHITE, true), new LinearLayout.
 once('                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);','                galleryReleaseOriginal();\n                galleryClearHero();\n                if (appTitleBar != null) appTitleBar.setVisibility(View.VISIBLE);')
 once('    @Override protected void onPause(){\n        galleryPauseHero();','    @Override protected void onPause(){\n        galleryPauseHero();\n        if(galleryOfficialDialog!=null)galleryOfficialDialog.dismiss();\n        if(galleryOriginal!=null)galleryOriginal.onPause();')
 once('        galleryScheduleHero();\n        boolean returningFromNativePlayer','        galleryScheduleHero();\n        if(galleryOriginal!=null)galleryOriginal.onResume();\n        boolean returningFromNativePlayer')
-once('if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())','if(customView!=null){hideCustomView();return;}if(galleryOriginal!=null&&nativeFilmDetailLayer!=null&&nativeFilmDetailLayer.getVisibility()==View.VISIBLE&&web!=null&&web.canGoBack()){web.goBack();return;}if(web!=null&&web.canGoBack())')
+once('if(customView!=null){hideCustomView();return;}if(web!=null&&web.canGoBack())','if(customView!=null){hideCustomView();return;}if(galleryOriginal!=null&&nativeFilmDetailLayer!=null&&nativeFilmDetailLayer.getVisibility()==View.VISIBLE&&web!=null&&web.canGoBack()){galleryResumeFirstChannelCatalog();web.goBack();return;}if(web!=null&&web.canGoBack())')
+# Resume only the independently paused catalog before explicit sidebar navigation.
+once("tab.setOnClickListener(v->{galleryCatalogPages.clear();navigate(menuIndex);});","tab.setOnClickListener(v->{galleryResumeFirstChannelCatalog();galleryCatalogPages.clear();navigate(menuIndex);});")
 # Alloha fullscreen owns a separate display surface without reloading its document.
 once('    @Override public void onBackPressed(){if(videoFullscreenMode)', '    @Override public void onBackPressed(){if(galleryExitFullscreen())return;if(videoFullscreenMode)')
 once('    private void hideCustomView(){','    private void hideCustomView(){\n        if(galleryExitFullscreen())return;')
@@ -314,6 +316,7 @@ methods=r'''
     private TextView galleryPlayerStatus;
     private String galleryFrameDiagnostic="WAITING_DOCUMENT";
     private FrameLayout galleryOriginalHolder;
+    private WebView galleryFirstChannelPausedCatalog;
     private LinearLayout gallerySourceButtons,galleryEpisodePanel;
     private final java.util.LinkedHashMap<String,java.util.ArrayList<Button>> galleryEpisodeButtons=new java.util.LinkedHashMap<>();
     private void galleryCollectEpisodeButtons(View v){
@@ -477,7 +480,23 @@ methods=r'''
             });
         },"GalleryPeerTube").start();
     }
+    private void galleryPauseFirstChannelCatalog(){
+        if(galleryFirstChannelPausedCatalog!=null||web==null||web==galleryOriginal||
+            web.getVisibility()==View.VISIBLE||!isGalleryOriginalTvPage(web.getUrl()))return;
+        galleryFirstChannelPausedCatalog=web;
+        web.onPause();
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_CATALOG_PAUSED");
+    }
+    private void galleryResumeFirstChannelCatalog(){
+        WebView catalog=galleryFirstChannelPausedCatalog;
+        galleryFirstChannelPausedCatalog=null;
+        if(catalog!=null&&catalog==web&&!isFinishing()&&!isDestroyed()){
+            catalog.onResume();
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_CATALOG_RESUMED");
+        }
+    }
     private void galleryReleaseOriginal(){
+        galleryResumeFirstChannelCatalog();
         galleryClearRutubeCursor();
         galleryPeerTubeRequest++;galleryPeerTubeLoading=false;
         if(galleryFullscreenOwner!=null)galleryExitFullscreen();
@@ -690,20 +709,29 @@ methods=r'''
     }
     private void galleryFitFirstChannelIframe(WebView player,String page,String embed,long deadline){
         if(galleryOriginal!=player||galleryFrameShown||!java.util.Objects.equals(page,player.getUrl()))return;
-        // Layout only: keep the same DOM node, its permissions, provider controls,
-        // dialogs and overlays. Never remove a consent, age or access screen.
+        // Resize the existing official iframe in place. Do not reparent it,
+        // change src, hide provider dialogs, remove overlays or alter playback.
         String js="(function(src){try{var f=Array.from(document.querySelectorAll('iframe[src]')).find(function(n){try{return new URL(n.getAttribute('src'),location.href).href===src;}catch(e){return false;}});"+
             "if(!f||!f.isConnected)return 'WAIT_FRAME';var st=getComputedStyle(f),b=f.getBoundingClientRect();"+
             "if(st.display==='none'||st.visibility==='hidden'||b.width<8||b.height<8)return 'WAIT_VISIBLE';"+
             "var w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;if(w<8||h<8)return 'WAIT_VIEWPORT';"+
-            "if(window.__rfFirstChannelFitted!==f){window.__rfFirstChannelFitted=f;"+
-            "f.style.setProperty('width',w+'px','important');f.style.setProperty('height',h+'px','important');"+
-            "f.style.setProperty('max-width','none','important');f.style.setProperty('max-height','none','important');"+
-            "f.style.setProperty('box-sizing','border-box','important');f.scrollIntoView({block:'start',inline:'start'});}"+
-            "b=f.getBoundingClientRect();var x=Math.max(0,b.left),y=Math.max(0,b.top),r=Math.min(w,b.right),d=Math.min(h,b.bottom);"+
-            "if(r-x<8||d-y<8)return 'WAIT_GEOMETRY';"+
-            "var hit=document.elementFromPoint((x+r)/2,(y+d)/2);"+
-            "return 'FRAME_ATTACHED_'+Math.round(b.width)+'x'+Math.round(b.height)+'_VIEW_'+w+'x'+h+(hit===f?'_VISIBLE':'_PAGE_OVERLAY');"+
+            "function set(k,v){if(f.style.getPropertyValue(k)!==v||f.style.getPropertyPriority(k)!=='important')f.style.setProperty(k,v,'important');}"+
+            "function fit(){if(!f.isConnected)return;var w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;if(w<8||h<8)return;"+
+            "set('position','fixed');set('inset','auto');set('left','0px');set('top','0px');set('right','auto');set('bottom','auto');"+
+            "set('width',w+'px');set('height',h+'px');set('min-width','0px');set('min-height','0px');set('max-width','none');set('max-height','none');"+
+            "set('box-sizing','border-box');set('margin','0px');set('padding','0px');set('border','0px');"+
+            "var r=f.getBoundingClientRect();if(r.width>8&&r.height>8){var sx=r.width/w,sy=r.height/h;if(sx>0.5&&sx<2&&sy>0.5&&sy<2){"+
+            "set('width',(w/sx)+'px');set('height',(h/sy)+'px');set('left',(-r.left/sx)+'px');set('top',(-r.top/sy)+'px');}}}"+
+            "if(window.__rfFirstChannelFitted!==f){window.__rfFirstChannelFitted=f;f.scrollIntoView({block:'start',inline:'start'});fit();"+
+            "if(window.__rfFirstChannelResize)window.removeEventListener('resize',window.__rfFirstChannelResize);"+
+            "window.__rfFirstChannelResize=function(){if(f.isConnected&&document.fullscreenElement==null)fit();};window.addEventListener('resize',window.__rfFirstChannelResize,{passive:true});"+
+            "setTimeout(function(){if(f.isConnected&&document.fullscreenElement==null)fit();},700);"+
+            "setTimeout(function(){if(f.isConnected&&document.fullscreenElement==null)fit();},2200);"+
+            "return 'WAIT_FIT';}"+
+            "b=f.getBoundingClientRect();var tol=4,aligned=Math.abs(b.left)<=tol&&Math.abs(b.top)<=tol&&Math.abs(b.right-w)<=tol&&Math.abs(b.bottom-h)<=tol;"+
+            "var points=[[2,2],[w-3,2],[2,h-3],[w-3,h-3],[w/2,h/2]];var covered=points.filter(function(p){return document.elementFromPoint(p[0],p[1])!==f;}).length;"+
+            "var geometry=Math.round(b.width)+'x'+Math.round(b.height)+'_AT_'+Math.round(b.left)+'_'+Math.round(b.top)+'_VIEW_'+w+'x'+h+'_COVERED_'+covered;"+
+            "return (aligned?'FRAME_ATTACHED_':'FRAME_OFFSET_')+geometry;"+
             "}catch(e){return 'WAIT_JS';}})("+org.json.JSONObject.quote(embed)+")";
         player.evaluateJavascript(js,value->{
             if(galleryOriginal!=player||galleryFrameShown)return;
@@ -712,10 +740,11 @@ methods=r'''
             }
             String state=value==null?"WAIT_RESULT":value.replace("\"","");
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PARENT_FRAME "+state);
-            if(state.startsWith("FRAME_ATTACHED_")){
+            if(state.startsWith("FRAME_ATTACHED_")||state.startsWith("FRAME_OFFSET_")){
                 galleryFrameDiagnostic=state;
-                // Reveal even if an official dialog is present so the user can respond.
+                // Keep provider overlays visible, even when they cover the iframe.
                 galleryRevealDirectRutube(player);
+                if(galleryFrameShown)galleryPauseFirstChannelCatalog();
                 return;
             }
             if(android.os.SystemClock.uptimeMillis()<deadline)
@@ -730,7 +759,7 @@ methods=r'''
         return url==null?"NONE":"OTHER";
     }
     private void galleryCheckFirstChannelVideo(WebView player,boolean[] embedVisible,long deadline){
-        if(galleryOriginal!=player||isFinishing()||isDestroyed()||
+        if(galleryOriginal!=player||galleryFrameShown||isFinishing()||isDestroyed()||
             android.os.SystemClock.uptimeMillis()>=deadline)return;
         String page=player.getUrl();
         if(!galleryFirstChannelEmbed(page)){
@@ -764,7 +793,7 @@ methods=r'''
                     }
                 }catch(Exception ignored){}
             }
-            if(android.os.SystemClock.uptimeMillis()<deadline)
+            if(!galleryFrameShown&&android.os.SystemClock.uptimeMillis()<deadline)
                 player.postDelayed(()->galleryCheckFirstChannelVideo(player,embedVisible,deadline),5000L);
         });
     }
