@@ -709,29 +709,36 @@ methods=r'''
     }
     private void galleryFitFirstChannelIframe(WebView player,String page,String embed,long deadline){
         if(galleryOriginal!=player||galleryFrameShown||!java.util.Objects.equals(page,player.getUrl()))return;
-        // Resize the existing official iframe in place. Do not reparent it,
-        // change src, hide provider dialogs, remove overlays or alter playback.
-        String js="(function(src){try{var f=Array.from(document.querySelectorAll('iframe[src]')).find(function(n){try{return new URL(n.getAttribute('src'),location.href).href===src;}catch(e){return false;}});"+
+        // Fit the real player container, keeping the iframe and all official
+        // controls, dialogs, permissions and overlays in their original DOM.
+        String js="(function(src){try{var f=Array.from(document.querySelectorAll('iframe.playerFrame[src]')).find(function(n){try{return new URL(n.getAttribute('src'),location.href).href===src;}catch(e){return false;}});"+
             "if(!f||!f.isConnected)return 'WAIT_FRAME';var st=getComputedStyle(f),b=f.getBoundingClientRect();"+
             "if(st.display==='none'||st.visibility==='hidden'||b.width<8||b.height<8)return 'WAIT_VISIBLE';"+
+            "var fw=f.closest('.playerFrameWrap'),inner=f.closest('.playerInner'),wrap=f.closest('.playerWrap');"+
+            "if(!fw||!inner||!wrap||!wrap.contains(inner)||!inner.contains(fw))return 'WAIT_WRAPPERS';"+
             "var w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;if(w<8||h<8)return 'WAIT_VIEWPORT';"+
-            "function set(k,v){if(f.style.getPropertyValue(k)!==v||f.style.getPropertyPriority(k)!=='important')f.style.setProperty(k,v,'important');}"+
-            "function fit(){if(!f.isConnected)return;var w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;if(w<8||h<8)return;"+
-            "set('position','fixed');set('inset','auto');set('left','0px');set('top','0px');set('right','auto');set('bottom','auto');"+
-            "set('width',w+'px');set('height',h+'px');set('min-width','0px');set('min-height','0px');set('max-width','none');set('max-height','none');"+
-            "set('box-sizing','border-box');set('margin','0px');set('padding','0px');set('border','0px');"+
-            "var r=f.getBoundingClientRect();if(r.width>8&&r.height>8){var sx=r.width/w,sy=r.height/h;if(sx>0.5&&sx<2&&sy>0.5&&sy<2){"+
-            "set('width',(w/sx)+'px');set('height',(h/sy)+'px');set('left',(-r.left/sx)+'px');set('top',(-r.top/sy)+'px');}}}"+
-            "if(window.__rfFirstChannelFitted!==f){window.__rfFirstChannelFitted=f;f.scrollIntoView({block:'start',inline:'start'});fit();"+
+            "function set(el,k,v){if(el.style.getPropertyValue(k)!==v||el.style.getPropertyPriority(k)!=='important')el.style.setProperty(k,v,'important');}"+
+            "function size(el,w,h){[['width',w+'px'],['height',h+'px'],['min-width','0px'],['min-height','0px'],['max-width','none'],['max-height','none'],['box-sizing','border-box'],['margin','0px'],['padding','0px']].forEach(function(p){set(el,p[0],p[1]);});}"+
+            "function fit(){if(!f.isConnected||document.fullscreenElement)return;var w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;if(w<8||h<8)return;"+
+            "size(wrap,w,h);size(inner,w,h);size(fw,w,h);"+
+            "set(wrap,'position','fixed');set(wrap,'inset','auto');set(wrap,'left','0px');set(wrap,'top','0px');set(wrap,'right','auto');set(wrap,'bottom','auto');"+
+            "set(inner,'position','relative');set(fw,'position','relative');"+
+            "set(inner,'border-radius','0px');set(inner,'mask-image','none');set(inner,'-webkit-mask-image','none');"+
+            "set(f,'position','absolute');set(f,'inset','auto');set(f,'left','0px');set(f,'top','0px');set(f,'right','auto');set(f,'bottom','auto');"+
+            "size(f,w,h);set(f,'border','0px');"+
+            "var r=wrap.getBoundingClientRect();if(r.width>8&&r.height>8){var sx=r.width/w,sy=r.height/h;if(sx>0.5&&sx<2&&sy>0.5&&sy<2){"+
+            "var cw=w/sx,ch=h/sy;size(wrap,cw,ch);size(inner,cw,ch);size(fw,cw,ch);size(f,cw,ch);set(wrap,'left',(-r.left/sx)+'px');set(wrap,'top',(-r.top/sy)+'px');}}}"+
+            "if(window.__rfFirstChannelFitted!==f){window.__rfFirstChannelFitted=f;wrap.scrollIntoView({block:'start',inline:'start'});fit();"+
             "if(window.__rfFirstChannelResize)window.removeEventListener('resize',window.__rfFirstChannelResize);"+
-            "window.__rfFirstChannelResize=function(){if(f.isConnected&&document.fullscreenElement==null)fit();};window.addEventListener('resize',window.__rfFirstChannelResize,{passive:true});"+
-            "setTimeout(function(){if(f.isConnected&&document.fullscreenElement==null)fit();},700);"+
-            "setTimeout(function(){if(f.isConnected&&document.fullscreenElement==null)fit();},2200);"+
+            "window.__rfFirstChannelResize=function(){if(f.isConnected&&!document.fullscreenElement)fit();};window.addEventListener('resize',window.__rfFirstChannelResize,{passive:true});"+
+            "setTimeout(function(){if(f.isConnected&&!document.fullscreenElement)fit();},700);"+
             "return 'WAIT_FIT';}"+
-            "b=f.getBoundingClientRect();var tol=4,aligned=Math.abs(b.left)<=tol&&Math.abs(b.top)<=tol&&Math.abs(b.right-w)<=tol&&Math.abs(b.bottom-h)<=tol;"+
-            "var points=[[2,2],[w-3,2],[2,h-3],[w-3,h-3],[w/2,h/2]];var covered=points.filter(function(p){return document.elementFromPoint(p[0],p[1])!==f;}).length;"+
-            "var geometry=Math.round(b.width)+'x'+Math.round(b.height)+'_AT_'+Math.round(b.left)+'_'+Math.round(b.top)+'_VIEW_'+w+'x'+h+'_COVERED_'+covered;"+
-            "return (aligned?'FRAME_ATTACHED_':'FRAME_OFFSET_')+geometry;"+
+            "b=f.getBoundingClientRect();var r=wrap.getBoundingClientRect(),ir=inner.getBoundingClientRect(),fr=fw.getBoundingClientRect();"+
+            "function aligned(q){var t=4;return Math.abs(q.left)<=t&&Math.abs(q.top)<=t&&Math.abs(q.right-w)<=t&&Math.abs(q.bottom-h)<=t;}"+
+            "var pts=[[2,2],[w-3,2],[2,h-3],[w-3,h-3],[w/2,h/2]],hits=pts.map(function(p){var n=document.elementFromPoint(p[0],p[1]);if(n===f)return 'FRAME';if(!n)return 'NONE';if(n.closest('.playerInnerOverlay'))return 'PLAYER_OVERLAY';if(wrap.contains(n))return 'PLAYER_WRAPPER';return 'PAGE';});"+
+            "function geo(q){return Math.round(q.width)+'x'+Math.round(q.height)+'_AT_'+Math.round(q.left)+'_'+Math.round(q.top);}"+
+            "var ok=aligned(b)&&aligned(r)&&aligned(ir)&&aligned(fr);"+
+            "return (ok?'FRAME_ATTACHED_':'FRAME_OFFSET_')+geo(b)+'_WRAP_'+geo(r)+'_INNER_'+geo(ir)+'_FRAMEWRAP_'+geo(fr)+'_VIEW_'+w+'x'+h+'_HITS_'+hits.join(',');"+
             "}catch(e){return 'WAIT_JS';}})("+org.json.JSONObject.quote(embed)+")";
         player.evaluateJavascript(js,value->{
             if(galleryOriginal!=player||galleryFrameShown)return;
@@ -742,7 +749,7 @@ methods=r'''
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_PARENT_FRAME "+state);
             if(state.startsWith("FRAME_ATTACHED_")||state.startsWith("FRAME_OFFSET_")){
                 galleryFrameDiagnostic=state;
-                // Keep provider overlays visible, even when they cover the iframe.
+                // Do not suppress any official overlay even if it covers the frame.
                 galleryRevealDirectRutube(player);
                 if(galleryFrameShown)galleryPauseFirstChannelCatalog();
                 return;
