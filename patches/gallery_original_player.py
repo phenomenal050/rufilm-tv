@@ -91,11 +91,10 @@ once('        page.addView(hero, new LinearLayout.LayoutParams(-1, -2));','''   
         cinema.addView(galleryEpisodePanel,new LinearLayout.LayoutParams(-1,-2));
         final String originalTvPage=web==null?"":web.getUrl();
         if(isGalleryOriginalTvPage(originalTvPage)){
-            galleryEpisodePanel.setVisibility(View.VISIBLE);
-            Button openOriginal=button("СМОТРЕТЬ",false);
-            openOriginal.setOnClickListener(v->galleryStartFirstChannel(originalTvPage));
-            openOriginal.setOnLongClickListener(v->{new android.app.AlertDialog.Builder(this).setMessage("Открыть страницу вручную?").setPositiveButton("Открыть",(dlg,which)->galleryOpenOfficialProvider(originalTvPage,false)).setNegativeButton("Отмена",null).show();return true;});
-            galleryEpisodePanel.addView(openOriginal,new LinearLayout.LayoutParams(-1,dp(64)));
+            galleryOriginalHolder.setVisibility(View.VISIBLE);
+            TextView searching=text("Поиск видеоплеера…",15,Color.WHITE,true);
+            searching.setGravity(Gravity.CENTER);
+            galleryOriginalHolder.addView(searching,new FrameLayout.LayoutParams(-1,-1));
         }
         hero.addView(cinema,narrow?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,0.64f));
         LinearLayout details=new LinearLayout(this);
@@ -512,6 +511,8 @@ methods=r'''
             if(f==null||f.optInt("index",-1)<0)continue;
             String frameSource=f.optString("src","");
             String provider=f.optBoolean("alloha",false)?"Alloha":f.optString("provider","Плеер");
+            if(galleryFirstChannelEmbed(frameSource))provider="Первый канал";
+            if("Первый канал".equals(provider)&&!isGalleryFirstChannelPage(frameSource)&&!galleryFirstChannelEmbed(frameSource))continue;
             if(galleryPeerTubeId(frameSource)!=null){
                 provider="PeerTube";
                 if(!galleryPeerTubeSources.contains(frameSource))galleryPeerTubeSources.add(frameSource);
@@ -581,20 +582,16 @@ methods=r'''
             if(galleryOriginal==null)galleryOpenOriginal(src,pageUrl);
         }else if("Первый канал".equals(provider)){
             galleryReleaseOriginal();
-            galleryOriginalHolder.setVisibility(View.GONE);
+            galleryCurrentProvider=provider;
             if(galleryEpisodePanel!=null){
                 galleryEpisodePanel.removeAllViews();
-                galleryEpisodePanel.setVisibility(View.VISIBLE);
-                Button watch=button("СМОТРЕТЬ",false);
-                watch.setContentDescription("Смотреть Первый канал");
-                watch.setOnClickListener(w->{
-                    if(isGalleryFirstChannelPage(src)){
-                        clearCapturedMediaForNativeSelection();
-                        galleryStartFirstChannel(src);
-                    }
-                });
-                watch.setEnabled(isGalleryFirstChannelPage(src));
-                galleryEpisodePanel.addView(watch,new LinearLayout.LayoutParams(dp(180),dp(64)));
+                galleryEpisodePanel.setVisibility(View.GONE);
+            }
+            galleryOriginalHolder.setVisibility(View.VISIBLE);
+            if(isGalleryFirstChannelPage(src)||galleryFirstChannelEmbed(src)){
+                clearCapturedMediaForNativeSelection();
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_AUTO_FRAME");
+                galleryOpenOriginal(src,pageUrl);
             }
         }else if("PeerTube".equals(provider)){
             galleryReleaseOriginal();
@@ -609,6 +606,17 @@ methods=r'''
             galleryRenderEpisodeTiles(items,0,null);
         }
         galleryCurrentProvider=provider;
+    }
+    private void galleryShowUnresolvedTvPage(String page){
+        if(!isGalleryOriginalTvPage(page)||galleryOriginal!=null||galleryOriginalHolder==null||galleryEpisodePanel==null||
+            web==null||!java.util.Objects.equals(page,web.getUrl())||!galleryOriginalHolder.isAttachedToWindow())return;
+        galleryOriginalHolder.setVisibility(View.GONE);
+        galleryEpisodePanel.removeAllViews();
+        galleryEpisodePanel.setVisibility(View.VISIBLE);
+        Button openOriginal=button("СМОТРЕТЬ",false);
+        openOriginal.setOnClickListener(w->galleryStartFirstChannel(page));
+        openOriginal.setOnLongClickListener(w->{new android.app.AlertDialog.Builder(this).setMessage("Открыть страницу вручную?").setPositiveButton("Открыть",(dlg,which)->galleryOpenOfficialProvider(page,false)).setNegativeButton("Отмена",null).show();return true;});
+        galleryEpisodePanel.addView(openOriginal,new LinearLayout.LayoutParams(-1,dp(64)));
     }
     private boolean galleryFirstChannelEmbed(String value){
         try{

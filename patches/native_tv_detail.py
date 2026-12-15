@@ -582,6 +582,7 @@ methods = r'''
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',episodeCaption:(p==='VK'||p==='OK.ru'||p==='ВГТРК')?vkEpisodeCaption(f):'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
           "var externalSeen={};Array.from(document.querySelectorAll('a[href]')).forEach(function(link){try{var u=new URL(link.href,location.href);if(u.protocol!=='https:'||!['1tv.ru','www.1tv.ru'].includes(u.hostname)||u.pathname==='/'||u.username||u.password||(u.port&&u.port!=='443')||(!link.querySelector('img')&&!/смотреть|видео/i.test(link.textContent||'')&&!/^(?:[/]shows[/]|[/]video[/]|[/]movies[/])/.test(u.pathname))||externalSeen[u.href])return;externalSeen[u.href]=true;a.push({index:100000+a.length,provider:'Первый канал',src:u.href,host:u.hostname,alloha:false});}catch(e){}});" +
+          "if(/^[/]tv-show[/]/i.test(location.pathname)){var links="+galleryFirstChannelLinksScript()+";var pictures=Array.from(new Set(links.filter(function(x){try{var u=new URL(x[0]);return x[1]&&u.protocol==='https:'&&['1tv.ru','www.1tv.ru'].includes(u.hostname)&&u.pathname!=='/'&&!u.username&&!u.password&&(!u.port||u.port==='443');}catch(e){return false;}}).map(function(x){return x[0];})));if(pictures.length===1){a=a.filter(function(x){return x.provider!=='Первый канал';});a.push({index:100000+a.length,provider:'Первый канал',src:pictures[0],alloha:false});}}" +
           "return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         scanView.evaluateJavascript(js, raw -> runOnUiThread(() -> {
             if (web != scanView || !java.util.Objects.equals(scanPage, scanView.getUrl()) ||
@@ -618,6 +619,7 @@ methods = r'''
                         }, 750L);
                     } else if (attempt >= 20) {
                         android.util.Log.w("RuFilmTV-DIAG", "NATIVE_FRAME_CHOOSER_EMPTY_EXHAUSTED");
+                        galleryShowUnresolvedTvPage(scanPage);
                     }
                     return;
                 }
