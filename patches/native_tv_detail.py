@@ -1565,6 +1565,7 @@ methods = r'''
         });
     }
     private void galleryStartFirstChannelResolved(String source) {
+        if(galleryStartFirstChannelInFrame(source))return;
         final boolean fromOriginal=isGalleryOriginalTvPage(source);
         if((!fromOriginal&&!isGalleryFirstChannelPage(source))||isFinishing()||isDestroyed()||
             nativePlayerLaunching||galleryOfficialDialog!=null)return;
