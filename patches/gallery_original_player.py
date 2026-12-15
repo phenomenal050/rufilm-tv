@@ -678,6 +678,52 @@ methods=r'''
             player.postDelayed(()->galleryPollFirstChannelFrame(player,deadline),1200L);
         });
     }
+    private String galleryFirstChannelPageKind(String url){
+        if(galleryFirstChannelEmbed(url))return "EMBED";
+        if(isGalleryFirstChannelPage(url))return "OFFICIAL_PAGE";
+        if(isGalleryOriginalTvPage(url))return "ORIGINAL_PAGE";
+        if("about:blank".equals(url))return "BLANK";
+        return url==null?"NONE":"OTHER";
+    }
+    private void galleryCheckFirstChannelVideo(WebView player,boolean[] embedVisible,long deadline){
+        if(galleryOriginal!=player||isFinishing()||isDestroyed()||
+            android.os.SystemClock.uptimeMillis()>=deadline)return;
+        String page=player.getUrl();
+        if(!galleryFirstChannelEmbed(page)){
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_VIDEO_WAIT "+galleryFirstChannelPageKind(page)+" shown="+galleryFrameShown);
+            player.postDelayed(()->galleryCheckFirstChannelVideo(player,embedVisible,deadline),5000L);
+            return;
+        }
+        // Read only standard media state from the approved official document.
+        // Never read media URLs, headers, tokens or provider internals.
+        String js="(function(){return Array.from(document.querySelectorAll('video')).slice(0,4).map(function(v){return {readyState:v.readyState,paused:v.paused,currentTime:Math.round((v.currentTime||0)*10)/10,width:v.videoWidth,height:v.videoHeight,error:v.error?v.error.code:0};});})()";
+        player.evaluateJavascript(js,value->{
+            if(galleryOriginal!=player||isFinishing()||isDestroyed())return;
+            if(java.util.Objects.equals(page,player.getUrl())){
+                try{
+                    org.json.JSONArray states=new org.json.JSONArray(value);
+                    boolean playing=false;
+                    for(int i=0;i<states.length();i++){
+                        org.json.JSONObject state=states.optJSONObject(i);
+                        if(state==null)continue;
+                        if(state.optInt("readyState",0)>=2&&!state.optBoolean("paused",true)&&state.optDouble("currentTime",0)>0)playing=true;
+                    }
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_VIDEO_STATE "+states.toString()+
+                        " alpha="+player.getAlpha()+" shown="+galleryFrameShown+
+                        " overlay="+(galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()==View.VISIBLE));
+                    if(playing){
+                        galleryFrameDiagnostic="PLAYING";
+                        galleryRevealDirectRutube(player);
+                        embedVisible[0]=galleryFrameShown;
+                        if(galleryFrameShown&&galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
+                        if(galleryFrameShown)player.setAlpha(1f);
+                    }
+                }catch(Exception ignored){}
+            }
+            if(android.os.SystemClock.uptimeMillis()<deadline)
+                player.postDelayed(()->galleryCheckFirstChannelVideo(player,embedVisible,deadline),5000L);
+        });
+    }
     private void galleryOpenOriginal(String source,String pageUrl){
         final Uri original;
         final Uri detail;
@@ -695,6 +741,7 @@ methods=r'''
         final boolean firstChannel=isGalleryOriginalTvPage(source)||isGalleryFirstChannelPage(source)||galleryFirstChannelEmbed(source);
         final boolean direct=rutube||firstChannel;
         final long firstDeadline=android.os.SystemClock.uptimeMillis()+90000L;
+        final boolean[] firstEmbedVisible={false};
         galleryOriginalHolder.removeAllViews();
         WebView player=new WebView(this){
             @Override public android.view.PointerIcon onResolvePointerIcon(android.view.MotionEvent event,int pointerIndex){
@@ -770,6 +817,20 @@ methods=r'''
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
                 if(galleryOriginal!=v)return;
+                if(firstChannel){
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_NAV_START "+galleryFirstChannelPageKind(url)+" shown="+galleryFrameShown);
+                    // Once the approved official embed is visible, do not cover it for
+                    // transient internal navigation or another load of the same embed.
+                    if(firstEmbedVisible[0]&&(galleryFirstChannelEmbed(url)||"about:blank".equals(url))){
+                        galleryVisualEpoch++;
+                        v.setAlpha(1f);
+                        if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
+                        android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_KEEP_FRAME_VISIBLE");
+                        return;
+                    }
+                    firstEmbedVisible[0]=false;
+                    galleryFrameDiagnostic="WAITING_DOCUMENT";
+                }
                 galleryVisualEpoch++;
                 galleryRevealPending=false;galleryFrameShown=false;galleryLocateInFlight=false;
                 galleryReadySince=0L;
@@ -806,12 +867,24 @@ methods=r'''
             }
             @Override public void onPageCommitVisible(WebView v,String url){
                 if(galleryOriginal!=v)return;
-                if(firstChannel){if(galleryFirstChannelEmbed(url))galleryRevealDirectRutube(v);}
-                else if(rutube)galleryRevealDirectRutube(v);else galleryLocateOriginalFrame(v,source,0);
+                if(firstChannel){
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_NAV_COMMIT "+galleryFirstChannelPageKind(url));
+                    if(galleryFirstChannelEmbed(url)&&galleryFirstChannelEmbed(v.getUrl())){
+                        galleryRevealDirectRutube(v);
+                        firstEmbedVisible[0]=galleryFrameShown;
+                    }
+                }else if(rutube)galleryRevealDirectRutube(v);else galleryLocateOriginalFrame(v,source,0);
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(galleryOriginal!=v)return;
-                if(firstChannel){if(galleryFirstChannelEmbed(url))galleryRevealDirectRutube(v);return;}
+                if(firstChannel){
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_NAV_FINISH "+galleryFirstChannelPageKind(url));
+                    if(galleryFirstChannelEmbed(url)&&galleryFirstChannelEmbed(v.getUrl())){
+                        galleryRevealDirectRutube(v);
+                        firstEmbedVisible[0]=galleryFrameShown;
+                    }
+                    return;
+                }
                 if(rutube){galleryRevealDirectRutube(v);return;}
                 galleryLocateOriginalFrame(v,source,0);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_FINISH");
@@ -862,6 +935,7 @@ methods=r'''
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_EMBED_IN_FRAME");
             player.loadUrl(source);
             player.postDelayed(()->galleryPollFirstChannelFrame(player,firstDeadline),1000L);
+            player.postDelayed(()->galleryCheckFirstChannelVideo(player,firstEmbedVisible,firstDeadline+30000L),3000L);
         }else if(rutube){
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_RUTUBE_EMBED_IN_FRAME");
             player.loadUrl(source);
@@ -870,6 +944,15 @@ methods=r'''
         // A separate UI deadline also covers navigation errors and missing callbacks.
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
             if(galleryOriginal!=player||galleryPlayerStatus==null||galleryPlayerStatus.getVisibility()!=View.VISIBLE)return;
+            if(firstChannel&&galleryFirstChannelEmbed(player.getUrl())&&
+                !galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")&&!galleryFrameDiagnostic.startsWith("HTTP_")){
+                galleryRevealDirectRutube(player);
+                firstEmbedVisible[0]=galleryFrameShown;
+                if(galleryFrameShown){
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_TIMEOUT_KEEP_EMBED");
+                    return;
+                }
+            }
             galleryRevealPending=false;
             galleryPlayerStatus.setText((firstChannel?"Первый канал: ":rutube?"RUTUBE: ":"Alloha: ")+galleryFrameDiagnostic+"\nНажмите для повтора.");
             galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();if(firstChannel)galleryCurrentProvider="Первый канал";galleryOpenOriginal(source,pageUrl);});
