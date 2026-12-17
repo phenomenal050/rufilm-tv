@@ -51,8 +51,8 @@
         }).show();
     }
     private void pickGalleryStyle(){
-        String[] hints={"Крупный фон и ряд обложек","Два ряда передач","Вертикальные карточки",
-            "Светлый список с обложкой слева","Исходная сетка и карусель"};
+        String[] hints={"Меню сверху и часы · крупный фон","Иконки слева · два ряда передач","Меню сверху и часы · постеры",
+            "Меню сверху и часы · светлый список","Боковое меню · сетка и карусель"};
         LinearLayout column=new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         final View[] choices=new View[galleryStyles.length];
@@ -96,6 +96,7 @@
     private void saveGalleryOptions(){
         prefs.edit().putInt("catalog_style",galleryStyle).putInt("catalog_motion",gallerySpeed)
             .putInt("catalog_text",galleryType).putBoolean("catalog_art",galleryDynamic).apply();
+        updateGalleryMenu();
         if(galleryData!=null && galleryDataGeneration==nativeCatalogGeneration &&
                 nativeCatalogLayer.isShown()){
             displayGalleryPage();
@@ -111,6 +112,7 @@
         cancelPreview();
         showcase.removeCallbacks(redrawShowcase);
         showcase.removeAllViews();
+        lastSceneCard=null;
         chosenPoster=sceneFront=sceneBack=null;
         sceneTitle=sceneKind=sceneMeta=sceneNumber=null;
     }
@@ -302,12 +304,14 @@
             label.setPadding(inset,0,inset,0);
             label.setBackground(null);label.setTextColor(0xff171b1e);
         }
+        card.setOnKeyListener((v,key,event)->moveToGalleryMenu(position,key,event));
         card.setOnFocusChangeListener((v,on)->{
             v.animate().cancel();
             float scale=on&&!journal?1f+Math.min(.025f,gap*1f/Math.max(width,height)):1f;
             if(sceneDuration()>0)v.animate().scaleX(scale).scaleY(scale).setDuration(sceneDuration()/2).start();
             else{v.setScaleX(scale);v.setScaleY(scale);}
             if(!on||sceneTitle==null||galleryData==null)return;
+            lastSceneCard=v;
             galleryPosition=position;
             cancelPreview();
             boolean initial=sceneTitle.length()==0;

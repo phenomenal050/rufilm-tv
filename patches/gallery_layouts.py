@@ -68,4 +68,15 @@ once('    @Override protected void onPause(){\n        galleryPauseHero();',
 once('        if (returningFromNativePlayer && customView != null) hideCustomView();','''        if(showcase!=null && showcase.isShown() && chosenPoster!=null) showBackdrop(chosenPoster);
         if (returningFromNativePlayer && customView != null) hideCustomView();''')
 once('    private void buildUi(){',Path(__file__).with_name('gallery_layouts.java.inc').read_text(encoding='utf-8').replace('/* ORIGINAL_GRID */',legacy)+'\n    private void buildUi(){')
+once('    private void buildUi(){',Path(__file__).with_name('gallery_navigation.java.inc').read_text(encoding='utf-8')+'\n    private void buildUi(){')
+once('        rootLayout=shell;', '''        rootLayout=shell;
+        installGalleryMenu(shell,root,header,rail,sidebarIcons,catalogFilterButton,search);''')
+once('    private void updateTabs(){','''    private void updateTabs(){
+        selectGalleryTab();''')
+once('    private int sidebarWidth(){','''    private int sidebarWidth(){
+        if(galleryStyle!=4){
+            android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
+            return galleryStyle==1?compactRailWidth(menuWidth>0?menuWidth:dm.widthPixels,
+                menuHeight>0?menuHeight:dm.heightPixels):0;
+        }''')
 src.write_text(s,encoding='utf-8')
