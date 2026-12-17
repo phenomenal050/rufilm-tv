@@ -29,7 +29,9 @@ jobs:
         run: cp rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java "$RUNNER_TEMP/MainActivity.java"
       - name: Upload base source for inspection
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
+          retention-days: 3
           name: RuFilmTV-source-inspection
           path: ${{ runner.temp }}/MainActivity.java
           if-no-files-found: error
@@ -216,7 +218,9 @@ jobs:
           cp rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Upload patched source for inspection
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
+          retention-days: 3
           name: RuFilmTV-patched-source-inspection
           path: ${{ runner.temp }}/RuFilmTV-patched-MainActivity.java
           if-no-files-found: error
@@ -257,8 +261,12 @@ jobs:
           python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); assert all("lib/"+abi+"/libopusV2JNI.so" in names for abi in ("armeabi-v7a","arm64-v8a","x86","x86_64")), "Missing Opus decoder ABI"' "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
-      - uses: actions/upload-artifact@v4
+      - name: Archive optional APK copy in Actions
+        id: apk_copy
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
+          retention-days: 3
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
@@ -268,6 +276,10 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$GH_TOKEN" ]]; then
+            if [[ "${{ steps.apk_copy.outcome }}" != "success" ]]; then
+              echo "::error::Neither the Gallery channel nor the APK archive is available."
+              exit 1
+            fi
             echo "::warning::GALLERY_UPDATES_TOKEN missing. APK artifact is available; public publication skipped."
             exit 0
           fi
