@@ -393,3 +393,7 @@ for comp in app.findall("activity-alias"):
     comp.set(a+"label","RuFilmTV Gallery")
 tree.write(manifest,encoding="utf-8",xml_declaration=True)
 print("Gallery sidebar UI installed")
+
+# Only the isolated Gallery workflow runs this stage.
+import runpy
+runpy.run_path(str(Path(__file__).with_name("gallery_layouts.py")),run_name="__main__")
