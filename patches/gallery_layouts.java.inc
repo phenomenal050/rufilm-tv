@@ -36,7 +36,7 @@
             "Текст · "+new String[]{"Обычный","Крупный","Очень крупный"}[galleryType],
             "Переходы · "+galleryMotion[gallerySpeed],
             "Динамический фон · "+(galleryDynamic?"вкл":"выкл"),galleryResolution(),
-            "Обложки TVmaze · "+(mazeEnabled?"вкл":"выкл"),"Оформление приложения"};
+            "Обложки · "+coverSources(),"Оформление приложения"};
         galleryDialog().setTitle("Стиль интерфейса").setItems(choices,(dialog,which)->{
             if(which==0) pickGalleryStyle();
             else if(which==1) galleryDialog().setTitle("Размер текста в каталоге")
@@ -48,7 +48,7 @@
                     d.dismiss();gallerySpeed=i;saveGalleryOptions();
                 }).show();
             else if(which==3){galleryDynamic=!galleryDynamic;saveGalleryOptions();}
-            else if(which==5)mazeDialog();
+            else if(which==5)coverSettings();
             else if(which==6)showLauncherAppearance();
             else galleryDialog().setTitle("Разрешение интерфейса").setMessage(galleryResolution()+
                 "\n\nAndroid задаёт размер окна. Текст и рамки рисуются прямо в этом разрешении.").setPositiveButton("Закрыть",null).show();
@@ -132,6 +132,8 @@
     }
     private void clearScene(){
         mazeScene++;
+        closeCoverCheck();
+        verticalTargets.clear();
         cancelPreview();
         showcase.removeCallbacks(redrawShowcase);
         showcase.removeAllViews();
@@ -331,7 +333,7 @@
             label.setPadding(inset,0,inset,0);
             label.setBackground(null);label.setTextColor(galleryStyle==7?0xffffedf0:0xff171b1e);
         }
-        mazeCover(art,image,title,url,vertical);
+        mazeCover(art,image,title,url,meta,vertical);
         card.setOnKeyListener((v,key,event)->moveToGalleryMenu(position,key,event));
         card.setOnFocusChangeListener((v,on)->{
             v.animate().cancel();
@@ -411,6 +413,7 @@
         forgetShowcase();
         galleryPauseHero();
         mazePool.shutdownNow();
+        keyTicket++;keyCheckPool.shutdownNow();
         posterMemory.evictAll();
         galleryPosterWaiters.clear();
         catalogImagePool.shutdownNow();

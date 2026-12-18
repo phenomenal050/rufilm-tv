@@ -76,6 +76,6 @@ once('    private int sidebarWidth(){','''    private int sidebarWidth(){
             return sideMenuStyle()?compactRailWidth(menuWidth>0?menuWidth:dm.widthPixels,
                 menuHeight>0?menuHeight:dm.heightPixels):0;
         }''')
-for part in ('gallery_collection.java.inc','gallery_tvmaze.java.inc'):
+for part in ('gallery_collection.java.inc','gallery_tvmaze.java.inc','gallery_poisk.java.inc','gallery_covers.java.inc'):
     once('    private void buildUi(){',Path(__file__).with_name(part).read_text(encoding='utf-8')+'\n    private void buildUi(){')
 src.write_text(s,encoding='utf-8')

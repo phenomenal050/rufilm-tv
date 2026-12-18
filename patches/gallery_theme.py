@@ -26,7 +26,7 @@ once('        for(View v:new java.util.ArrayList<>(galleryCards.keySet()))if(v!=
 once('                addNativeFilmPagination(pages);','''                addNativeFilmPagination(pages);
                 stylePageStrip();''')
 once('        galleryLoadPoster(poster,imageUrl,generation);','''        galleryLoadPoster(poster,imageUrl,generation);
-        if(galleryStyle==4)mazeCover(art,poster,title,target,false);''')
+        if(galleryStyle==4)mazeCover(art,poster,title,target,meta,false);''')
 once('        nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));','''        nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         galleryDetailPanel=details;galleryDetailPoster=poster;galleryDetailScroll=scroll;''')
 src=src.replace('        nativeFilmDetailLayer.removeAllViews();','''        galleryDetailPanel=null;galleryDetailPoster=null;galleryDetailScroll=null;
