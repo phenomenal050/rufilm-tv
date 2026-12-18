@@ -58,14 +58,15 @@ once('        nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams
         poster.setTag(detailPath);
         Bitmap selectedCover=sceneCover(detailPath);
         Bitmap existingArt=selectedCover!=null?selectedCover:posterMemory.get(posterUrl);
-        if(existingArt!=null){poster.setImageBitmap(existingArt);detailBackdrop(scroll,existingArt);}''')
+        if(existingArt!=null)applyDetailArt(scroll,poster,existingArt,selectedCover!=null);
+        if(selectedCover==null||selectedCover.getHeight()>=selectedCover.getWidth())
+            requestDetailWide(scroll,poster,detailPath,title,meta);''')
 once('        // Always reuse the exact 16:9 thumbnail selected from the native catalog.', '        // The site thumbnail is a fallback until a matching provider image is ready.')
 once('        if (posterUrl.startsWith("https://") || posterUrl.startsWith("http://")) {','''        if (existingArt==null && (posterUrl.startsWith("https://") || posterUrl.startsWith("http://"))) {''')
 once('                    if (poster.getParent() != null) poster.setImageBitmap(result);','''                    if(scroll.getParent()==nativeFilmDetailLayer && poster.getParent()!=null){
                         posterMemory.put(detailPosterUrl,result);
                         if(sceneCover(detailPath)==null){
-                            poster.setImageBitmap(result);
-                            detailBackdrop(scroll,result);
+                            applyDetailArt(scroll,poster,result,false);
                         }
                     }''')
 once('    @Override protected void onPause(){\n        galleryPauseHero();',
@@ -84,6 +85,10 @@ once('    private int sidebarWidth(){','''    private int sidebarWidth(){
             return sideMenuStyle()?compactRailWidth(menuWidth>0?menuWidth:dm.widthPixels,
                 menuHeight>0?menuHeight:dm.heightPixels):0;
         }''')
-for part in ('gallery_collection.java.inc','gallery_tvmaze.java.inc','gallery_poisk.java.inc','gallery_covers.java.inc'):
+for part in ('gallery_collection.java.inc','gallery_tvmaze.java.inc','gallery_poisk.java.inc','gallery_covers.java.inc','gallery_pack.java.inc','gallery_tmdb.java.inc','gallery_kinobd.java.inc','gallery_detail_art.java.inc'):
     once('    private void buildUi(){',Path(__file__).with_name(part).read_text(encoding='utf-8')+'\n    private void buildUi(){')
 src.write_text(s,encoding='utf-8')
+
+# The initial artwork also works when GitHub is unreachable.
+import shutil
+shutil.copytree(Path(__file__).with_name('pack65'),Path('rufilm-tv-2.9/app/src/main/assets/posters'),dirs_exist_ok=True)

@@ -167,7 +167,7 @@
         if(galleryDetailScroll!=null&&galleryDetailScroll.getParent()==nativeFilmDetailLayer){
             galleryDetailScroll.setBackground(null);
             if(galleryDetailPoster!=null&&galleryDetailPoster.getDrawable() instanceof android.graphics.drawable.BitmapDrawable)
-                detailBackdrop(galleryDetailScroll,((android.graphics.drawable.BitmapDrawable)galleryDetailPoster.getDrawable()).getBitmap());
+                detailBackdrop(galleryDetailScroll,detailWide!=null?detailWide:((android.graphics.drawable.BitmapDrawable)galleryDetailPoster.getDrawable()).getBitmap());
         }
     }
     private LinearLayout galleryDetailPanel;

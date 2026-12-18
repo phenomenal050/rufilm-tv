@@ -29,8 +29,15 @@ once('        galleryLoadPoster(poster,imageUrl,generation);','''        gallery
         if(galleryStyle==4)mazeCover(art,poster,title,target,meta,false);''')
 once('        nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));','''        nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         galleryDetailPanel=details;galleryDetailPoster=poster;galleryDetailScroll=scroll;''')
-src=src.replace('        nativeFilmDetailLayer.removeAllViews();','''        galleryDetailPanel=null;galleryDetailPoster=null;galleryDetailScroll=null;
+src=src.replace('        nativeFilmDetailLayer.removeAllViews();','''        galleryDetailPanel=null;galleryDetailPoster=null;galleryDetailScroll=null;detailWide=null;detailFound=false;
         nativeFilmDetailLayer.removeAllViews();''')
+block('        LinearLayout.LayoutParams artworkFit=new LinearLayout.LayoutParams(', '        info.setPadding(0,0,0,0);',"""        LinearLayout.LayoutParams artworkFit=new LinearLayout.LayoutParams(artworkWidth,Math.round(artworkWidth*9f/16f));
+        artworkFit.gravity=Gravity.CENTER_HORIZONTAL;
+        artworkFit.bottomMargin=dp(8);
+        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        details.addView(posterFrame,artworkFit);
+        details.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitDetailArtwork(poster,posterFrame));
+""")
 once('        details.setBackground(shape(panel,12));','        details.setBackground(shape(panel,controlRadius()));')
 # Native labels follow the palette, while captions over photography remain white.
 import re
@@ -94,10 +101,16 @@ once('        Button[] actions={search,refreshButton,moreButton};','''        ex
 once('String[] actionLabels={"Поиск","Обновить","Ещё"};', 'String[] actionLabels={"Поиск","Обновить","Ещё","Выход"};')
 once('int[] actionIcons={R.drawable.rf_nav_search,R.drawable.rf_nav_refresh,R.drawable.rf_nav_more};','int[] actionIcons={R.drawable.rf_nav_search,R.drawable.rf_nav_refresh,R.drawable.rf_nav_more,R.drawable.rf_nav_exit};')
 once('        galleryDialog().setTitle("Оформление приложения")','        galleryDialog().setTitle("Оформление приложения · значок и баннер")')
-assert 'TMDB' not in src and 'tmdb' not in src
+once('        super.onActivityResult(requestCode, resultCode, data);',"""        super.onActivityResult(requestCode, resultCode, data);
+        if(requestCode==TMDB_FILE){
+            if(resultCode==RESULT_OK&&data!=null)importTmdbFile(data.getData());
+            return;
+        }""")
 path.write_text(src,encoding="utf-8")
 drawable=Path('rufilm-tv-2.9/app/src/main/res/drawable/rf_nav_exit.xml')
 drawable.parent.mkdir(parents=True,exist_ok=True)
 drawable.write_text('''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
     <path android:pathData="M12,2 L12,11 M6.2,5.7 A9,9 0,1 0,17.8 5.7" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000"/>
 </vector>''')
+
+(drawable.parent/"rf_tmdb.xml").write_bytes(Path(__file__).with_name("rf_tmdb.xml").read_bytes())

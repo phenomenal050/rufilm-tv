@@ -1,24 +1,31 @@
+    private boolean coversEnabled(){return packEnabled()||mazeEnabled||tmdbEnabled()||bdEnabled()||kuEnabled()||pkEnabled();}
     private String coverSources(){
-        return mazeEnabled?(pkEnabled()?"TVmaze + ПоискКино":"TVmaze"):(pkEnabled()?"ПоискКино":"исходные");
+        int n=(packEnabled()?1:0)+(tmdbEnabled()?1:0)+(mazeEnabled?1:0)+(bdEnabled()?1:0)+(kuEnabled()?1:0)+(pkEnabled()?1:0);
+        return n>0?"источников — "+n:"исходные";
     }
     private void coverSettings(){
-        String status=pkEnabled()?"подключён":"подключить";
-        String[] items={"Проверить вертикальные постеры","TVmaze · "+(mazeEnabled?"вкл":"выкл"),
-            "ПоискКино · "+status,"Как подбираются обложки"};
+        String[] items={"Проверить вертикальные постеры","Карточки без постеров · "+missingPosters.size(),
+            "RuFilm Posters · "+(packEnabled()?"вкл":"выкл"),"TVmaze · "+(mazeEnabled?"вкл":"выкл"),
+            "TMDB · "+(tmdbEnabled()?"подключён":"подключить"),"KinoBD · "+(bdEnabled()?"вкл":"проверить"),"Кинопоиск Unofficial · "+(kuEnabled()?"подключён":"подключить"),
+            "ПоискКино · "+(pkEnabled()?"подключён":"подключить"),"Как подбираются обложки"};
         galleryDialog().setTitle("Обложки").setItems(items,(d,i)->{
             if(i==0)showCoverCheck();
-            else if(i==1)mazeDialog();
-            else if(i==2)poiskSettings();
+            else if(i==1)showMissing();
+            else if(i==2)packOptions();
+            else if(i==3)mazeDialog();
+            else if(i==4)tmdbDialog();
+            else if(i==5)bdSettings();
+            else if(i==6)kuSettings();
+            else if(i==7)poiskSettings();
             else galleryDialog().setTitle("Источники изображений").setMessage(
-                "Для сериалов и передач сначала проверяем TVmaze. Если нет подходящей картинки, ищем в ПоискКино. "+
-                "Фильмы и мультфильмы ищем в ПоискКино. При совпадении нескольких названий учитываем тип, год и канал, если они известны.\n\n"+
-                "Вертикальные карточки есть в стилях «Афиша», «Галерея» и «Премьера». Широкие фоны из ПоискКино по умолчанию берём только из кеша.\n\n"+
-                "Источники данных — TVmaze.com (CC BY-SA) и poiskkino.dev. Неизвестные названия и ошибки загрузки оставляют исходную обложку.")
+                "Сначала проверяем RuFilm Posters для ТВ и TVmaze для передач и сериалов. Затем TMDB, KinoBD, Кинопоиск Unofficial и ПоискКино. Если ничего не подошло, остаётся обложка сайта.\n\n"+
+                "Для страницы фильма ищем широкий фон отдельно. Вертикальные постеры показываем целиком. Проверка страниц и вертикальные темы пополняют список недостающих постеров.\n\n"+
+                "RuFilm Posters · TVmaze.com (CC BY-SA) · kinobd.net · kinopoiskapiunofficial.tech · poiskkino.dev")
                 .setPositiveButton("Закрыть",null).show();
         }).show();
     }
     // All coverage state is owned by the UI thread. Do not count a URL until pixels were decoded.
-    private static final int COVER_NONE=0,COVER_MAZE=1,COVER_PK=2,COVER_ERROR=3;
+    private static final int COVER_NONE=0,COVER_MAZE=1,COVER_PK=2,COVER_ERROR=3,COVER_PACK=4,COVER_KU=5,COVER_BD=6,COVER_TMDB=7,COVER_COUNT=8;
     private final java.util.Map<String,Integer> coverSession=new java.util.HashMap<>();
     private final java.util.Set<String> checkingCovers=new java.util.HashSet<>();
     private AlertDialog coverCheck;
@@ -33,14 +40,15 @@
     private static String coverSummary(int[] counts,int total){
         int checked=0;
         for(int n:counts)checked+=n;
-        int hits=counts[COVER_MAZE]+counts[COVER_PK];
+        int hits=checked-counts[COVER_NONE]-counts[COVER_ERROR];
         return hits+" из "+total+"  ·  "+(total>0?Math.round(100f*hits/total):0)+"%"+
-            "\nTVmaze — "+counts[COVER_MAZE]+"    ПоискКино — "+counts[COVER_PK]+
+            "\nRuFilm — "+counts[COVER_PACK]+"    TVmaze — "+counts[COVER_MAZE]+"    TMDB — "+counts[COVER_TMDB]+"    KinoBD — "+counts[COVER_BD]+
+            "\nКП Unofficial — "+counts[COVER_KU]+"    ПоискКино — "+counts[COVER_PK]+
             "\nИсходные — "+counts[COVER_NONE]+"    Ошибки — "+counts[COVER_ERROR]+
             (checked<total?"\nЕщё не проверено — "+(total-checked):"");
     }
     private String coverReport(){
-        int[] page=new int[4],all=new int[4];
+        int[] page=new int[COVER_COUNT],all=new int[COVER_COUNT];
         int total=0;
         if(galleryData!=null)for(int i=0;i<galleryData.length();i++){
             org.json.JSONObject item=galleryData.optJSONObject(i);
@@ -52,6 +60,7 @@
         for(int source:coverSession.values())all[source]++;
         return "Эта страница  ·  "+coverSummary(page,total)+
             "\n\nЗа сеанс  ·  "+coverSummary(all,coverSession.size())+
+            (tmdbMessage.isEmpty()?"":"\n"+tmdbMessage)+(kuMessage.isEmpty()?"":"\n"+kuMessage)+(bdMessage.isEmpty()?"":"\n"+bdMessage)+
             (pkMessage.isEmpty()?"":"\n\n"+pkMessage)+
             (checkingCovers.isEmpty()?"\n\nПроверка загружает постеры всей страницы и может расходовать лимит API.":"\n\nИдёт проверка…");
     }
@@ -62,7 +71,7 @@
         }
     }
     private void showCoverCheck(){
-        if(galleryData==null||galleryData.length()==0||(!mazeEnabled&&!pkEnabled())){
+        if(galleryData==null||galleryData.length()==0||!coversEnabled()){
             Toast.makeText(this,"Откройте каталог и включите источник обложек",Toast.LENGTH_LONG).show();return;
         }
         closeCoverCheck();
@@ -98,6 +107,13 @@
     }
     private void recordCover(String url,int source){
         coverSession.put(url,source);
+        if(galleryData!=null)for(int i=0;i<galleryData.length();i++){
+            org.json.JSONObject row=galleryData.optJSONObject(i);
+            if(row!=null&&url.equals(row.optString("url"))){
+                noteMissing(new MazeQuery(row.optString("title"),url,row.optString("meta")),source);
+                break;
+            }
+        }
         refreshCoverReport();
     }
     private final java.util.Map<String,java.lang.ref.WeakReference<ImageView>> verticalTargets=new java.util.HashMap<>();
@@ -128,8 +144,7 @@
         if(chosenPoster!=null&&path.equals(previewPath))showBackdrop(chosenPoster);
         if(galleryDetailPoster!=null&&path.equals(galleryDetailPoster.getTag())&&galleryDetailScroll!=null&&
                 galleryDetailScroll.getParent()==nativeFilmDetailLayer&&nativeFilmDetailLayer.isShown()){
-            galleryDetailPoster.setImageBitmap(bitmap);
-            detailBackdrop(galleryDetailScroll,bitmap);
+            applyDetailArt(galleryDetailScroll,galleryDetailPoster,bitmap,true);
         }
     }
     private static final class CoverResult{
@@ -137,8 +152,10 @@
         final int source;
         CoverResult(Bitmap bitmap,int source){this.bitmap=bitmap;this.source=source;}
     }
-    private byte[] pkImageBytes(String link,int limit,int scene)throws Exception{
-        if(pkImage(link).isEmpty()||!pkEnabled()||!mazeCurrent(scene))throw new java.io.IOException();
+    private byte[] pkImageBytes(String link,int limit,int scene,int source)throws Exception{
+        if((source==COVER_BD?bdImage(link):pkImage(link)).isEmpty())throw new java.io.IOException();
+        if(scene!=-1&&(!mazeCurrent(scene)||!(source==COVER_PK?pkEnabled():source==COVER_KU?kuEnabled():bdEnabled())))
+            throw new java.io.InterruptedIOException();
         javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(link).openConnection();
         try{
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(3500);c.setReadTimeout(4500);
@@ -146,15 +163,20 @@
             try(java.io.InputStream in=c.getInputStream()){return mazeBytes(in,limit,scene);}
         }finally{c.disconnect();}
     }
-    private Bitmap coverBitmap(String url,boolean tall,boolean poisk,int scene)throws Exception{
-        if((poisk?pkImage(url):mazeImageUrl(url)).isEmpty())return null;
+    private Bitmap coverBitmap(String url,boolean tall,int source,int scene)throws Exception{
+        if(source==COVER_TMDB){
+            if(!tmdbEnabled()||!validTmdbImage(url))return null;
+        }else if((source==COVER_MAZE?mazeImageUrl(url):source==COVER_BD?bdImage(url):pkImage(url)).isEmpty())return null;
         Bitmap hit=posterMemory.get(url);
         if(hit!=null)return (tall?hit.getWidth()<hit.getHeight():hit.getWidth()>hit.getHeight())?hit:null;
         java.io.File file=mazeFile(url);
         int max=5*1024*1024;
         byte[] bytes=mazeRead(file,max,30L*86400000,scene);
         boolean cold=bytes==null;
-        if(cold)bytes=poisk?pkImageBytes(url,max,scene):mazeDownload(url,max,scene);
+        if(cold)bytes=source==COVER_TMDB?tmdbGet(url,null,max):source==COVER_MAZE?mazeDownload(url,max,scene):pkImageBytes(url,max,scene,source);
+        return decodeCover(url,bytes,tall,scene,cold,file);
+    }
+    private Bitmap decodeCover(String url,byte[] bytes,boolean tall,int scene,boolean cold,java.io.File file){
         BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;
         BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
         int w=options.outWidth,h=options.outHeight;
@@ -171,13 +193,20 @@
     private CoverResult resolveCover(MazeQuery q,boolean tall,int scene){
         boolean failed=false;
         if(!q.normalized.isEmpty()&&!q.kind.isEmpty()&&q.name.length()<=220){
-            for(int source:new int[]{COVER_MAZE,COVER_PK}){
+            for(int source:new int[]{COVER_PACK,COVER_MAZE,COVER_TMDB,COVER_BD,COVER_KU,COVER_PK}){
                 if(!mazeCurrent(scene))break;
-                boolean poisk=source==COVER_PK;
-                if(poisk&&!pkEnabled())continue;
-                if(!poisk&&(!mazeEnabled||!("series".equals(q.kind)||"show".equals(q.kind))))continue;
+                if(source==COVER_TMDB&&!tmdbEnabled())continue;
+                if(source==COVER_PK&&!pkEnabled()||source==COVER_KU&&!kuEnabled()||source==COVER_BD&&!bdEnabled())continue;
+                if(source==COVER_MAZE&&(!mazeEnabled||!("series".equals(q.kind)||"show".equals(q.kind))))continue;
                 try{
-                    org.json.JSONObject info=poisk?pkLookup(q,tall,scene):mazeLookup(q,tall,scene);
+                    if(source==COVER_PACK){
+                        Bitmap art=packBitmap(q,tall,scene);
+                        if(art!=null)return new CoverResult(art,source);
+                        continue;
+                    }
+                    boolean poisk=source==COVER_PK||source==COVER_KU||source==COVER_TMDB;
+                    org.json.JSONObject info=source==COVER_TMDB?tmdbLookup(q,scene):poisk?pkLookup(q,tall,scene,source==COVER_KU):
+                        source==COVER_BD?bdLookup(q,tall,scene):mazeLookup(q,tall,scene);
                     if(info==null)continue;
                     String main=tall?"poster":poisk?"backdrop":"wide";
                     String small=poisk?main+"Small":tall?"small":"";
@@ -186,7 +215,7 @@
                         String link=info.optString(field);
                         if(field.isEmpty()||link.isEmpty()||field.equals(small)&&link.equals(original))continue;
                         try{
-                            Bitmap pixels=coverBitmap(link,tall,poisk,scene);
+                            Bitmap pixels=coverBitmap(link,tall,source,scene);
                             if(pixels!=null)return new CoverResult(pixels,source);
                             failed=true;
                         }catch(Exception badImage){failed=true;}
@@ -197,9 +226,9 @@
         return new CoverResult(null,failed?COVER_ERROR:COVER_NONE);
     }
     private void mazeCover(FrameLayout art,ImageView original,String title,String url,String meta,boolean tall){
-        if((!mazeEnabled&&!pkEnabled())||title==null||url==null||title.length()>220)return;
+        if(!coversEnabled()||title==null||url==null||title.length()>220)return;
         int scene=mazeScene;
-        if(!mazeShow(url)&&!pkEnabled()){
+        if(!mazeShow(url)&&!tmdbEnabled()&&!pkEnabled()&&!kuEnabled()&&!bdEnabled()){
             if(tall)recordCover(url,COVER_NONE);
             return;
         }

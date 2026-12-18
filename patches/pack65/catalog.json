@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "shows": [
+    {
+      "id": "duo",
+      "name": "Мужское / Женское",
+      "aliases": [
+        "Мужское Женское",
+        "Мужское и Женское"
+      ],
+      "poster": "v1/duo.webp",
+      "wide": "v1/duo-wide.webp"
+    },
+    {
+      "id": "talk",
+      "name": "Пусть говорят",
+      "aliases": [],
+      "poster": "v1/talk.webp",
+      "wide": "v1/talk-wide.webp"
+    },
+    {
+      "id": "voice",
+      "name": "Голос",
+      "aliases": [],
+      "poster": "v1/voice.webp",
+      "wide": "v1/voice-wide.webp"
+    },
+    {
+      "id": "mask",
+      "name": "Маска",
+      "aliases": [],
+      "poster": "v1/mask.webp",
+      "wide": "v1/mask-wide.webp"
+    },
+    {
+      "id": "detect",
+      "name": "Следствие вели",
+      "aliases": [
+        "Следствие вели с Леонидом Каневским"
+      ],
+      "poster": "v1/detect.webp",
+      "wide": "v1/detect-wide.webp"
+    },
+    {
+      "id": "wheel",
+      "name": "Поле чудес",
+      "aliases": [],
+      "poster": "v1/wheel.webp",
+      "wide": "v1/wheel-wide.webp"
+    },
+    {
+      "id": "quiz",
+      "name": "Своя игра",
+      "aliases": [],
+      "poster": "v1/quiz.webp",
+      "wide": "v1/quiz-wide.webp"
+    },
+    {
+      "id": "clock",
+      "name": "Время покажет",
+      "aliases": [],
+      "poster": "v1/clock.webp",
+      "wide": "v1/clock-wide.webp"
+    }
+  ]
+}

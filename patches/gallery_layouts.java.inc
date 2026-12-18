@@ -15,6 +15,8 @@
         };
 
     private void readGalleryOptions(){
+        loadMissing();
+        updatePack(false);
         galleryStyle=Math.max(0,Math.min(galleryStyles.length-1,prefs.getInt("catalog_style",0)));
         gallerySpeed=Math.max(0,Math.min(2,prefs.getInt("catalog_motion",1)));
         galleryType=Math.max(0,Math.min(2,prefs.getInt("catalog_text",1)));
@@ -419,22 +421,28 @@
         if(d==null||w<=0||h<=0||d.getIntrinsicWidth()<=0||d.getIntrinsicWidth()>=d.getIntrinsicHeight()){
             view.setScaleType(ImageView.ScaleType.CENTER_CROP);return;
         }
-        // Keep the upper third of portrait art in view behind the wide preview.
-        float iw=d.getIntrinsicWidth(),ih=d.getIntrinsicHeight(),scale=Math.max(w/iw,h/ih);
+        // A portrait stays fully visible on the right of the preview.
+        float iw=d.getIntrinsicWidth(),ih=d.getIntrinsicHeight(),scale=Math.min(w*.42f/iw,h*.91f/ih);
         android.graphics.Matrix matrix=new android.graphics.Matrix();
         matrix.setScale(scale,scale);
-        matrix.postTranslate((w-iw*scale)*.5f,(h-ih*scale)*.32f);
+        matrix.postTranslate((w-iw*scale)*.93f,(h-ih*scale)*.5f);
         view.setScaleType(ImageView.ScaleType.MATRIX);
         view.setImageMatrix(matrix);
     }
     private void detailBackdrop(ScrollView scroll,Bitmap image){
         if(!galleryDynamic||scroll.getParent()!=nativeFilmDetailLayer)return;
+        if(image.getWidth()<=image.getHeight()){
+            int sample=image.getPixel(image.getWidth()/2,image.getHeight()/3);
+            scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+                new int[]{mixGallery(bg,sample,.32f),galleryMid,galleryEnd}));
+            return;
+        }
         android.graphics.drawable.BitmapDrawable art=new android.graphics.drawable.BitmapDrawable(getResources(),image){
             final android.graphics.RectF destination=new android.graphics.RectF();
             @Override public void draw(android.graphics.Canvas canvas){
                 android.graphics.Rect bounds=getBounds();
-                float scale=Math.max(bounds.width()/(float)image.getWidth(),bounds.height()/(float)image.getHeight());
-                float dx=(bounds.width()-image.getWidth()*scale)*.5f,dy=(bounds.height()-image.getHeight()*scale)*(image.getHeight()>image.getWidth()?.32f:.5f);
+                float scale=Math.min(bounds.width()/(float)image.getWidth(),bounds.height()/(float)image.getHeight());
+                float dx=(bounds.width()-image.getWidth()*scale)*.5f,dy=(bounds.height()-image.getHeight()*scale)*.5f;
                 destination.set(bounds.left+dx,bounds.top+dy,bounds.left+dx+image.getWidth()*scale,bounds.top+dy+image.getHeight()*scale);
                 int saved=canvas.save();
                 canvas.clipRect(bounds);
@@ -444,12 +452,14 @@
         };
         art.setFilterBitmap(true);
         GradientDrawable shade=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{(bg&0xffffff)|0xc4000000,(galleryMid&0xffffff)|0xed000000,galleryEnd});
-        scroll.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{art,shade}));
+            new int[]{(bg&0xffffff)|0x86000000,(galleryMid&0xffffff)|0xc4000000,galleryEnd});
+        scroll.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{new android.graphics.drawable.ColorDrawable(bg),art,shade}));
     }
     @Override protected void onDestroy(){
         forgetShowcase();
         galleryPauseHero();
+        galleryClock.removeCallbacks(storeMissing);storeMissing.run();
+        packPool.shutdownNow();
         mazePool.shutdownNow();
         keyTicket++;keyCheckPool.shutdownNow();
         posterMemory.evictAll();
