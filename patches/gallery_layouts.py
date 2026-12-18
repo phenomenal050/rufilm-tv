@@ -42,6 +42,8 @@ a=s.index('                if (galleryCatalogScroll != null) galleryCatalogScrol
 b=s.index('            } catch (Exception e) {',a)
 s=s[:a]+'''                if(!showingNewLayout())focusClassicPage();
 '''+s[b:]
+once('        FrameLayout card=galleryCard(title,target,imageUrl,meta,generation,false);',"""        FrameLayout card=galleryCard(title,target,imageUrl,meta,generation,false);
+        card.setOnKeyListener((v,key,event)->catalogPageKey(v,key,event,index,galleryColumns,nativeCatalogGrid.getChildCount()));""")
 once('            final String requestKey=generation+":"+imageUrl;', '''            Bitmap hit=posterMemory.get(imageUrl);
             if(hit!=null){poster.setImageBitmap(hit);return;}
             final String requestKey=generation+":"+imageUrl;''')
@@ -52,13 +54,19 @@ once('if(image!=null && image.getParent()!=null)image.setImageBitmap(result);','
                             if(image==chosenPoster) showBackdrop(image);
                         }''')
 once('        nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));','''        nativeFilmDetailLayer.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        Bitmap existingArt=posterMemory.get(posterUrl);
+        final String detailPath=coverPath(cachedWebViewUrl);
+        poster.setTag(detailPath);
+        Bitmap selectedCover=sceneCover(detailPath);
+        Bitmap existingArt=selectedCover!=null?selectedCover:posterMemory.get(posterUrl);
         if(existingArt!=null){poster.setImageBitmap(existingArt);detailBackdrop(scroll,existingArt);}''')
+once('        // Always reuse the exact 16:9 thumbnail selected from the native catalog.', '        // The site thumbnail is a fallback until a matching provider image is ready.')
 once('        if (posterUrl.startsWith("https://") || posterUrl.startsWith("http://")) {','''        if (existingArt==null && (posterUrl.startsWith("https://") || posterUrl.startsWith("http://"))) {''')
 once('                    if (poster.getParent() != null) poster.setImageBitmap(result);','''                    if(scroll.getParent()==nativeFilmDetailLayer && poster.getParent()!=null){
-                        poster.setImageBitmap(result);
                         posterMemory.put(detailPosterUrl,result);
-                        detailBackdrop(scroll,result);
+                        if(sceneCover(detailPath)==null){
+                            poster.setImageBitmap(result);
+                            detailBackdrop(scroll,result);
+                        }
                     }''')
 once('    @Override protected void onPause(){\n        galleryPauseHero();',
      '    @Override protected void onPause(){\n        galleryPauseHero();\n        if(pendingPreview!=null)pendingPreview.run();')

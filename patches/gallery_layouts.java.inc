@@ -130,10 +130,13 @@
         if(pendingPreview!=null)galleryClock.removeCallbacks(pendingPreview);
         pendingPreview=null;
     }
+    private View[] shelfCards=new View[0];
     private void clearScene(){
+        pageReturnCard=null;
+        shelfCards=new View[0];
         mazeScene++;
         closeCoverCheck();
-        verticalTargets.clear();
+        verticalTargets.clear();sceneCovers.clear();previewPath="";
         cancelPreview();
         showcase.removeCallbacks(redrawShowcase);
         showcase.removeAllViews();
@@ -193,6 +196,7 @@
     private int sceneDuration(){return gallerySpeed==0?0:gallerySpeed==1?165:270;}
     private ImageView sceneImage(FrameLayout host){
         ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->frameBackdrop(image));
         host.addView(image,new FrameLayout.LayoutParams(-1,-1));return image;
     }
     private void sceneShade(FrameLayout host,boolean bottom){
@@ -217,10 +221,12 @@
         showcase.setBackgroundColor(journal?0xffeeede8:0xff0a0d12);
         int sx=journal?Math.round(w*.565f):pad,sw=w-sx-pad;
         int rows=grid?2:journal?5:1;
-        int columns=journal?1:vertical?6:4;
+        int portraitLimit=Math.max(1,Math.round(h*.50f)-2*gap);
+        int columns=journal?1:vertical?Math.max(6,Math.round(sw/(portraitLimit/1.66f+2*gap))):4;
         int cardW=sw/columns-2*gap;
-        int cardH=journal?(h-6*u)/rows-2*gap:
-            Math.min(Math.round(cardW*(vertical?1.5f:9f/16f)),(int)(h*(grid?.285f:vertical?.46f:.30f))-2*gap);
+        if(vertical)cardW=Math.max(1,Math.min(cardW,(int)(portraitLimit/1.66f)));
+        int cardH=journal?(h-6*u)/rows-2*gap:vertical?Math.round(cardW*1.66f):
+            Math.min(Math.round(cardW*9f/16f),(int)(h*(grid?.285f:.30f))-2*gap);
         cardH=Math.max(1,cardH);
         int shelfH=(cardH+2*gap)*rows,sy=h-shelfH-u;
         int topH=sy-4*u;
@@ -259,6 +265,7 @@
     }
     private void buildShelf(boolean horizontal,boolean grid,int columns,int sx,int sy,int sw,int shelfH,int cardW,int cardH,int gap,float type){
         int count=galleryData.length();
+        shelfCards=new View[count];
         LinearLayout stack=new LinearLayout(this);
         stack.setOrientation(horizontal?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         FrameLayout viewport;
@@ -284,6 +291,11 @@
                 row=new LinearLayout(this);stack.addView(row,new LinearLayout.LayoutParams(-1,cardH+2*gap));
             }
             FrameLayout card=sceneCard(item,i,cardW,cardH,gap,type);
+            shelfCards[i]=card;
+            final int index=i;
+            card.setOnKeyListener((v,key,event)->
+                catalogPageKey(v,key,event,index,horizontal?count:columns,count)||
+                moveToGalleryMenu(index,key,event));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(cardW,cardH);
             lp.setMargins(gap,gap,gap,gap);row.addView(card,lp);
             if(i==wanted||first==null)first=card;
@@ -319,11 +331,25 @@
         int size=Math.max(1,Math.min(Math.round((journal?15:14)*type),height/4));
         label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);
         label.setIncludeFontPadding(false);
-        label.setMaxLines(vertical?3:2);
+        label.setMaxLines(vertical?1:2);
         label.setPadding(inset,2*inset,inset,inset);
         if(vertical){
+            // The frame encloses one focusable item. The artwork itself has no text overlay.
+            int innerW=Math.max(1,width-2*padding),innerH=Math.max(1,height-2*padding);
+            int caption=Math.max(1,innerH-Math.round(innerW*1.5f));
+            int font=Math.max(1,Math.min(Math.round(11f*type),Math.round(caption*.61f)));
+            art.removeView(label);
+            art.setLayoutParams(sceneBox(0,0,innerW,Math.max(1,innerH-caption)));
+            label.setBackground(null);
+            label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,font);
+            label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
             label.setGravity(Gravity.CENTER);
-            label.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+            label.setPadding(0,Math.max(1,caption/12),0,0);
+            label.setTextColor(new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_focused},{}},new int[]{sceneColor(),0xffe4e7ed}));
+            label.setDuplicateParentStateEnabled(true);
+            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            card.addView(label,sceneBox(0,innerH-caption,innerW,caption));
         }else if(journal){
             int picW=Math.min((int)(width*.43f),Math.round((height-2*padding)*16f/9));
             art.setBackground(shape(galleryStyle==7?0xff36232e:0xfff9f8f5,9));
@@ -334,7 +360,6 @@
             label.setBackground(null);label.setTextColor(galleryStyle==7?0xffffedf0:0xff171b1e);
         }
         mazeCover(art,image,title,url,meta,vertical);
-        card.setOnKeyListener((v,key,event)->moveToGalleryMenu(position,key,event));
         card.setOnFocusChangeListener((v,on)->{
             v.animate().cancel();
             float scale=on&&!journal?1f+Math.min(.025f,gap*1f/Math.max(width,height)):1f;
@@ -354,7 +379,7 @@
             pendingPreview=()->{
                 pendingPreview=null;
                 if(!v.isShown()||position!=galleryPosition||sceneFront==null)return;
-                chosenPoster=image;
+                chosenPoster=image;previewPath=coverPath(url);
                 showBackdrop(image);
             };
             if(initial||gallerySpeed==0)pendingPreview.run();
@@ -365,10 +390,8 @@
     private void showBackdrop(ImageView source){
         if(!galleryDynamic||sceneFront==null||source!=chosenPoster||!showcase.isShown())return;
         android.graphics.drawable.Drawable drawable=source.getDrawable();
-        if(galleryStyle!=2&&galleryStyle!=6&&galleryStyle!=9 && source.getTag() instanceof ImageView){
-            ImageView wide=(ImageView)source.getTag();
-            if(wide.getDrawable()!=null)drawable=wide.getDrawable();
-        }
+        Bitmap match=sceneCover(previewPath);
+        if(match!=null)drawable=new android.graphics.drawable.BitmapDrawable(getResources(),match);
         if(drawable==sceneFront.getDrawable())return;
         if(drawable instanceof android.graphics.drawable.BitmapDrawable &&
                 sceneFront.getDrawable() instanceof android.graphics.drawable.BitmapDrawable &&
@@ -379,6 +402,7 @@
         // Separate drawables share immutable pixels, never bounds or callbacks.
         sceneFront.setImageDrawable(drawable==null?null:drawable.getConstantState()!=null?
             drawable.getConstantState().newDrawable(getResources()):null);
+        frameBackdrop(sceneFront);
         int ms=sceneDuration();
         if(ms==0||old.getDrawable()==null){
             sceneFront.setAlpha(1f);old.setAlpha(0f);old.setImageDrawable(null);
@@ -389,15 +413,29 @@
             }).start();
         }
     }
+    private static void frameBackdrop(ImageView view){
+        android.graphics.drawable.Drawable d=view.getDrawable();
+        int w=view.getWidth(),h=view.getHeight();
+        if(d==null||w<=0||h<=0||d.getIntrinsicWidth()<=0||d.getIntrinsicWidth()>=d.getIntrinsicHeight()){
+            view.setScaleType(ImageView.ScaleType.CENTER_CROP);return;
+        }
+        // Keep the upper third of portrait art in view behind the wide preview.
+        float iw=d.getIntrinsicWidth(),ih=d.getIntrinsicHeight(),scale=Math.max(w/iw,h/ih);
+        android.graphics.Matrix matrix=new android.graphics.Matrix();
+        matrix.setScale(scale,scale);
+        matrix.postTranslate((w-iw*scale)*.5f,(h-ih*scale)*.32f);
+        view.setScaleType(ImageView.ScaleType.MATRIX);
+        view.setImageMatrix(matrix);
+    }
     private void detailBackdrop(ScrollView scroll,Bitmap image){
-        if(!galleryDynamic||galleryStyle==4||scroll.getParent()!=nativeFilmDetailLayer)return;
+        if(!galleryDynamic||scroll.getParent()!=nativeFilmDetailLayer)return;
         android.graphics.drawable.BitmapDrawable art=new android.graphics.drawable.BitmapDrawable(getResources(),image){
             final android.graphics.RectF destination=new android.graphics.RectF();
             @Override public void draw(android.graphics.Canvas canvas){
                 android.graphics.Rect bounds=getBounds();
                 float scale=Math.max(bounds.width()/(float)image.getWidth(),bounds.height()/(float)image.getHeight());
-                float dx=(bounds.width()-image.getWidth()*scale)*.5f,dy=(bounds.height()-image.getHeight()*scale)*.5f;
-                destination.set(bounds.left+dx,bounds.top+dy,bounds.right-dx,bounds.bottom-dy);
+                float dx=(bounds.width()-image.getWidth()*scale)*.5f,dy=(bounds.height()-image.getHeight()*scale)*(image.getHeight()>image.getWidth()?.32f:.5f);
+                destination.set(bounds.left+dx,bounds.top+dy,bounds.left+dx+image.getWidth()*scale,bounds.top+dy+image.getHeight()*scale);
                 int saved=canvas.save();
                 canvas.clipRect(bounds);
                 canvas.drawBitmap(image,null,destination,getPaint());

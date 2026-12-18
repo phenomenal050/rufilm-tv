@@ -40,6 +40,60 @@
             new int[][]{{-android.R.attr.state_enabled},{android.R.attr.state_selected},{}},
             new int[]{muted,galleryStyle==4?galleryInk:accent,galleryInk}));
     }
+    // Keep D-pad movement within the catalogue even when the closest view is on the side rail.
+    private View pageReturnCard;
+    private boolean focusPageNumber(View card){
+        if(sidebarPagination==null||!sidebarPagination.isShown()||sidebarPagination.getChildCount()==0)return false;
+        View scroll=sidebarPagination.getChildAt(0);
+        if(!(scroll instanceof HorizontalScrollView))return false;
+        View strip=((HorizontalScrollView)scroll).getChildAt(0);
+        if(!(strip instanceof LinearLayout))return false;
+        LinearLayout row=(LinearLayout)strip;
+        Button target=null;
+        for(int i=0;i<row.getChildCount();i++){
+            View child=row.getChildAt(i);
+            if(!(child instanceof Button)||!child.isFocusable()||!child.isEnabled()||!child.isShown())continue;
+            Button b=(Button)child;
+            if(Boolean.TRUE.equals(galleryButtons.get(b))){target=b;break;}
+            if(target==null)target=b;
+        }
+        if(target==null||!target.requestFocus())return false;
+        pageReturnCard=card;
+        return true;
+    }
+    private boolean catalogPageKey(View card,int key,KeyEvent event,int position,int columns,int count){
+        if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+        if(key==KeyEvent.KEYCODE_PAGE_DOWN)return focusPageNumber(card);
+        if(key!=KeyEvent.KEYCODE_DPAD_DOWN&&key!=KeyEvent.KEYCODE_DPAD_UP)return false;
+        int next=position+(key==KeyEvent.KEYCODE_DPAD_DOWN?columns:-columns);
+        if(next>=count)return focusPageNumber(card);
+        if(next<0)return false;
+        View dest=galleryStyle==4?nativeCatalogGrid.getChildAt(next):
+            next<shelfCards.length?shelfCards[next]:null;
+        return dest!=null&&dest.requestFocus();
+    }
+    private boolean pageButtonKey(LinearLayout row,View b,int key,KeyEvent event){
+        if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+        if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_PAGE_UP){
+            View card=pageReturnCard;
+            if(card==null||!card.isShown())card=galleryStyle==4?nativeCatalogGrid.getChildAt(0):lastSceneCard;
+            if(card!=null&&card.isShown())return card.requestFocus();
+        }
+        if(key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_RIGHT){
+            int step=key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1;
+            for(int i=row.indexOfChild(b)+step;i>=0&&i<row.getChildCount();i+=step){
+                View next=row.getChildAt(i);
+                if(next.isShown()&&next.isEnabled()&&next.requestFocus())return true;
+            }
+            return true;
+        }
+        if(key==KeyEvent.KEYCODE_DPAD_DOWN){
+            if(galleryStyle==5&&event.getRepeatCount()==0&&menuItems!=null&&active>=0&&active<tabs.length)
+                menuItems[active].requestFocus();
+            return true;
+        }
+        return false;
+    }
     private void stylePageStrip(){
         if(sidebarPagination==null)return;
         sidebarPagination.setBackgroundColor(galleryStyle==4?Color.TRANSPARENT:bg);
@@ -52,10 +106,12 @@
         int width=menuWidth>0?menuWidth:getResources().getDisplayMetrics().widthPixels;
         int height=menuHeight>0?menuHeight:getResources().getDisplayMetrics().heightPixels;
         int unit=Math.max(1,Math.min(width/80,height/45));
-        int h=3*unit;
+        int h=Math.round(2.3f*unit);
         int radius=galleryStyle==5||galleryStyle==9?h/2:Math.max(2,h*controlRadius()/40);
+        scroll.setFocusable(false);
+        ((HorizontalScrollView)scroll).setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         row.setGravity(Gravity.CENTER);
-        int inset=galleryStyle==4?dp(2):Math.max(2,unit/3);
+        int inset=Math.max(2,unit/4);
         row.setPadding(0,inset,0,inset);
         for(int i=0;i<row.getChildCount();i++){
             if(!(row.getChildAt(i) instanceof Button))continue;
@@ -66,16 +122,10 @@
             b.setContentDescription(arrow?("‹".equals(label)?"Предыдущая страница":"Следующая страница"):
                 (current?"Текущая страница ":"Страница ")+label);
             LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)b.getLayoutParams();
-            if(galleryStyle==4){
-                b.setBackground(galleryButtonBackground(current));b.setTextColor(Color.WHITE);
-                b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setIncludeFontPadding(true);
-                b.setTextSize(12);b.setPadding(dp(6),0,dp(6),0);
-                lp.width=dp(current?62:60);lp.height=dp(current?34:31);
-                lp.setMargins(dp(3),0,dp(3),0);b.setLayoutParams(lp);continue;
-            }
+            b.setOnKeyListener((v,key,event)->pageButtonKey(row,v,key,event));
             b.setIncludeFontPadding(false);b.setSingleLine(true);b.setGravity(Gravity.CENTER);
             b.setPadding(0,0,0,0);
-            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,unit*(arrow?2.05f:galleryType==2?1.43f:1.29f));
+            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,unit*(arrow?1.65f:galleryType==2?1.24f:1.1f));
             b.setTypeface(Typeface.create(galleryStyle==8?"serif":"sans-serif-medium",Typeface.BOLD));
             b.setTextColor(current?bg:galleryInk);
             GradientDrawable off=shape(current?accent:panel,0);
@@ -90,8 +140,8 @@
             states.addState(new int[]{},off);
             b.setBackground(states);
             lp.height=h;
-            lp.width=Math.max((current?5:4)*unit,(int)Math.ceil(b.getPaint().measureText(label))+unit);
-            lp.setMargins(unit/3,0,unit/3,0);
+            lp.width=Math.max(Math.round((current?3.5f:3f)*unit),(int)Math.ceil(b.getPaint().measureText(label))+unit);
+            lp.setMargins(unit/4,0,unit/4,0);
             b.setLayoutParams(lp);
         }
     }

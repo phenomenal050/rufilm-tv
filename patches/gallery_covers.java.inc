@@ -28,7 +28,7 @@
         if(coverCheck!=null){coverCheck.dismiss();coverCheck=null;}
     }
     private void resetCoverTotals(){
-        mazeScene++;closeCoverCheck();coverSession.clear();
+        mazeScene++;closeCoverCheck();coverSession.clear();sceneCovers.clear();
     }
     private static String coverSummary(int[] counts,int total){
         int checked=0;
@@ -105,6 +105,32 @@
         java.lang.ref.WeakReference<ImageView> target=verticalTargets.get(url);
         ImageView layer=target==null?null:target.get();
         if(layer!=null&&layer.isAttachedToWindow())layer.setImageBitmap(bitmap);
+        rememberCover(url,bitmap);
+    }
+    // Reuse decoded pixels from the current catalogue only. A URL, not a title, identifies the selection.
+    private final java.util.HashMap<String,java.lang.ref.WeakReference<Bitmap>> sceneCovers=new java.util.HashMap<>();
+    private String previewPath="";
+    private static String coverPath(String url){
+        if(url==null)return "";
+        String path=Uri.parse(url).getPath();
+        return path==null?"":path;
+    }
+    private Bitmap sceneCover(String path){
+        java.lang.ref.WeakReference<Bitmap> ref=sceneCovers.get(path);
+        return ref==null?null:ref.get();
+    }
+    private void rememberCover(String url,Bitmap bitmap){
+        String path=coverPath(url);
+        if(path.isEmpty())return;
+        Bitmap prior=sceneCover(path);
+        if(prior!=null&&prior.getHeight()>prior.getWidth()&&bitmap.getHeight()<=bitmap.getWidth())return;
+        sceneCovers.put(path,new java.lang.ref.WeakReference<>(bitmap));
+        if(chosenPoster!=null&&path.equals(previewPath))showBackdrop(chosenPoster);
+        if(galleryDetailPoster!=null&&path.equals(galleryDetailPoster.getTag())&&galleryDetailScroll!=null&&
+                galleryDetailScroll.getParent()==nativeFilmDetailLayer&&nativeFilmDetailLayer.isShown()){
+            galleryDetailPoster.setImageBitmap(bitmap);
+            detailBackdrop(galleryDetailScroll,bitmap);
+        }
     }
     private static final class CoverResult{
         final Bitmap bitmap;
@@ -200,10 +226,10 @@
             runOnUiThread(()->{
                 if(!mazeCurrent(scene)||isDestroyed())return;
                 if(tall)recordCover(url,result.source);
+                if(result.bitmap==null)return;
                 ImageView layer=ref.get();
-                if(layer==null||!layer.isAttachedToWindow()||result.bitmap==null)return;
-                layer.setImageBitmap(result.bitmap);
-                if(chosenPoster!=null&&chosenPoster.getTag()==layer&&!tall)showBackdrop(chosenPoster);
+                if(layer!=null&&layer.isAttachedToWindow())layer.setImageBitmap(result.bitmap);
+                rememberCover(url,result.bitmap);
             });
         });
     }

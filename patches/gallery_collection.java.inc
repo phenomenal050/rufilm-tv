@@ -8,7 +8,7 @@
             boolean wall=style==6||style==8;
             int room=style==7?w*39/100:style==9?w*58/100:w-pad*2;
             int available=wall?h-9*u:style==7?h-7*u:style==9?h-12*u:h/3;
-            float ratio=style==6||style==9?1.5f:9f/16f;
+            float ratio=style==6||style==9?1.66f:9f/16f; // 2:3 artwork plus a caption
             int cellWidth=room/columns-2*gap;
             int cellHeight=available/rows-2*gap;
             if(style==7){
