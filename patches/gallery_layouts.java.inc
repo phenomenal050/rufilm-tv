@@ -18,6 +18,7 @@
         galleryStyle=Math.max(0,Math.min(galleryStyles.length-1,prefs.getInt("catalog_style",0)));
         gallerySpeed=Math.max(0,Math.min(2,prefs.getInt("catalog_motion",1)));
         galleryType=Math.max(0,Math.min(2,prefs.getInt("catalog_text",1)));
+        mazeEnabled=prefs.getBoolean("gallery_tvmaze",true);
         galleryDynamic=prefs.getBoolean("catalog_art",true);
     }
     private String galleryResolution(){
@@ -31,11 +32,11 @@
         return report;
     }
     private void showGalleryOptions(){
-        String[] choices={"Оформление · "+galleryStyles[galleryStyle],
+        String[] choices={"Стиль каталога · "+galleryStyles[galleryStyle],
             "Текст · "+new String[]{"Обычный","Крупный","Очень крупный"}[galleryType],
             "Переходы · "+galleryMotion[gallerySpeed],
             "Динамический фон · "+(galleryDynamic?"вкл":"выкл"),galleryResolution(),
-            "Обложки TMDB · "+(tmdbEnabled()?"вкл":"выкл")};
+            "Обложки TVmaze · "+(mazeEnabled?"вкл":"выкл"),"Оформление приложения"};
         galleryDialog().setTitle("Стиль интерфейса").setItems(choices,(dialog,which)->{
             if(which==0) pickGalleryStyle();
             else if(which==1) galleryDialog().setTitle("Размер текста в каталоге")
@@ -47,7 +48,8 @@
                     d.dismiss();gallerySpeed=i;saveGalleryOptions();
                 }).show();
             else if(which==3){galleryDynamic=!galleryDynamic;saveGalleryOptions();}
-            else if(which==5)tmdbDialog();
+            else if(which==5)mazeDialog();
+            else if(which==6)showLauncherAppearance();
             else galleryDialog().setTitle("Разрешение интерфейса").setMessage(galleryResolution()+
                 "\n\nAndroid задаёт размер окна. Текст и рамки рисуются прямо в этом разрешении.").setPositiveButton("Закрыть",null).show();
         }).show();
@@ -114,12 +116,14 @@
     private void saveGalleryOptions(){
         prefs.edit().putInt("catalog_style",galleryStyle).putInt("catalog_motion",gallerySpeed)
             .putInt("catalog_text",galleryType).putBoolean("catalog_art",galleryDynamic).apply();
+        gallerySyncPalette();
         updateGalleryMenu();
+        galleryRefreshNativeStyle();
         if(galleryData!=null && galleryDataGeneration==nativeCatalogGeneration &&
                 nativeCatalogLayer.isShown()){
             displayGalleryPage();
             if(!showingNewLayout())focusClassicPage();
-        }else Toast.makeText(this,"Настройки применятся при открытии каталога",Toast.LENGTH_SHORT).show();
+        }
     }
     private boolean showingNewLayout(){return galleryStyle!=4 && galleryData!=null && galleryData.length()>0;}
     private void cancelPreview(){
@@ -127,7 +131,7 @@
         pendingPreview=null;
     }
     private void clearScene(){
-        tmdbScene++;
+        mazeScene++;
         cancelPreview();
         showcase.removeCallbacks(redrawShowcase);
         showcase.removeAllViews();
@@ -327,7 +331,7 @@
             label.setPadding(inset,0,inset,0);
             label.setBackground(null);label.setTextColor(galleryStyle==7?0xffffedf0:0xff171b1e);
         }
-        tmdbCover(art,image,title,url,meta,vertical);
+        mazeCover(art,image,title,url,vertical);
         card.setOnKeyListener((v,key,event)->moveToGalleryMenu(position,key,event));
         card.setOnFocusChangeListener((v,on)->{
             v.animate().cancel();
@@ -400,13 +404,13 @@
         };
         art.setFilterBitmap(true);
         GradientDrawable shade=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xc4091019,0xed0a0e14,0xff090c12});
+            new int[]{(bg&0xffffff)|0xc4000000,(galleryMid&0xffffff)|0xed000000,galleryEnd});
         scroll.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{art,shade}));
     }
     @Override protected void onDestroy(){
         forgetShowcase();
         galleryPauseHero();
-        tmdbSetup++;tmdbCredential=null;tmdbPool.shutdownNow();
+        mazePool.shutdownNow();
         posterMemory.evictAll();
         galleryPosterWaiters.clear();
         catalogImagePool.shutdownNow();

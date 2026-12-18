@@ -10,8 +10,8 @@
                                     View rail,int[] categories,Button filter,Button search){
         galleryShell=shell;galleryContent=root;galleryHeader=header;
         classicRail=rail;classicNav=bottomNav;
-        Button[] tools={filter,search,refreshButton,moreButton};
-        int[] icons={R.drawable.rf_nav_filter,R.drawable.rf_nav_search,R.drawable.rf_nav_refresh,R.drawable.rf_nav_more};
+        Button[] tools={filter,search,refreshButton,moreButton,exitButton};
+        int[] icons={R.drawable.rf_nav_filter,R.drawable.rf_nav_search,R.drawable.rf_nav_refresh,R.drawable.rf_nav_more,R.drawable.rf_nav_exit};
         menuActions=java.util.Arrays.copyOf(tabs,tabs.length+tools.length);
         menuIcons=java.util.Arrays.copyOf(categories,tabs.length+tools.length);
         System.arraycopy(tools,0,menuActions,tabs.length,tools.length);
@@ -59,7 +59,7 @@
         menuItems=new View[menuActions.length];
         int rail=compactRailWidth(w,h);
         int bar=Math.max(1,Math.min(h/7,w/13));
-        int button=top?Math.min(w/26,bar*3/4):Math.min(rail*3/4,h/14);
+        int button=top?Math.min(w/26,bar*3/4):Math.min(rail*3/4,h/15);
         int inset=top?w/29:0;
         styleMenu.setPadding(inset,top?0:h/65,inset,top?0:h/65);
         int markSize=top?Math.min(w/43,bar/2):rail*2/5;
@@ -76,14 +76,14 @@
         styleMenu.addView(mark,new LinearLayout.LayoutParams(markSize,markSize));
         int[] widths=new int[tabs.length];
         if(top){
-            int nameW=w/7,clockW=w/12;
+            int nameW=w/8,clockW=w/13;
             TextView brand=sceneText("",Math.min(w/49,bar/2),ink,true,1);
             android.text.SpannableString name=new android.text.SpannableString("RuFilmTV");
             name.setSpan(new android.text.style.ForegroundColorSpan(tint),6,8,0);
             brand.setText(name);brand.setPadding(w/160,0,0,0);
             styleMenu.addView(brand,new LinearLayout.LayoutParams(nameW,-1));
             // Reserve the clock and every utility button before measuring the six Russian labels.
-            int available=w-2*inset-markSize-nameW-clockW-button*(menuActions.length-tabs.length);
+            int available=w-2*inset-markSize-nameW-clockW-button*(menuActions.length-tabs.length-1)-w/15;
             android.graphics.Paint metrics=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             metrics.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             metrics.setTextSize(100f);
@@ -110,6 +110,13 @@
         }
         for(int i=top?tabs.length:0;i<menuActions.length;i++){
             if(i==tabs.length)styleMenu.addView(new View(this),new LinearLayout.LayoutParams(top?0:1,top?1:0,1f));
+            if(top&&menuActions[i]==exitButton){
+                TextView exit=sceneText("Выход",Math.min(w/72,button/2),ink,true,1);
+                exit.setGravity(Gravity.CENTER);
+                exit.setTextColor(menuColors(ink,tint,paper));
+                addGalleryAction(exit,i,true,w/15,button);
+                continue;
+            }
             ImageView icon=new ImageView(this);
             icon.setImageResource(menuIcons[i]);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -124,7 +131,7 @@
             clock.setTextColor(ink);clock.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             clock.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,Math.min(w/59,bar/2));
             clock.setFocusable(false);
-            styleMenu.addView(clock,new LinearLayout.LayoutParams(w/12,-1));
+            styleMenu.addView(clock,new LinearLayout.LayoutParams(w/13,-1));
         }
         bottomNav=styleMenu;
         if(videoFullscreenMode)styleMenu.setVisibility(View.GONE);
@@ -140,6 +147,7 @@
     private void addGalleryAction(View view,int i,boolean top,int width,int height){
         Button action=menuActions[i];
         view.setContentDescription(action.getContentDescription());
+        if(android.os.Build.VERSION.SDK_INT>=26 && !top)view.setTooltipText(action.getContentDescription());
         view.setFocusable(true);
         view.setOnClickListener(v->action.performClick());
         view.setOnKeyListener((v,key,e)->e.getAction()==KeyEvent.ACTION_DOWN &&

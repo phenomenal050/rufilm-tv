@@ -70,29 +70,23 @@ public final class AppUpdateManager {
     }
 
     private static int dp(Activity a,int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
-    private static int appearance(Activity a){return a.getSharedPreferences("rufilm_tv_settings",Activity.MODE_PRIVATE).getInt("launcher_appearance",0);}
-    private static int accent(Activity a){switch(appearance(a)){case 1:return 0xffdcb866;case 2:return 0xffc5cdd8;case 3:return 0xffee3658;default:return 0xff12d6cb;}}
-    private static android.graphics.drawable.GradientDrawable surface(Activity a,boolean focus){
-        int panel=0xff122a2c;
-        switch(appearance(a)){case 1:panel=0xff29251e;break;case 2:panel=0xff272e35;break;case 3:panel=0xff301923;break;}
-        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{panel,0xff101418});
-        d.setCornerRadius(dp(a,12));d.setStroke(dp(a,focus?2:1),focus?accent(a):0xff526068);return d;
+    private static AlertDialog.Builder updateDialog(Activity a){
+        return a instanceof MainActivity?((MainActivity)a).themedGalleryDialog():new AlertDialog.Builder(a);
     }
     private static android.widget.Button channelButton(Activity a,String title){
         android.widget.Button b=new android.widget.Button(a);b.setText(title);b.setTextSize(16);b.setAllCaps(false);
-        b.setTextColor(android.graphics.Color.WHITE);b.setBackgroundTintList(null);
-        android.graphics.drawable.StateListDrawable d=new android.graphics.drawable.StateListDrawable();
-        d.addState(new int[]{android.R.attr.state_focused},surface(a,true));d.addState(new int[]{android.R.attr.state_pressed},surface(a,true));d.addState(new int[]{},surface(a,false));
-        b.setBackground(d);b.setFocusable(true);b.setFocusableInTouchMode(true);return b;
+        b.setBackgroundTintList(null);
+        if(a instanceof MainActivity)((MainActivity)a).styleUpdateButton(b);
+        b.setFocusable(true);b.setFocusableInTouchMode(true);return b;
     }
     public static void check(Activity activity) {
         if(!isAlive(activity)||!"tv.rufilm.gallery.test".equals(activity.getPackageName()))return;
         android.widget.LinearLayout root=new android.widget.LinearLayout(activity);root.setOrientation(1);root.setPadding(dp(activity,22),dp(activity,18),dp(activity,22),dp(activity,16));
         android.widget.TextView heading=new android.widget.TextView(activity);
-        heading.setText("RUFILM TV · GALLERY");heading.setTextColor(accent(activity));heading.setTextSize(20);root.addView(heading);
+        heading.setText("RUFILM TV · GALLERY");heading.setTextColor(activity instanceof MainActivity?((MainActivity)activity).updateAccent():0xffffffff);heading.setTextSize(20);root.addView(heading);
         android.widget.TextView sub=new android.widget.TextView(activity);String current="";
         try{current=getInstalledPackage(activity).versionName;}catch(Exception ignored){}
-        sub.setText("Обновления\nУстановлено: "+current);sub.setTextColor(0xffd3d7dc);sub.setTextSize(15);sub.setPadding(0,dp(activity,12),0,dp(activity,12));root.addView(sub);
+        sub.setText("Обновления\nУстановлено: "+current);sub.setTextColor(activity instanceof MainActivity?((MainActivity)activity).updateInk():0xffd3d7dc);sub.setTextSize(15);sub.setPadding(0,dp(activity,12),0,dp(activity,12));root.addView(sub);
         android.widget.Button stable=channelButton(activity,"Стабильные обновления"),test=channelButton(activity,"Тестовые сборки");
         android.widget.LinearLayout row=new android.widget.LinearLayout(activity);
         for(android.widget.Button button:new android.widget.Button[]{stable,test}){
@@ -100,9 +94,9 @@ public final class AppUpdateManager {
             lp.setMargins(dp(activity,4),dp(activity,4),dp(activity,4),dp(activity,4));row.addView(button,lp);
         }
         root.addView(row);
-        AlertDialog d=new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert).setView(root).setNegativeButton("Закрыть",null).create();
+        AlertDialog d=updateDialog(activity).setView(root).setNegativeButton("Закрыть",null).show();
         stable.setOnClickListener(v->{d.dismiss();checkGallery(activity,false);});test.setOnClickListener(v->{d.dismiss();checkGallery(activity,true);});
-        d.show();if(d.getWindow()!=null)d.getWindow().setBackgroundDrawable(surface(activity,false));d.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(accent(activity));stable.requestFocus();
+        stable.requestFocus();
     }
 
     private static void checkGallery(Activity activity,boolean test) {
@@ -113,6 +107,7 @@ public final class AppUpdateManager {
         progress.setIndeterminate(true);
         progress.setCancelable(false);
         progress.show();
+        if(activity instanceof MainActivity)((MainActivity)activity).styleGalleryProgress(progress);
         EXECUTOR.execute(() -> {
             try {
                 ReleaseInfo release=fetchGalleryRelease(test);
@@ -121,7 +116,7 @@ public final class AppUpdateManager {
                     if (!isAlive(activity)) return;
                     progress.dismiss();
                     if(release.apk.versionCode<=versionCode(installed)){
-                        new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert).setTitle("Обновлений нет")
+                        updateDialog(activity).setTitle("Обновлений нет")
                             .setMessage("Установлена актуальная Gallery: "+installed.versionName)
                             .setPositiveButton("OK",null).show();
                     }else showReleaseDialog(activity,release,installed);
@@ -233,7 +228,7 @@ public final class AppUpdateManager {
             notes + "\n\n" +
             "После загрузки приложение проверит applicationId, versionCode/versionName, SHA-256 и сертификат подписи. Затем откроется штатный установщик Android с подтверждением.";
         String dialogTitle = release.prerelease ? "Тестовая сборка: " + releaseTitle : releaseTitle;
-        new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert)
+        updateDialog(activity)
             .setTitle(dialogTitle.isEmpty() ? "Доступен GitHub Release" : dialogTitle)
             .setMessage(message)
             .setPositiveButton("Скачать и установить", (dialog, which) ->
@@ -253,6 +248,7 @@ public final class AppUpdateManager {
         progress.setProgress(0);
         progress.setCancelable(false);
         progress.show();
+        if(activity instanceof MainActivity)((MainActivity)activity).styleGalleryProgress(progress);
 
         EXECUTOR.execute(() -> {
             File apk = null;
@@ -406,7 +402,7 @@ public final class AppUpdateManager {
             "Новая версия: " + candidateName + " (versionCode " + candidateCode + ")\n\n" +
             "SHA-256 APK проверен. applicationId и сертификат подписи совпадают. " + comparison + "\n\n" +
             "Далее откроется штатный установщик Android, который отдельно запросит подтверждение.";
-        new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert)
+        updateDialog(activity)
             .setTitle("Обновление проверено")
             .setMessage(message)
             .setPositiveButton("Открыть установщик", (dialog, which) -> {
@@ -467,7 +463,7 @@ public final class AppUpdateManager {
     }
 
     private static void showError(Activity activity, String title, String message) {
-        new AlertDialog.Builder(activity,android.R.style.Theme_Material_Dialog_Alert)
+        updateDialog(activity)
             .setTitle(title)
             .setMessage(message)
             .setPositiveButton("Закрыть", null)
