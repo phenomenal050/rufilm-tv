@@ -25,6 +25,7 @@
     private int compactRailWidth(int width,int height){
         return Math.max(1,Math.min(width/16,height/9));
     }
+    private boolean sideMenuStyle(){return galleryStyle==1||galleryStyle==6||galleryStyle==8;}
     private void updateGalleryMenu(){
         if(galleryShell==null)return;
         android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
@@ -36,7 +37,7 @@
         if(styleMenu!=null)galleryShell.removeView(styleMenu);
         menuStyle=galleryStyle;menuWidth=w;menuHeight=h;
         styleMenu=null;menuItems=null;
-        boolean classic=galleryStyle==4,top=!classic && galleryStyle!=1;
+        boolean classic=galleryStyle==4,top=!classic && !sideMenuStyle();
         galleryShell.setOrientation(top?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
         galleryContent.setLayoutParams(new LinearLayout.LayoutParams(top?-1:0,top?0:-1,1f));
         classicRail.setVisibility(classic?View.VISIBLE:View.GONE);
@@ -47,7 +48,7 @@
             if(restore>=0)menuActions[restore].requestFocus();
             return;
         }
-        int paper=galleryStyle==3?0xffeeede8:0xff0a0d12;
+        int paper=galleryPaper(galleryStyle);
         int ink=galleryStyle==3?0xff191c20:0xfff5f6f8;
         int tint=sceneColor();
         styleMenu=new LinearLayout(this);
@@ -127,7 +128,7 @@
         }
         bottomNav=styleMenu;
         if(videoFullscreenMode)styleMenu.setVisibility(View.GONE);
-        galleryShell.addView(styleMenu,0,new LinearLayout.LayoutParams(top?-1:rail,top?bar:-1));
+        galleryShell.addView(styleMenu,(galleryStyle==5||galleryStyle==8)?galleryShell.getChildCount():0,new LinearLayout.LayoutParams(top?-1:rail,top?bar:-1));
         selectGalleryTab();
         if(restore>=0)menuItems[restore].requestFocus();
     }
@@ -142,7 +143,8 @@
         view.setFocusable(true);
         view.setOnClickListener(v->action.performClick());
         view.setOnKeyListener((v,key,e)->e.getAction()==KeyEvent.ACTION_DOWN &&
-                key==(top?KeyEvent.KEYCODE_DPAD_DOWN:KeyEvent.KEYCODE_DPAD_RIGHT) &&
+                key==(galleryStyle==5?KeyEvent.KEYCODE_DPAD_UP:galleryStyle==8?KeyEvent.KEYCODE_DPAD_LEFT:
+                      top?KeyEvent.KEYCODE_DPAD_DOWN:KeyEvent.KEYCODE_DPAD_RIGHT) &&
                 lastSceneCard!=null && lastSceneCard.isShown() &&
                 nativeFilmDetailLayer.getVisibility()!=View.VISIBLE && lastSceneCard.requestFocus());
         int tint=sceneColor();
@@ -172,8 +174,14 @@
     }
     private boolean moveToGalleryMenu(int position,int key,KeyEvent event){
         if(event.getAction()!=KeyEvent.ACTION_DOWN || menuItems==null || !styleMenu.isShown())return false;
-        boolean edge=galleryStyle==1 ? key==KeyEvent.KEYCODE_DPAD_LEFT && position%4==0 :
-                key==KeyEvent.KEYCODE_DPAD_UP && (galleryStyle!=3 || position==0);
+        boolean edge;
+        switch(galleryStyle){
+            case 1: case 6:edge=key==KeyEvent.KEYCODE_DPAD_LEFT && position%(galleryStyle==6?7:4)==0;break;
+            case 8:edge=key==KeyEvent.KEYCODE_DPAD_RIGHT && (position%4==3 || position==galleryData.length()-1);break;
+            // Down goes through pagination first. Up is a shortcut from the single row.
+            case 5:edge=key==KeyEvent.KEYCODE_DPAD_UP;break;
+            default:edge=key==KeyEvent.KEYCODE_DPAD_UP && ((galleryStyle!=3&&galleryStyle!=7)||position==0);
+        }
         return edge && menuItems[Math.max(0,Math.min(active,tabs.length-1))].requestFocus();
     }
 

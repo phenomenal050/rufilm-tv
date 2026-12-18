@@ -1,5 +1,5 @@
     // Native Gallery presentation. Dimensions are derived from the measured app window.
-    private final String[] galleryStyles={"Кинозал","Эфир","Афиша","Журнал","Классика · 58"};
+    private final String[] galleryStyles={"Кинозал","Эфир","Афиша","Журнал","Классика · 58","Панорама","Галерея","Дуэт","Кассета","Премьера"};
     private final String[] galleryMotion={"Без анимации","Быстро","Плавно"};
     private int galleryStyle,gallerySpeed,galleryType,galleryPosition,galleryDataGeneration;
     private boolean galleryHome,galleryDynamic;
@@ -15,7 +15,7 @@
         };
 
     private void readGalleryOptions(){
-        galleryStyle=Math.max(0,Math.min(4,prefs.getInt("catalog_style",0)));
+        galleryStyle=Math.max(0,Math.min(galleryStyles.length-1,prefs.getInt("catalog_style",0)));
         gallerySpeed=Math.max(0,Math.min(2,prefs.getInt("catalog_motion",1)));
         galleryType=Math.max(0,Math.min(2,prefs.getInt("catalog_text",1)));
         galleryDynamic=prefs.getBoolean("catalog_art",true);
@@ -34,7 +34,8 @@
         String[] choices={"Оформление · "+galleryStyles[galleryStyle],
             "Текст · "+new String[]{"Обычный","Крупный","Очень крупный"}[galleryType],
             "Переходы · "+galleryMotion[gallerySpeed],
-            "Динамический фон · "+(galleryDynamic?"вкл":"выкл"),galleryResolution()};
+            "Динамический фон · "+(galleryDynamic?"вкл":"выкл"),galleryResolution(),
+            "Обложки TMDB · "+(tmdbEnabled()?"вкл":"выкл")};
         galleryDialog().setTitle("Стиль интерфейса").setItems(choices,(dialog,which)->{
             if(which==0) pickGalleryStyle();
             else if(which==1) galleryDialog().setTitle("Размер текста в каталоге")
@@ -46,13 +47,16 @@
                     d.dismiss();gallerySpeed=i;saveGalleryOptions();
                 }).show();
             else if(which==3){galleryDynamic=!galleryDynamic;saveGalleryOptions();}
+            else if(which==5)tmdbDialog();
             else galleryDialog().setTitle("Разрешение интерфейса").setMessage(galleryResolution()+
                 "\n\nAndroid задаёт размер окна. Текст и рамки рисуются прямо в этом разрешении.").setPositiveButton("Закрыть",null).show();
         }).show();
     }
     private void pickGalleryStyle(){
         String[] hints={"Меню сверху и часы · крупный фон","Иконки слева · два ряда передач","Меню сверху и часы · постеры",
-            "Меню сверху и часы · светлый список","Боковое меню · сетка и карусель"};
+            "Меню сверху и часы · светлый список","Боковое меню · сетка и карусель",
+            "Меню снизу · панорамный фон","Иконки слева · два ряда постеров","Список слева · кадр справа",
+            "Иконки справа · три ряда видео","Крупные постеры · описание слева"};
         LinearLayout column=new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         final View[] choices=new View[galleryStyles.length];
@@ -65,7 +69,21 @@
                 final android.graphics.Paint brush=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
                 @Override protected void onDraw(android.graphics.Canvas c){
                     float w=getWidth(),h=getHeight();
-                    c.drawColor(n==3?0xfff2efe8:0xff0b1016);
+                    c.drawColor(galleryPaper(n));
+                    if(n>=5){
+                        CollectionPlan box=new CollectionPlan(n,800,450,10,5);
+                        c.scale(w/800,h/450);
+                        brush.setColor(0xff495361);
+                        if(n==7)c.drawRoundRect(360,20,780,430,15,15,brush);
+                        if(n==5)c.drawRoundRect(24,18,776,box.y-20,15,15,brush);
+                        if(n==9)c.drawRoundRect(20,148,276,210,8,8,brush);
+                        for(int k=0;k<box.rows*box.columns;k++){
+                            int x=box.x+5+k%box.columns*(box.cw+10),y=box.y+5+k/box.columns*(box.ch+10);
+                            brush.setColor(k==0?galleryTint(n):0xff6d7884);
+                            c.drawRoundRect(x,y,x+box.cw,y+box.ch,10,10,brush);
+                        }
+                        return;
+                    }
                     brush.setColor(n==3?0xff853727:0xff7f919e);
                     if(n!=4)c.drawRoundRect(n==3?3:w*.46f,3,n==3?w*.48f:w-3,n==3?h-3:h*.48f,3,3,brush);
                     int cols=n==3?1:n==2?6:4,rows=n==3||n==4?3:n==1?2:1;
@@ -109,6 +127,7 @@
         pendingPreview=null;
     }
     private void clearScene(){
+        tmdbScene++;
         cancelPreview();
         showcase.removeCallbacks(redrawShowcase);
         showcase.removeAllViews();
@@ -163,7 +182,7 @@
         return t;
     }
     private int sceneColor(){
-        return galleryStyle==3?0xffa23a1f:galleryStyle==2?0xffd8f88c:galleryStyle==1?0xffffbe54:0xff89edd9;
+        return galleryTint(galleryStyle);
     }
     private int sceneDuration(){return gallerySpeed==0?0:gallerySpeed==1?165:270;}
     private ImageView sceneImage(FrameLayout host){
@@ -182,11 +201,12 @@
         if(w<64||h<64)return;
         clearScene();
         final boolean journal=galleryStyle==3,vertical=galleryStyle==2,grid=galleryStyle==1;
-        final int count=galleryData.length();
+
         // Scale against the visible canvas. At 4K this is real type, never a stretched text bitmap.
         int u=Math.max(1,Math.min(w/80,h/42)),gap=Math.max(3,u/2);
         float unit=Math.min(w/820f,h/435f);
         float type=unit*(galleryType==0?1f:galleryType==1?1.12f:1.25f);
+        if(galleryStyle>=5){buildCollection(w,h,u,gap,type);return;}
         int pad=2*u,ink=journal?0xff1b2022:Color.WHITE;
         showcase.setBackgroundColor(journal?0xffeeede8:0xff0a0d12);
         int sx=journal?Math.round(w*.565f):pad,sw=w-sx-pad;
@@ -229,7 +249,10 @@
         sceneNumber=sceneText("",Math.round(13*type),journal?0xff565c5e:0xffd6dbe2,true,1);
         sceneNumber.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         showcase.addView(sceneNumber,sceneBox(sx+sw-8*u,sectionY,7*u,4*u));
-        boolean horizontal=!journal&&!grid;
+        buildShelf(!journal&&!grid,grid,columns,sx,sy,sw,shelfH,cardW,cardH,gap,type);
+    }
+    private void buildShelf(boolean horizontal,boolean grid,int columns,int sx,int sy,int sw,int shelfH,int cardW,int cardH,int gap,float type){
+        int count=galleryData.length();
         LinearLayout stack=new LinearLayout(this);
         stack.setOrientation(horizontal?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         FrameLayout viewport;
@@ -270,7 +293,7 @@
     }
     private FrameLayout sceneCard(org.json.JSONObject item,int position,int width,int height,int gap,float type){
         String title=item.optString("title"),url=item.optString("url"),meta=item.optString("meta");
-        boolean journal=galleryStyle==3,vertical=galleryStyle==2;
+        boolean journal=galleryStyle==3||galleryStyle==7,vertical=galleryStyle==2||galleryStyle==6||galleryStyle==9;
         FrameLayout card=galleryCard(title,url,item.optString("image"),meta,galleryDataGeneration,false);
         // Keep the original click action, image request and accessibility label.
         galleryCards.remove(card);
@@ -297,13 +320,14 @@
             label.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
         }else if(journal){
             int picW=Math.min((int)(width*.43f),Math.round((height-2*padding)*16f/9));
-            art.setBackground(shape(0xfff9f8f5,9));
+            art.setBackground(shape(galleryStyle==7?0xff36232e:0xfff9f8f5,9));
             image.setLayoutParams(sceneBox(0,0,picW,-1));
             label.setLayoutParams(sceneBox(picW,0,width-2*padding-picW,-1));
             label.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             label.setPadding(inset,0,inset,0);
-            label.setBackground(null);label.setTextColor(0xff171b1e);
+            label.setBackground(null);label.setTextColor(galleryStyle==7?0xffffedf0:0xff171b1e);
         }
+        tmdbCover(art,image,title,url,meta,vertical);
         card.setOnKeyListener((v,key,event)->moveToGalleryMenu(position,key,event));
         card.setOnFocusChangeListener((v,on)->{
             v.animate().cancel();
@@ -320,7 +344,7 @@
             sceneMeta.setText(meta);
             sceneNumber.setText((position+1)+" / "+galleryData.length());
             chosenPoster=null;
-            if(!galleryDynamic)return;
+            if(!galleryDynamic||sceneFront==null)return;
             pendingPreview=()->{
                 pendingPreview=null;
                 if(!v.isShown()||position!=galleryPosition||sceneFront==null)return;
@@ -335,6 +359,10 @@
     private void showBackdrop(ImageView source){
         if(!galleryDynamic||sceneFront==null||source!=chosenPoster||!showcase.isShown())return;
         android.graphics.drawable.Drawable drawable=source.getDrawable();
+        if(galleryStyle!=2&&galleryStyle!=6&&galleryStyle!=9 && source.getTag() instanceof ImageView){
+            ImageView wide=(ImageView)source.getTag();
+            if(wide.getDrawable()!=null)drawable=wide.getDrawable();
+        }
         if(drawable==sceneFront.getDrawable())return;
         if(drawable instanceof android.graphics.drawable.BitmapDrawable &&
                 sceneFront.getDrawable() instanceof android.graphics.drawable.BitmapDrawable &&
@@ -378,6 +406,7 @@
     @Override protected void onDestroy(){
         forgetShowcase();
         galleryPauseHero();
+        tmdbSetup++;tmdbCredential=null;tmdbPool.shutdownNow();
         posterMemory.evictAll();
         galleryPosterWaiters.clear();
         catalogImagePool.shutdownNow();

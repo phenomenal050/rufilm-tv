@@ -76,7 +76,12 @@ once('    private void updateTabs(){','''    private void updateTabs(){
 once('    private int sidebarWidth(){','''    private int sidebarWidth(){
         if(galleryStyle!=4){
             android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
-            return galleryStyle==1?compactRailWidth(menuWidth>0?menuWidth:dm.widthPixels,
+            return sideMenuStyle()?compactRailWidth(menuWidth>0?menuWidth:dm.widthPixels,
                 menuHeight>0?menuHeight:dm.heightPixels):0;
         }''')
+for part in ('gallery_collection.java.inc','gallery_tmdb.java.inc'):
+    once('    private void buildUi(){',Path(__file__).with_name(part).read_text(encoding='utf-8')+'\n    private void buildUi(){')
+tmdb_drawable=Path('rufilm-tv-2.9/app/src/main/res/drawable/rf_tmdb.xml')
+tmdb_drawable.parent.mkdir(parents=True,exist_ok=True)
+tmdb_drawable.write_bytes(Path(__file__).with_name('rf_tmdb.xml').read_bytes())
 src.write_text(s,encoding='utf-8')
