@@ -120,6 +120,7 @@ public class NativePlayerActivity extends Activity {
     private String vkValidationToken = "";
     private boolean vkTrackValidationFailed;
     private boolean vkRangeRecoveryAttempted;
+    private boolean vkTransientHttpRetryAttempted;
     private boolean vkFirstFrameRendered;
     private boolean vkPlaybackConfirmed;
     private boolean vkFailureDialogShown;
@@ -140,6 +141,7 @@ public class NativePlayerActivity extends Activity {
     // Quality choices refer exclusively to supported tracks of the current Media3 item.
     private static final int VK_QUALITY_MAX = -1;
     private static final int VK_QUALITY_AUTO = 0;
+    private static final int VK_AUTOMATIC_MAX_HEIGHT = 1080;
     private int vkQualityPreference = VK_QUALITY_MAX;
     private int vkActualVideoHeight = 0;
     private android.widget.TextView vkQualityStatus;
@@ -307,6 +309,9 @@ public class NativePlayerActivity extends Activity {
             .setTunnelingEnabled(false)
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false));
+        if (vkAudioHandoff && vkQualityPreference <= VK_QUALITY_AUTO) {
+            trackSelector.setParameters(trackSelector.buildUponParameters().setMaxVideoSize(1920, VK_AUTOMATIC_MAX_HEIGHT));
+        }
         if (!vkValidationToken.isEmpty()) {
             trackSelector.setParameters(trackSelector.buildUponParameters()
                 .setPreferredVideoMimeTypes(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_AV1)
@@ -692,11 +697,13 @@ public class NativePlayerActivity extends Activity {
                 if(localVideo)android.util.Log.e("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_ERROR code="+error.errorCode);
                 if (renPublicMp4) MainActivity.reportNativeRenButtonState(renSelectionToken,false);
                 String detail = "Ошибка потока, код: " + error.errorCode;
+                int httpStatus = 0;
                 Throwable cause = error.getCause();
                 while (cause != null) {
                     if (cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
                         androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException http =
                             (androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) cause;
+                        httpStatus = http.responseCode;
                         detail += " (HTTP " + http.responseCode + ")";
                         android.util.Log.e("RuFilmTV-DIAG", "Media3 HTTP " + http.responseCode +
                             " url=" + diagnosticUrl(http.dataSpec.uri.toString()) +
@@ -709,6 +716,34 @@ public class NativePlayerActivity extends Activity {
                 while (root.getCause() != null) root = root.getCause();
                 android.util.Log.e("RuFilmTV-DIAG", "Media3 playback failed code=" + error.errorCode +
                     " errorClass=" + root.getClass().getName());
+                // One bounded retry for a temporary gateway/service error, on the exact
+                // existing source. Never retry access-denied responses or alter URLs/headers.
+                if (vkAudioHandoff && !vkValidationToken.isEmpty() &&
+                        (httpStatus == 502 || httpStatus == 503 || httpStatus == 504) &&
+                        !vkTransientHttpRetryAttempted && !vkFirstFrameRendered &&
+                        !vkTrackValidationFailed && !vkFailureDialogShown &&
+                        !fallbackToOriginalScheduled && player != null && !playerReleased && !isFinishing()) {
+                    vkTransientHttpRetryAttempted = true;
+                    final ExoPlayer retryPlayer = player;
+                    final int status = httpStatus;
+                    resetVkStartup(); // cancel any pending first-frame watchdog
+                    final int generation = vkStartupGeneration;
+                    retryPlayer.setPlayWhenReady(false);
+                    retryPlayer.stop();
+                    android.util.Log.w("RuFilmTV-DIAG", "GALLERY74_TRANSIENT_HTTP_RETRY status="+status+" same-source=true");
+                    assistantHandler.postDelayed(() -> {
+                        if (playerReleased || player != retryPlayer || isFinishing() || isDestroyed() ||
+                                fallbackToOriginalScheduled || vkFailureDialogShown ||
+                                generation != vkStartupGeneration) return;
+                        startPositionApplied = false;
+                        vkAudioAdvancing = false;
+                        vkAudioRecoveryAttempted = false;
+                        retryPlayer.setTrackSelectionParameters(retryPlayer.getTrackSelectionParameters().buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false).build());
+                        retryPlayer.prepare();
+                    }, 1500L);
+                    return;
+                }
                 if (error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE &&
                         vkAudioHandoff && !vkValidationToken.isEmpty() &&
                         !vkFirstFrameRendered && !vkRangeRecoveryAttempted &&
@@ -1248,12 +1283,19 @@ public class NativePlayerActivity extends Activity {
         });
     }
 
+    private QualityOption preferredAutomaticQuality(ArrayList<QualityOption> options) {
+        for (QualityOption option : options) {
+            if (option.height <= VK_AUTOMATIC_MAX_HEIGHT) return option;
+        }
+        return null; // no lower representation: leave adaptive selection to Media3
+    }
+
     private void applyVkQualityPreference(androidx.media3.common.Tracks tracks) {
         if (player == null || playerReleased || !vkAudioHandoff) return;
         ArrayList<QualityOption> options = supportedVkQualityOptions(tracks);
         if (options.isEmpty()) return;
         QualityOption choice = null;
-        if (vkQualityPreference == VK_QUALITY_MAX) choice = options.get(0);
+        if (vkQualityPreference == VK_QUALITY_MAX) choice = preferredAutomaticQuality(options);
         else if (vkQualityPreference > 0) {
             for (QualityOption option : options) {
                 if (option.height == vkQualityPreference) { choice = option; break; }
@@ -1265,6 +1307,11 @@ public class NativePlayerActivity extends Activity {
         androidx.media3.common.TrackSelectionParameters.Builder builder = current.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,false);
+        if (choice == null || vkQualityPreference == VK_QUALITY_MAX) {
+            builder.setMaxVideoSize(1920, VK_AUTOMATIC_MAX_HEIGHT);
+        } else {
+            builder.setMaxVideoSize(Integer.MAX_VALUE, Integer.MAX_VALUE);
+        }
         if (choice != null && options.size() > 1) {
             builder.setOverrideForType(new TrackSelectionOverride(choice.group,
                 Collections.singletonList(choice.trackIndex)));
@@ -1291,7 +1338,9 @@ public class NativePlayerActivity extends Activity {
         final int renderedHeight=actualVkHeight();
         final boolean singleTrack=options.size()==1;
         final boolean inconsistent=singleTrack&&renderedHeight>0&&options.get(0).height!=renderedHeight;
-        labels.add("Максимальное ("+(inconsistent?renderedHeight+"p сейчас":options.get(0).label())+")");
+        QualityOption preferredAutomatic = preferredAutomaticQuality(options);
+        labels.add("Максимальное до 1080p ("+(inconsistent?renderedHeight+"p сейчас":
+            preferredAutomatic != null ? preferredAutomatic.label() : "авто")+")");
         values.add(VK_QUALITY_AUTO);
         labels.add("Авто");
         HashSet<Integer> seen = new HashSet<>();
@@ -1303,8 +1352,9 @@ public class NativePlayerActivity extends Activity {
         String title = "Качество видео · сейчас "+actual;
         if (inconsistent) title += "\nОдна дорожка; метаданные не совпадают с декодером";
         else if (seen.size() == 1) title += "\nИсточник Media3: одно разрешение";
-        else if (vkQualityPreference == VK_QUALITY_MAX && options.get(0).height > renderedHeight && renderedHeight > 0)
-            title += "\nМаксимальное доступное: "+options.get(0).label();
+        else if (vkQualityPreference == VK_QUALITY_MAX && preferredAutomatic != null &&
+                preferredAutomatic.height > renderedHeight && renderedHeight > 0)
+            title += "\nМаксимальное до 1080p: "+preferredAutomatic.label();
         if (checked < 0) {title += "\nСохранённое качество недоступно; Авто";checked=1;}
         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_QUALITY_MENU actual="+renderedHeight+
             " supported="+options.size()+" singleMismatch="+inconsistent);
