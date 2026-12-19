@@ -118,3 +118,4 @@ drawable.write_text('''<vector xmlns:android="http://schemas.android.com/apk/res
 # Apply the shared cinema background and typography after all existing UI passes.
 import runpy
 runpy.run_path(str(Path(__file__).with_name('gallery66.py')),run_name='__main__')
+runpy.run_path(str(Path(__file__).with_name('gallery67.py')),run_name='__main__')
