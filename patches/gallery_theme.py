@@ -120,3 +120,4 @@ import runpy
 runpy.run_path(str(Path(__file__).with_name('gallery66.py')),run_name='__main__')
 runpy.run_path(str(Path(__file__).with_name('gallery67.py')),run_name='__main__')
 runpy.run_path(str(Path(__file__).with_name("gallery68.py")),run_name="__main__")
+runpy.run_path(str(Path(__file__).with_name("gallery69.py")),run_name="__main__")
