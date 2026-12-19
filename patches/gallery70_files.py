@@ -1,35 +1,79 @@
-"""Open an authorized local media document in the same native player."""
+"""Gallery.71: accept only a validated, explicitly advertised public MP4; remove local picker."""
 from pathlib import Path
 import sys
-p=Path(sys.argv[1]);s=p.read_text()
+main=Path(sys.argv[1])
+native=main.with_name("NativePlayerActivity.java")
+if not native.exists(): native=main.with_name("NativePlayer70.java")
+s=main.read_text()
 def once(a,b):
  global s
- if s.count(a)!=1:raise ValueError(f"Gallery.70 file anchor {s.count(a)}: {a[:120]}")
+ if s.count(a)!=1: raise ValueError(f"Gallery.71 anchor {s.count(a)}: {a[:100]}")
  s=s.replace(a,b,1)
-once('    private void showAppMenu() {','''    private static final int GALLERY_LOCAL_VIDEO_REQUEST=7043;
-    private void gallerySelectLocalVideo(){
-        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        pick.addCategory(Intent.CATEGORY_OPENABLE);
-        pick.setType("video/*");
-        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try{startActivityForResult(pick,GALLERY_LOCAL_VIDEO_REQUEST);}
-        catch(android.content.ActivityNotFoundException e){
-            Toast.makeText(this,"На устройстве нет системного выбора файлов",Toast.LENGTH_LONG).show();
-        }
+# No new discovery, URL inference, signed URLs or captured credentials.
+once('    private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {','''    private boolean validateNativeVkPublicMp4(String value) {
+        javax.net.ssl.HttpsURLConnection c=null;
+        try {
+            if(!isNativeVkStandaloneSource(value))return false;
+            Uri u=Uri.parse(value);
+            if(u.getPort()!=-1&&u.getPort()!=443)return false;
+            String path=u.getPath();
+            if(path==null||!path.toLowerCase(java.util.Locale.ROOT).endsWith(".mp4"))return false;
+            c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(value).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setRequestMethod("HEAD");
+            c.setConnectTimeout(8000);c.setReadTimeout(8000);
+            c.setRequestProperty("Accept","video/mp4");
+            int code=c.getResponseCode();
+            String type=c.getContentType(),cache=c.getHeaderField("Cache-Control");
+            String policy=cache==null?"":cache.toLowerCase(java.util.Locale.ROOT);
+            boolean ok=code==200&&type!=null&&"video/mp4".equalsIgnoreCase(type.split(";",2)[0].trim())
+                &&Long.parseLong(c.getHeaderField("Content-Length"))>0
+                &&java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public")
+                &&!policy.contains("private")&&!policy.contains("no-store")
+                &&c.getHeaderField("Set-Cookie")==null;
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_CHECK status="+code+" accepted="+ok);
+            return ok;
+        }catch(Exception e){
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_CHECK failed="+e.getClass().getSimpleName());
+            return false;
+        }finally{if(c!=null)c.disconnect();}
     }
-    private void showAppMenu() {''')
-once('"Обновить списки рекламы","Диагностика","Производительность и кэш"};',
-     '"Обновить списки рекламы","Диагностика","Производительность и кэш","Открыть видеофайл"};')
-once('                case 6:galleryCacheDialog();break;','                case 6:galleryCacheDialog();break;\n                case 7:gallerySelectLocalVideo();break;')
-once('        super.onActivityResult(requestCode, resultCode, data);','''        super.onActivityResult(requestCode, resultCode, data);
-        if(requestCode==GALLERY_LOCAL_VIDEO_REQUEST){
-            if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null&&"content".equals(data.getData().getScheme())){
-                Intent playerIntent=new Intent(this,NativePlayerActivity.class);
-                playerIntent.setData(data.getData());
-                playerIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                playerIntent.putExtra(NativePlayerActivity.EXTRA_LOCAL_VIDEO,true);
-                startActivity(playerIntent);
-            }
-            return;
-        }''')
-p.write_text(s)
+
+    private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {''')
+once('''                "application/dash+xml".equals(candidate.mime) &&
+                Uri.parse(candidate.url).getEncodedQuery()==null &&
+                Uri.parse(candidate.url).getFragment()==null ? candidate : null;''','''                Uri.parse(candidate.url).getEncodedQuery()==null &&
+                Uri.parse(candidate.url).getFragment()==null &&
+                ("application/dash+xml".equals(candidate.mime) ||
+                    ("video/mp4".equals(candidate.mime)&&validateNativeVkPublicMp4(candidate.url))) ? candidate : null;''')
+once('        final String okLaunchSelection, vkLaunchSelection, vkLaunchPage;','        final String okLaunchSelection, vkLaunchSelection, vkLaunchPage;\n        final boolean vkPublicMp4;')
+once('            vkLaunchPage = nativeVkSelectionPage;','''            vkLaunchPage = nativeVkSelectionPage;
+            vkPublicMp4=!vkLaunchSelection.isEmpty()&&audioUrl==null&&
+                "video/mp4".equals(mimeType)&&url.equals(nativeVkMetadataUrl);''')
+once('                if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);','''                if(vkPublicMp4)intent.putExtra(NativePlayerActivity.EXTRA_VK_PUBLIC_MP4,true);
+                if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);''')
+main.write_text(s)
+# Local playback was not requested; restore the prior network-only interface.
+s=native.read_text()
+once('    public static final String EXTRA_LOCAL_VIDEO = "rf_local_video";','    public static final String EXTRA_VK_PUBLIC_MP4 = "rf_vk_public_mp4";')
+once('''        final boolean localVideo=getIntent().getBooleanExtra(EXTRA_LOCAL_VIDEO,false);
+        final Uri localUri=localVideo?getIntent().getData():null;
+        if(localVideo&&(localUri==null||!"content".equals(localUri.getScheme()))){
+            Toast.makeText(this,"Выберите видео через файловый менеджер",Toast.LENGTH_LONG).show();
+            finish();return;
+        }
+        String rawUrl = localVideo?localUri.toString():getIntent().getStringExtra(EXTRA_URL);''','''        final boolean vkPublicMp4=getIntent().getBooleanExtra(EXTRA_VK_PUBLIC_MP4,false);
+        String rawUrl = getIntent().getStringExtra(EXTRA_URL);''')
+once('if (rawUrl == null || (!localVideo&&!(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))))','if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://")))')
+once('if (!localVideo && !renPublicMp4','if (!vkPublicMp4 && !renPublicMp4')
+once('if (!renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic && supplied instanceof Map)','if (!vkPublicMp4 && !renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic && supplied instanceof Map)')
+once('if (referer != null && !referer.trim().isEmpty()) {','if (!vkPublicMp4 && referer != null && !referer.trim().isEmpty()) {')
+once('.setAllowCrossProtocolRedirects(!renPublicMp4', '.setAllowCrossProtocolRedirects(!vkPublicMp4 && !renPublicMp4')
+a=s.index('        if(localVideo){')
+b=s.index('}else if (audioRawUrl',a)
+s=s[:a]+'        if (audioRawUrl'+s[b+len('}else if (audioRawUrl'):]
+once('android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_SOURCE local=false");','android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_SOURCE vkPublic="+vkPublicMp4);')
+once('if(localVideo)android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_FIRST_FRAME local=true");','if(vkPublicMp4)android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_FIRST_FRAME");')
+once('if(localVideo)android.util.Log.e("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_ERROR code="+error.errorCode);','if(vkPublicMp4)android.util.Log.e("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_ERROR code="+error.errorCode);')
+assert "localVideo" not in s
+native.write_text(s)
