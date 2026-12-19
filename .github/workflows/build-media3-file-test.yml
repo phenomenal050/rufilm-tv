@@ -1,0 +1,63 @@
+name: Build isolated Media3 file test
+on:
+  push:
+    branches: ['experiment/media3-file-test']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build standalone Media3 diagnostic APK
+        working-directory: media3-file-test
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify package and signature
+        run: |
+          set -euo pipefail
+          APK=media3-file-test/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.media3test' versionCode='1' versionName='1.0'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          cp "$APK" "$RUNNER_TEMP/RuFilmTV-Media3-File-Test-1.0.apk"
+          sha256sum "$RUNNER_TEMP/RuFilmTV-Media3-File-Test-1.0.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RuFilmTV-Media3-File-Test-1.0
+          path: ${{ runner.temp }}/RuFilmTV-Media3-File-Test-1.0.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish separate diagnostic release
+        env:
+          GH_TOKEN: ${{ secrets.GALLERY_UPDATES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::No publication token; APK is available as Actions artifact."
+            exit 0
+          fi
+          REPO=phenomenal050/rufilm-tv-updates
+          TAG=media3-file-test
+          NAME=RuFilmTV-Media3-File-Test-1.0.apk
+          DIGEST="sha256:$(sha256sum "$RUNNER_TEMP/$NAME" | cut -d' ' -f1)"
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" --target main --prerelease --title "Media3 local-file diagnostic" --notes "Standalone diagnostic. Does not update Gallery."
+          fi
+          EXISTING="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')"
+          if [[ -z "$EXISTING" ]]; then
+            gh release upload "$TAG" "$RUNNER_TEMP/$NAME" --repo "$REPO"
+          else
+            test "$EXISTING" = "$DIGEST"
+          fi
+          test "$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')" = "$DIGEST"
