@@ -33,6 +33,7 @@ jobs:
           cp "$APK" "$RUNNER_TEMP/RuFilmTV-Media3-File-Test-1.0.apk"
           sha256sum "$RUNNER_TEMP/RuFilmTV-Media3-File-Test-1.0.apk"
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: RuFilmTV-Media3-File-Test-1.0
           path: ${{ runner.temp }}/RuFilmTV-Media3-File-Test-1.0.apk
