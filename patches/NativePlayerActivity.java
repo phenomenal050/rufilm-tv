@@ -698,6 +698,7 @@ public class NativePlayerActivity extends Activity {
                 if (renPublicMp4) MainActivity.reportNativeRenButtonState(renSelectionToken,false);
                 String detail = "Ошибка потока, код: " + error.errorCode;
                 int httpStatus = 0;
+                String localProxyReason = "";
                 Throwable cause = error.getCause();
                 while (cause != null) {
                     if (cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
@@ -705,6 +706,21 @@ public class NativePlayerActivity extends Activity {
                             (androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) cause;
                         httpStatus = http.responseCode;
                         detail += " (HTTP " + http.responseCode + ")";
+                        String errorHost = http.dataSpec.uri.getHost();
+                        if (httpStatus == 502 && ("127.0.0.1".equals(errorHost) || "localhost".equals(errorHost)) &&
+                                http.headerFields != null) {
+                            for (Map.Entry<String, java.util.List<String>> h : http.headerFields.entrySet()) {
+                                if ("X-RuFilm-Proxy-Error".equalsIgnoreCase(h.getKey()) &&
+                                        h.getValue()!=null && !h.getValue().isEmpty()) {
+                                    String value = h.getValue().get(0);
+                                    if (value!=null && value.matches("full-response-too-short|invalid-partial-response|audio-range-unavailable|timeout|dns|tls|unexpected-eof|connect|socket|upstream-io"))
+                                        localProxyReason=value;
+                                    break;
+                                }
+                            }
+                            android.util.Log.w("RuFilmTV-DIAG","GALLERY75_LOCAL_PROXY_ERROR reason="+
+                                (localProxyReason.isEmpty()?"unknown":localProxyReason));
+                        }
                         android.util.Log.e("RuFilmTV-DIAG", "Media3 HTTP " + http.responseCode +
                             " url=" + diagnosticUrl(http.dataSpec.uri.toString()) +
                             " responseHeaders=" + safeResponseHeaders(http.headerFields));
@@ -716,10 +732,16 @@ public class NativePlayerActivity extends Activity {
                 while (root.getCause() != null) root = root.getCause();
                 android.util.Log.e("RuFilmTV-DIAG", "Media3 playback failed code=" + error.errorCode +
                     " errorClass=" + root.getClass().getName());
+                boolean invalidProxyRange = "full-response-too-short".equals(localProxyReason) ||
+                    "invalid-partial-response".equals(localProxyReason);
+                if (invalidProxyRange && vkAudioHandoff) {
+                    detail = "VK: источник не предоставил запрошенный диапазон данных. (502)";
+                    android.util.Log.w("RuFilmTV-DIAG","GALLERY75_PROXY_RETRY_SKIPPED reason="+localProxyReason);
+                }
                 // One bounded retry for a temporary gateway/service error, on the exact
                 // existing source. Never retry access-denied responses or alter URLs/headers.
                 if (vkAudioHandoff && !vkValidationToken.isEmpty() &&
-                        (httpStatus == 502 || httpStatus == 503 || httpStatus == 504) &&
+                        (httpStatus == 502 || httpStatus == 503 || httpStatus == 504) && !invalidProxyRange &&
                         !vkTransientHttpRetryAttempted && !vkFirstFrameRendered &&
                         !vkTrackValidationFailed && !vkFailureDialogShown &&
                         !fallbackToOriginalScheduled && player != null && !playerReleased && !isFinishing()) {
