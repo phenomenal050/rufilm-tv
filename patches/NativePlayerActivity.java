@@ -99,6 +99,7 @@ public class NativePlayerActivity extends Activity {
                 u.getRawPath()!=null && u.getRawPath().matches("/ren2/tertium/[0-9]{4}/(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12][0-9]|3[01])/[A-Za-z0-9_-]+[.]mp4");
         } catch (Exception ignored) { return false; }
     }
+    public static final String EXTRA_LOCAL_VIDEO = "rf_local_video";
     public static final String EXTRA_URL = "media_url";
     public static final String EXTRA_AUDIO_URL = "media_audio_url";
     public static final String EXTRA_MIME_TYPE = "media_mime_type";
@@ -212,7 +213,13 @@ public class NativePlayerActivity extends Activity {
             String token = getIntent().getStringExtra(EXTRA_REN_SELECTION_TOKEN);
             renSelectionToken = token == null ? "" : token;
         }
-        String rawUrl = getIntent().getStringExtra(EXTRA_URL);
+        final boolean localVideo=getIntent().getBooleanExtra(EXTRA_LOCAL_VIDEO,false);
+        final Uri localUri=localVideo?getIntent().getData():null;
+        if(localVideo&&(localUri==null||!"content".equals(localUri.getScheme()))){
+            Toast.makeText(this,"Выберите видео через файловый менеджер",Toast.LENGTH_LONG).show();
+            finish();return;
+        }
+        String rawUrl = localVideo?localUri.toString():getIntent().getStringExtra(EXTRA_URL);
         rutubePublic=getIntent().getBooleanExtra(EXTRA_RUTUBE_PUBLIC,false);
         if(rutubePublic&&!isRutubePublicMedia(rawUrl)){
             Toast.makeText(this,"RUTUBE: публичный источник не подтверждён",Toast.LENGTH_LONG).show();
@@ -253,7 +260,7 @@ public class NativePlayerActivity extends Activity {
                 getSharedPreferences("rf_video_quality", MODE_PRIVATE).getInt("vk_height", VK_QUALITY_MAX));
         }
         if (okAudioHandoff) setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
-        if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
+        if (rawUrl == null || (!localVideo&&!(rawUrl.startsWith("http://") || rawUrl.startsWith("https://")))) {
             Toast.makeText(this, "Не удалось получить прямую ссылку на видео", Toast.LENGTH_LONG).show();
             finish(); return;
         }
@@ -274,7 +281,7 @@ public class NativePlayerActivity extends Activity {
                 } catch (Exception ignored) { }
             }
         }
-        if (!renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic) try {
+        if (!localVideo && !renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic) try {
             String cookie = CookieManager.getInstance().getCookie(rawUrl);
             if ((headers.get("Cookie") == null || headers.get("Cookie").isEmpty()) && cookie != null && !cookie.isEmpty())
                 headers.put("Cookie", cookie);
@@ -555,7 +562,15 @@ public class NativePlayerActivity extends Activity {
         if (playPauseButton != null) playPauseButton.requestFocus();
 
         String audioRawUrl = (renPublicMp4||peerTubePublic||firstChannelPublic||rutubePublic) ? null : getIntent().getStringExtra(EXTRA_AUDIO_URL);
-        if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
+        if(localVideo){
+            MediaItem localItem=new MediaItem.Builder().setUri(localUri).build();
+            // The system document picker grants access to this content URI only.
+            // Use a content data source directly; do not send it through HTTP or a proxy.
+            player.setMediaSource(new ProgressiveMediaSource.Factory(
+                () -> new androidx.media3.datasource.ContentDataSource(this))
+                .createMediaSource(localItem));
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_SOURCE local=true");
+        }else if (audioRawUrl != null && (audioRawUrl.startsWith("https://") || audioRawUrl.startsWith("http://"))) {
             if (!vkValidationToken.isEmpty()) {
                 ArrayList<String> videos = getIntent().getStringArrayListExtra(EXTRA_VK_VIDEO_VARIANTS);
                 ArrayList<String> audios = getIntent().getStringArrayListExtra(EXTRA_VK_AUDIO_VARIANTS);
@@ -596,12 +611,17 @@ public class NativePlayerActivity extends Activity {
             if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);
             else if (lower.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
             else if (lower.contains(".mpd")) item.setMimeType(MimeTypes.APPLICATION_MPD);
-            player.setMediaItem(item.build());
+            if("video/mp4".equalsIgnoreCase(explicitMime)&&!adaptiveManifest){
+                player.setMediaSource(new ProgressiveMediaSource.Factory(
+                    new DefaultDataSource.Factory(this,httpFactory)).createMediaSource(item.build()));
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_SOURCE local=false");
+            }else player.setMediaItem(item.build());
         }
         requestedStartPositionMs = Math.max(0L, getIntent().getLongExtra(EXTRA_START_POSITION_MS, 0L));
         android.util.Log.i("RuFilmTV", "Native handoff requested start position: " + requestedStartPositionMs + " ms");
         player.addListener(new Player.Listener() {
             @Override public void onRenderedFirstFrame() {
+                if(localVideo)android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_FIRST_FRAME local=true");
                 if (renPublicMp4) {
                     renFirstFrame=true;
                     reportRenConnectedIfReady();
@@ -651,6 +671,7 @@ public class NativePlayerActivity extends Activity {
                 if (isPlaying && vkAudioHandoff) { scheduleVkAudioCheck(); confirmVkPlayback(); }
             }
             @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                if(localVideo)android.util.Log.e("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_ERROR code="+error.errorCode);
                 if (renPublicMp4) MainActivity.reportNativeRenButtonState(renSelectionToken,false);
                 String detail = "Ошибка потока, код: " + error.errorCode;
                 Throwable cause = error.getCause();
