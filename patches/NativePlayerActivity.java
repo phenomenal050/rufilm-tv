@@ -595,6 +595,7 @@ public class NativePlayerActivity extends Activity {
             MediaItem audioItem = audioItemBuilder.build();
             ProgressiveMediaSource.Factory pf = new ProgressiveMediaSource.Factory(new DefaultDataSource.Factory(this, httpFactory));
             player.setMediaSource(new MergingMediaSource(pf.createMediaSource(videoItem), pf.createMediaSource(audioItem)));
+            if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG", "GALLERY73_SOURCE kind=merged-progressive");
             android.util.Log.i("RuFilmTV", (vkAudioHandoff ? "VK" : "OK") +
                 " dual-track handoff: separate signed video and audio tracks; mime=" +
                 (vkAudioHandoff ? "sniff" : "mp4"));
@@ -611,16 +612,27 @@ public class NativePlayerActivity extends Activity {
             if (explicitMime != null && !explicitMime.trim().isEmpty()) item.setMimeType(explicitMime);
             else if (lower.contains(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
             else if (lower.contains(".mpd")) item.setMimeType(MimeTypes.APPLICATION_MPD);
+            if (vkAudioHandoff && MimeTypes.APPLICATION_MPD.equals(item.build().localConfiguration.mimeType) &&
+                    !getSharedPreferences("rf_video_quality", MODE_PRIVATE).contains("vk_height")) {
+                vkQualityPreference = VK_QUALITY_AUTO;
+            }
             if("video/mp4".equalsIgnoreCase(explicitMime)&&!adaptiveManifest){
                 player.setMediaSource(new ProgressiveMediaSource.Factory(
                     new DefaultDataSource.Factory(this,httpFactory)).createMediaSource(item.build()));
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_SOURCE local=false");
             }else player.setMediaItem(item.build());
+            if (vkAudioHandoff) {
+                String itemMime = item.build().localConfiguration.mimeType;
+                android.util.Log.i("RuFilmTV-DIAG", "GALLERY73_SOURCE kind="+
+                    (MimeTypes.APPLICATION_MPD.equals(itemMime) ? "dash" :
+                     MimeTypes.APPLICATION_M3U8.equals(itemMime) ? "hls" : "progressive-or-auto"));
+            }
         }
         requestedStartPositionMs = Math.max(0L, getIntent().getLongExtra(EXTRA_START_POSITION_MS, 0L));
         android.util.Log.i("RuFilmTV", "Native handoff requested start position: " + requestedStartPositionMs + " ms");
         player.addListener(new Player.Listener() {
             @Override public void onRenderedFirstFrame() {
+                if (vkAudioHandoff) android.util.Log.i("RuFilmTV-DIAG", "GALLERY73_FIRST_FRAME rendered=true");
                 if(localVideo)android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_FIRST_FRAME local=true");
                 if (renPublicMp4) {
                     renFirstFrame=true;
@@ -641,6 +653,8 @@ public class NativePlayerActivity extends Activity {
                 }
             }
             @Override public void onPlaybackStateChanged(int playbackState) {
+                if (vkAudioHandoff && playbackState == Player.STATE_READY)
+                    logPreparedMediaTracks(player.getCurrentTracks(), "ready");
                 if (playbackState == Player.STATE_READY) scheduleVkQualityPreference();
                 if (playbackState == Player.STATE_READY && !startPositionApplied) {
                     if (!vkValidationToken.isEmpty() && !validateVkPreparedTracks()) return;
@@ -671,6 +685,10 @@ public class NativePlayerActivity extends Activity {
                 if (isPlaying && vkAudioHandoff) { scheduleVkAudioCheck(); confirmVkPlayback(); }
             }
             @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
+                if (vkAudioHandoff) {
+                    android.util.Log.w("RuFilmTV-DIAG", "GALLERY73_PLAYBACK_ERROR code="+error.errorCode);
+                    if (player != null) logPreparedMediaTracks(player.getCurrentTracks(), "error");
+                }
                 if(localVideo)android.util.Log.e("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_ERROR code="+error.errorCode);
                 if (renPublicMp4) MainActivity.reportNativeRenButtonState(renSelectionToken,false);
                 String detail = "Ошибка потока, код: " + error.errorCode;
@@ -750,6 +768,7 @@ public class NativePlayerActivity extends Activity {
             @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
                 if (qualityButton != null) qualityButton.setEnabled(hasVideoTracks());
                 if (vkAudioHandoff) {
+                    logPreparedMediaTracks(tracks, "changed");
                     logVkQualityInventory(tracks);
                     if (supportedVkQualityOptions(tracks).isEmpty()) vkActualVideoHeight = 0;
                     scheduleVkQualityPreference();
@@ -788,6 +807,40 @@ public class NativePlayerActivity extends Activity {
         if (!renPublicMp4 && !firstChannelPublic && !rutubePublic) syncHandler.postDelayed(syncRunnable, 1200L);
         assistantHandler.post(updateTimeline);
         scheduleAssistantHide();
+    }
+
+    // Diagnostic only: inspect Media3-provided formats without logging URLs, headers or tokens.
+    private void logPreparedMediaTracks(androidx.media3.common.Tracks tracks, String stage) {
+        int video = 0, videoSupported = 0, videoSelected = 0;
+        int audio = 0, audioSupported = 0, audioSelected = 0;
+        for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
+            int type = group.getType();
+            if (type != C.TRACK_TYPE_VIDEO && type != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < group.length; i++) {
+                Format format = group.getTrackFormat(i);
+                boolean supported = group.isTrackSupported(i), selected = group.isTrackSelected(i);
+                if (type == C.TRACK_TYPE_VIDEO) {
+                    video++;
+                    if (supported) videoSupported++;
+                    if (selected) videoSelected++;
+                } else {
+                    audio++;
+                    if (supported) audioSupported++;
+                    if (selected) audioSelected++;
+                }
+                android.util.Log.i("RuFilmTV-DIAG", "GALLERY73_FORMAT stage="+stage+
+                    " type="+(type == C.TRACK_TYPE_VIDEO ? "video" : "audio")+
+                    " mime="+format.sampleMimeType+" codecs="+format.codecs+
+                    " width="+format.width+" height="+format.height+" fps="+format.frameRate+
+                    " supported="+supported+" selected="+selected);
+            }
+        }
+        String status = video == 0 ? "no-video-track" : videoSupported == 0 ? "video-unsupported" :
+            videoSelected == 0 ? "video-not-selected" : audio == 0 ? "no-audio-track" :
+            audioSupported == 0 ? "audio-unsupported" : audioSelected == 0 ? "audio-not-selected" : "av-selected";
+        android.util.Log.i("RuFilmTV-DIAG", "GALLERY73_TRACKS stage="+stage+" status="+status+
+            " video="+video+" videoSupported="+videoSupported+" videoSelected="+videoSelected+
+            " audio="+audio+" audioSupported="+audioSupported+" audioSelected="+audioSelected);
     }
 
     private void resetVkStartup() {
