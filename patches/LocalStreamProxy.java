@@ -218,11 +218,13 @@ public final class LocalStreamProxy {
                             if(range==null||range[0]!=start||range[1]<range[0]||range[2]<=range[1]||
                                 (length>=0&&length!=range[1]-range[0]+1L)){
                                 Log.w(TAG,"VK_HTTP_RANGE_REJECT reason=invalid-partial-response");
-                                writeError(output,502,"Invalid upstream partial response");return;
+                                writeProxyError(output, "Invalid upstream partial response", "invalid-partial-response");return;
                             }
                         }else if(status==200&&start>0&&length>=0&&length<=start){
                             Log.w(TAG,"VK_HTTP_RANGE_REJECT reason=full-response-too-short");
-                            writeError(output,502,"Upstream response cannot satisfy requested range");return;
+                            Log.w(TAG,"GALLERY75_PROXY_RANGE requestedStart="+start+" upstreamStatus="+status+
+                                " contentLength="+length+" hasContentRange="+(actualRange!=null));
+                            writeProxyError(output, "Upstream response cannot satisfy requested range", "full-response-too-short");return;
                         }
                     }
                 }
@@ -288,8 +290,9 @@ public final class LocalStreamProxy {
             }
             output.flush();
         } catch (Exception e) {
-            Log.w(TAG, "Proxy request failed", e);
-            try { writeError(client.getOutputStream(), 502, "Bad Gateway"); } catch (Exception ignored) {}
+            String category = proxyExceptionCategory(e);
+            Log.w(TAG, "GALLERY75_PROXY_EXCEPTION category="+category+" class="+e.getClass().getSimpleName());
+            try { writeProxyError(client.getOutputStream(), "Bad Gateway", category); } catch (Exception ignored) {}
         } finally {
             if (upstream != null) upstream.disconnect();
         }
@@ -491,7 +494,7 @@ public final class LocalStreamProxy {
                     " contentType="+current.getContentType());
                 current.disconnect();
                 if("0".equals(chunkType)){
-                    writeError(output,502,"VK audio byte-window unavailable");
+                    writeProxyError(output, "VK audio byte-window unavailable", "audio-range-unavailable");
                     return true;
                 }
                 return false;
@@ -522,10 +525,34 @@ public final class LocalStreamProxy {
             output.flush();Log.i(TAG,"Signed CDN virtual stream complete bytes="+(finalEnd-start+1L));
             return true;
         }catch(Exception e){
-            if(sent){Log.w(TAG,"Signed CDN range continuation failed",e);try{output.flush();}catch(Exception ignored){}return true;}
+            if(sent){Log.w(TAG,"GALLERY75_PROXY_CONTINUATION_FAILED category="+proxyExceptionCategory(e)+
+                " class="+e.getClass().getSimpleName());try{output.flush();}catch(Exception ignored){}return true;}
             if(current!=null)current.disconnect();
             if(e instanceof IOException)throw(IOException)e;throw new IOException("Signed CDN bridge failed",e);
         }finally{if(current!=null)current.disconnect();}
+    }
+
+    // Locally generated error classifications contain no source URL, query or headers.
+    private static String proxyExceptionCategory(Throwable error) {
+        for (Throwable t=error; t!=null; t=t.getCause()) {
+            if (t instanceof java.net.SocketTimeoutException) return "timeout";
+            if (t instanceof java.net.UnknownHostException) return "dns";
+            if (t instanceof javax.net.ssl.SSLException) return "tls";
+            if (t instanceof java.io.EOFException) return "unexpected-eof";
+            if (t instanceof java.net.ConnectException) return "connect";
+            if (t instanceof java.net.SocketException) return "socket";
+        }
+        return "upstream-io";
+    }
+
+    private static void writeProxyError(OutputStream out, String reason, String category) throws IOException {
+        Log.w(TAG,"GALLERY75_PROXY_502 reason="+category);
+        byte[] body=(reason+"\n").getBytes(StandardCharsets.UTF_8);
+        writeAscii(out,"HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/plain; charset=utf-8\r\n");
+        writeAscii(out,"X-RuFilm-Proxy-Error: "+category+"\r\n");
+        writeAscii(out,"Content-Length: "+body.length+"\r\nConnection: close\r\n\r\n");
+        out.write(body);
+        out.flush();
     }
 
     private static void writeError(OutputStream out, int code, String reason) throws IOException {
