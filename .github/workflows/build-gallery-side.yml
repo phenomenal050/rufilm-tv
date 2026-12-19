@@ -6,7 +6,7 @@ name: Build isolated Gallery concept 1
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery-isolated-signing', 'experiment/gallery73-dash-diagnostics']
+    branches: ['experiment/gallery-isolated-signing', 'experiment/gallery73-dash-diagnostics', 'experiment/gallery74-playback-diagnostics']
 
 permissions:
   contents: read
