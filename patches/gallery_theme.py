@@ -114,3 +114,7 @@ drawable.write_text('''<vector xmlns:android="http://schemas.android.com/apk/res
 </vector>''')
 
 (drawable.parent/"rf_tmdb.xml").write_bytes(Path(__file__).with_name("rf_tmdb.xml").read_bytes())
+
+# Apply the shared cinema background and typography after all existing UI passes.
+import runpy
+runpy.run_path(str(Path(__file__).with_name('gallery66.py')),run_name='__main__')
