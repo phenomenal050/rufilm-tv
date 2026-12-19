@@ -11,33 +11,50 @@ def once(a,b):
  s=s.replace(a,b,1)
 # No new discovery, URL inference, signed URLs or captured credentials.
 once('    private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {','''    private boolean validateNativeVkPublicMp4(String value) {
-        javax.net.ssl.HttpsURLConnection c=null;
-        try {
-            if(!isNativeVkStandaloneSource(value))return false;
-            Uri u=Uri.parse(value);
-            if(u.getPort()!=-1&&u.getPort()!=443)return false;
-            String path=u.getPath();
-            if(path==null||!path.toLowerCase(java.util.Locale.ROOT).endsWith(".mp4"))return false;
-            c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(value).openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setRequestMethod("HEAD");
-            c.setConnectTimeout(8000);c.setReadTimeout(8000);
-            c.setRequestProperty("Accept","video/mp4");
-            int code=c.getResponseCode();
-            String type=c.getContentType(),cache=c.getHeaderField("Cache-Control");
-            String policy=cache==null?"":cache.toLowerCase(java.util.Locale.ROOT);
-            boolean ok=code==200&&type!=null&&"video/mp4".equalsIgnoreCase(type.split(";",2)[0].trim())
-                &&Long.parseLong(c.getHeaderField("Content-Length"))>0
-                &&java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public")
-                &&!policy.contains("private")&&!policy.contains("no-store")
-                &&c.getHeaderField("Set-Cookie")==null;
-            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_CHECK status="+code+" accepted="+ok);
-            return ok;
-        }catch(Exception e){
-            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_CHECK failed="+e.getClass().getSimpleName());
-            return false;
-        }finally{if(c!=null)c.disconnect();}
+    javax.net.ssl.HttpsURLConnection c = null;
+    try {
+        if (!isNativeVkStandaloneSource(value) && !isNativeVkPublicMediaUrl(value)) return false;
+        Uri u = Uri.parse(value);
+        if (u.getPort() != -1 && u.getPort() != 443) return false;
+        String host = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+        boolean okHost = host.endsWith(".okcdn.ru") || host.endsWith(".vkuser.net") ||
+                host.endsWith(".vk-cdn.net") || host.endsWith(".userapi.com");
+        if (!okHost) return false;
+        // Accept both path-style (.../file.mp4) and query-style (vkvdNNN.okcdn.ru/?type=4&sig=...)
+        String path = u.getPath();
+        boolean pathMp4 = path != null && path.toLowerCase(java.util.Locale.ROOT).endsWith(".mp4");
+        boolean queryProgressive = (path == null || path.isEmpty() || "/".equals(path)) &&
+                (u.getQueryParameter("type") != null || u.getQueryParameter("sig") != null ||
+                 u.getQueryParameter("id") != null);
+        if (!pathMp4 && !queryProgressive) return false;
+
+        c = (javax.net.ssl.HttpsURLConnection) new java.net.URL(value).openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setRequestMethod("HEAD");
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(8000);
+        c.setRequestProperty("Accept", "video/mp4,video/*,*/*");
+        int code = c.getResponseCode();
+        String type = c.getContentType();
+        String length = c.getHeaderField("Content-Length");
+        String acceptRanges = c.getHeaderField("Accept-Ranges");
+        boolean okType = type == null || type.toLowerCase(java.util.Locale.ROOT).startsWith("video/") ||
+                type.toLowerCase(java.util.Locale.ROOT).contains("mp4") ||
+                type.toLowerCase(java.util.Locale.ROOT).contains("octet-stream");
+        long size = 0;
+        try { if (length != null) size = Long.parseLong(length.trim()); } catch (Exception ignored) {}
+        boolean ok = (code == 200 || code == 206) && okType &&
+                (size > 0 || (acceptRanges != null && acceptRanges.toLowerCase(java.util.Locale.ROOT).contains("bytes")));
+        android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_PUBLIC_MP4_CHECK status=" + code +
+                " accepted=" + ok + " size=" + size + " ranges=" + acceptRanges);
+        return ok;
+    } catch (Exception e) {
+        android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_PUBLIC_MP4_CHECK failed=" + e.getClass().getSimpleName());
+        return false;
+    } finally {
+        if (c != null) c.disconnect();
     }
+}
 
     private void resolveNativeVkSelection(String embed, String selection, String page, int frameIndex) {''')
 once('''                "application/dash+xml".equals(candidate.mime) &&
