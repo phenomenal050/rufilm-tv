@@ -1443,9 +1443,9 @@ methods = r'''
         // Only consider a normal, anonymously accessible public embed.
         Uri requested=Uri.parse(embed);
         if(!isNativeVkEmbed(embed)||requested.getFragment()!=null||
-            !java.util.Arrays.asList("oid","id").containsAll(requested.getQueryParameterNames())) {
-            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_DISCOVERY skipped=nonstandard-embed");
-            return;
+    requested.getQueryParameter("oid")==null||requested.getQueryParameter("id")==null) {
+    android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_DISCOVERY skipped=nonstandard-embed");
+    return;
         }
         final long generation = mediaCaptureGeneration;
         final String userAgent = cachedWebViewUserAgent;
