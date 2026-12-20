@@ -6,7 +6,7 @@ name: Build isolated Gallery concept 1
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery-isolated-signing', 'experiment/gallery73-dash-diagnostics', 'experiment/gallery76-rollback73']
+    branches: ['experiment/gallery-isolated-signing', 'experiment/gallery73-dash-diagnostics', 'experiment/gallery76-rollback73', 'experiment/gallery78-rollback76']
 
 permissions:
   contents: read
@@ -269,14 +269,14 @@ jobs:
       - name: Archive optional APK copy in Actions
         id: apk_copy
         uses: actions/upload-artifact@v4
-        continue-on-error: false
+        continue-on-error: true
         with:
           retention-days: 3
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish verified APK to public Gallery test channel
-        if: github.ref == 'refs/heads/experiment/gallery-isolated-signing' || github.ref == 'refs/heads/experiment/gallery76-rollback73'
+        if: github.ref == 'refs/heads/experiment/gallery-isolated-signing' || github.ref == 'refs/heads/experiment/gallery76-rollback73' || github.ref == 'refs/heads/experiment/gallery78-rollback76'
         env:
           GH_TOKEN: ${{ secrets.GALLERY_UPDATES_TOKEN }}
         run: |
