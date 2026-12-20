@@ -6,7 +6,7 @@ name: Build isolated Gallery concept 1
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery-isolated-signing', 'experiment/gallery73-dash-diagnostics', 'experiment/gallery76-rollback73']
+    branches: ['experiment/gallery-isolated-signing', 'experiment/gallery73-dash-diagnostics', 'experiment/gallery76-rollback73', 'experiment/gallery77-filter-performance']
 
 permissions:
   contents: read
@@ -95,6 +95,7 @@ jobs:
       - name: Apply verified Media3 compilation fixes
         run: |
           install -D patches/NativePlayerActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/NativePlayerActivity.java
+          install -D patches/AdBlocker.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/AdBlocker.java
           install -D patches/RuFilmDiagnostics.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/RuFilmDiagnostics.java
           install -D patches/HttpsDiagnosticProbe.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/HttpsDiagnosticProbe.java
           install -D patches/DiagnosticLanTransfer.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/DiagnosticLanTransfer.java
@@ -276,7 +277,7 @@ jobs:
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish verified APK to public Gallery test channel
-        if: github.ref == 'refs/heads/experiment/gallery-isolated-signing' || github.ref == 'refs/heads/experiment/gallery76-rollback73'
+        if: github.ref == 'refs/heads/experiment/gallery-isolated-signing' || github.ref == 'refs/heads/experiment/gallery76-rollback73' || github.ref == 'refs/heads/experiment/gallery77-filter-performance'
         env:
           GH_TOKEN: ${{ secrets.GALLERY_UPDATES_TOKEN }}
         run: |
