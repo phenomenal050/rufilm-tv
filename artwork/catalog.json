@@ -1,0 +1,1448 @@
+{
+  "schema_version": 1,
+  "description": "RuFilmTV TV artwork research index. Review-only; no image files licensed or distributed yet. Never load review_source at runtime.",
+  "updated": "2026-12-23",
+  "minimum_dimensions": {
+    "poster": [
+      720,
+      1080
+    ],
+    "landscape": [
+      1280,
+      720
+    ],
+    "backdrop": [
+      1920,
+      1080
+    ]
+  },
+  "preferred_dimensions": {
+    "poster": [
+      2000,
+      3000
+    ],
+    "landscape": [
+      1920,
+      1080
+    ],
+    "backdrop": [
+      3840,
+      2160
+    ]
+  },
+  "entries": [
+    {
+      "id": "zhit-zdorovo",
+      "title": "Жить здорово!",
+      "channel": "Первый канал",
+      "aliases": [],
+      "match_keys": [
+        "жить здорово"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/zhit-zdorovo-979797",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/zhit-zdorovo/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/zhit-zdorovo-979797",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/zhit-zdorovo/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/zhit-zdorovo/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "vremya-pokazhet",
+      "title": "Время покажет",
+      "channel": "Первый канал",
+      "aliases": [],
+      "match_keys": [
+        "время покажет"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/vremja-pokazhet-1129648",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/vremya-pokazhet/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/vremya-pokazhet/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/vremya-pokazhet/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "bolshaya-igra",
+      "title": "Большая игра",
+      "channel": "Первый канал",
+      "aliases": [],
+      "match_keys": [
+        "большая игра"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate_needs_review",
+          "review_source": "https://media-guide.tv/program/bolshaja-igra-1537039",
+          "observed_dimensions": {
+            "width": 601,
+            "height": 900
+          },
+          "permission": "unverified",
+          "expected_path": "images/bolshaya-igra/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/bolshaja-igra-1537039",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/bolshaya-igra/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/bolshaya-igra/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "chelovek-i-zakon",
+      "title": "Человек и закон",
+      "channel": "Первый канал",
+      "aliases": [],
+      "match_keys": [
+        "человек и закон"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate_needs_review",
+          "review_source": "https://itv.uz/ru/detail/10126/celovek-i-zakon",
+          "observed_dimensions": {
+            "width": 700,
+            "height": 1002
+          },
+          "permission": "unverified",
+          "expected_path": "images/chelovek-i-zakon/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://tv.rambler.ru/moskva/pervyj-kanal/chelovek-i-zakon-s-alekseem-pimanovym-929291-4/",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/chelovek-i-zakon/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/chelovek-i-zakon/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "podkast-lab",
+      "title": "Подкаст.Лаб",
+      "channel": "Первый канал",
+      "aliases": [
+        "Подкаст Лаб"
+      ],
+      "match_keys": [
+        "подкаст лаб",
+        "подкаст лаб"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/podkastlab-2602395",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/podkast-lab/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/podkastlab-2602395",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/podkast-lab/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "candidate_needs_review",
+          "review_source": "https://xn--80aeeqaabljrdbg6a3ahhcl4ay9hsa.xn--p1ai/news/7681",
+          "observed_dimensions": {
+            "width": 6000,
+            "height": 4000
+          },
+          "permission": "unverified",
+          "expected_path": "images/podkast-lab/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "igray-garmon",
+      "title": "Играй, гармонь любимая!",
+      "channel": "Первый канал",
+      "aliases": [
+        "Играй гармонь любимая"
+      ],
+      "match_keys": [
+        "играй гармонь любимая",
+        "играй гармонь любимая"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/igray-garmon/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://static.1tv.ru/uploads/video/material/splash/2023/04/09/789329/huge/789329_huge_95ef70e6d8.jpg",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/igray-garmon/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://kremlinpalace.org/images/events/1613638768.jpg",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/igray-garmon/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "malakhov",
+      "title": "Малахов",
+      "channel": "Россия 1",
+      "aliases": [],
+      "match_keys": [
+        "малахов"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/malahov-2366400",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/malakhov/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/malahov-2366400",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/malakhov/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/malakhov/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "60-minut",
+      "title": "60 минут",
+      "channel": "Россия 1",
+      "aliases": [],
+      "match_keys": [
+        "60 минут"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate_needs_review",
+          "review_source": "https://media-guide.tv/program/60-minut-1298113",
+          "observed_dimensions": {
+            "width": 660,
+            "height": 990
+          },
+          "permission": "unverified",
+          "expected_path": "images/60-minut/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/60-minut-1298113",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/60-minut/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "candidate_needs_review",
+          "review_source": "https://abrakadabra.fun/28036-prjamoj-jefir-zastavka.html",
+          "observed_dimensions": {
+            "width": 2048,
+            "height": 2048
+          },
+          "permission": "unverified",
+          "expected_path": "images/60-minut/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "vesti-20",
+      "title": "Вести в 20:00",
+      "channel": "Россия 1",
+      "aliases": [],
+      "match_keys": [
+        "вести в 20 00"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/vesti-20/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://gtrkpskov.ru/news-feed/vesti-pskov/41683-syuzhet-gtrk-pskov-o-seme-povyshevykh-iz-latvii-pokazali-na-federalnom-kanale-rossiya-1.html",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/vesti-20/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "candidate_needs_review",
+          "review_source": "https://www.behance.net/gallery/25229965/Vesti-2000-design-package/modules/209199471",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1440
+          },
+          "permission": "unverified",
+          "expected_path": "images/vesti-20/backdrop.webp"
+        }
+      },
+      "notes": "Широкий кандидат из материала ГТРК Псков; проверить пригодность постоянной карточки."
+    },
+    {
+      "id": "pesni-ot-vsey-dushi",
+      "title": "Песни от всей души",
+      "channel": "Россия 1",
+      "aliases": [],
+      "match_keys": [
+        "песни от всей души"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/pesni-ot-vsej-dushi-2385943",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/pesni-ot-vsey-dushi/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/pesni-ot-vsej-dushi-2385943",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/pesni-ot-vsey-dushi/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/pesni-ot-vsey-dushi/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "sudba-cheloveka",
+      "title": "Судьба человека",
+      "channel": "Россия 1",
+      "aliases": [
+        "Судьба человека с Борисом Корчевниковым"
+      ],
+      "match_keys": [
+        "судьба человека",
+        "судьба человека с борисом корчевниковым"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/sudba-cheloveka-s-borisom-korchevnikovym-1430849",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/sudba-cheloveka/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/sudba-cheloveka-s-borisom-korchevnikovym-1430849",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/sudba-cheloveka/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/sudba-cheloveka/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "utro-rossii",
+      "title": "Утро России",
+      "channel": "Россия 1",
+      "aliases": [],
+      "match_keys": [
+        "утро россии"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate_needs_review",
+          "review_source": "https://media-guide.tv/program/utro-rossii-996518",
+          "observed_dimensions": {
+            "width": 660,
+            "height": 990
+          },
+          "permission": "unverified",
+          "expected_path": "images/utro-rossii/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/utro-rossii-996518",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/utro-rossii/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/utro-rossii/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "dnk",
+      "title": "ДНК",
+      "channel": "НТВ",
+      "aliases": [],
+      "match_keys": [
+        "днк"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/dnk-1490487",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/dnk/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/dnk-1490487",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/dnk/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/dnk/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "za-granyu",
+      "title": "За гранью",
+      "channel": "НТВ",
+      "aliases": [],
+      "match_keys": [
+        "за гранью"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/za-granju-2208139",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/za-granyu/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/za-granju-2208139",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/za-granyu/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/za-granyu/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "mesto-vstrechi",
+      "title": "Место встречи",
+      "channel": "НТВ",
+      "aliases": [],
+      "match_keys": [
+        "место встречи"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate_needs_review",
+          "review_source": "https://peredacha-tv.ru/peredacha/43/vipusk/16589",
+          "observed_dimensions": {
+            "width": 630,
+            "height": 880
+          },
+          "permission": "unverified",
+          "expected_path": "images/mesto-vstrechi/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://tv.rambler.ru/moskva/ntv/mesto-vstrechi-1240647-8572/",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/mesto-vstrechi/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://e3.365dm.com/18/12/2048x1152/skynews-russia-propaganda_4520597.jpg",
+          "observed_dimensions": {
+            "width": 2048,
+            "height": 1152
+          },
+          "permission": "unverified",
+          "expected_path": "images/mesto-vstrechi/backdrop.webp"
+        }
+      },
+      "notes": "Фоновый кадр архивный; проверить актуальность."
+    },
+    {
+      "id": "chp",
+      "title": "Чрезвычайное происшествие",
+      "channel": "НТВ",
+      "aliases": [
+        "ЧП",
+        "ЧП Чрезвычайное происшествие"
+      ],
+      "match_keys": [
+        "чрезвычайное происшествие",
+        "чп",
+        "чп чрезвычайное происшествие"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/chp/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/chp/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/chp/backdrop.webp"
+        }
+      },
+      "notes": "Не использовать найденный ранее Обзор. Чрезвычайное происшествие без проверки совпадения."
+    },
+    {
+      "id": "novye-russkie-sensatsii",
+      "title": "Новые русские сенсации",
+      "channel": "НТВ",
+      "aliases": [],
+      "match_keys": [
+        "новые русские сенсации"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/novye-russkie-sensatsii/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://resizer.mail.ru/p/7ba6c0b6-a838-56e0-bb59-908fa4b593cf/dpr%3A169/AQAC_c6Ffr5-z639T0SzQYglIGr4iz9QQG5PT4G__BaOmqYeh_UhuYn23qiERx52nYTUm4t6wPIk68EMCbQd3oZOQLw.jpg",
+          "observed_dimensions": {
+            "width": 1595,
+            "height": 897
+          },
+          "permission": "unverified",
+          "expected_path": "images/novye-russkie-sensatsii/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/novye-russkie-sensatsii/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "tsentralnoe-tv",
+      "title": "Центральное телевидение",
+      "channel": "НТВ",
+      "aliases": [],
+      "match_keys": [
+        "центральное телевидение"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/tsentralnoe-televidenie-924266",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/tsentralnoe-tv/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/tsentralnoe-televidenie-924266",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/tsentralnoe-tv/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/tsentralnoe-tv/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "nashpotrebnadzor",
+      "title": "НашПотребНадзор",
+      "channel": "НТВ",
+      "aliases": [
+        "Наш Потреб Надзор"
+      ],
+      "match_keys": [
+        "нашпотребнадзор",
+        "наш потреб надзор"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/nashpotrebnadzor-1216564",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/nashpotrebnadzor/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/nashpotrebnadzor-1216564",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/nashpotrebnadzor/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "candidate_needs_review",
+          "review_source": "https://n1s1.hsmedia.ru/ea/b8/d5/eab8d592c54fb6cc13a28e9fbd3be557/5000x3333_0xvXrKxXgi_7630366500266623267.jpg",
+          "observed_dimensions": {
+            "width": 5000,
+            "height": 3333
+          },
+          "permission": "unverified",
+          "expected_path": "images/nashpotrebnadzor/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "pervaya-peredacha",
+      "title": "Первая передача",
+      "channel": "НТВ",
+      "aliases": [],
+      "match_keys": [
+        "первая передача"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/pervaja-peredacha-1002725",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/pervaya-peredacha/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/pervaja-peredacha-1002725",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/pervaya-peredacha/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/pervaya-peredacha/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "odnazhdy",
+      "title": "Однажды…",
+      "channel": "НТВ",
+      "aliases": [
+        "Однажды",
+        "Однажды..."
+      ],
+      "match_keys": [
+        "однажды",
+        "однажды",
+        "однажды"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/odnazhdy-1298146",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/odnazhdy/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/odnazhdy-1298146",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/odnazhdy/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/odnazhdy/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "tayny-chapman",
+      "title": "Тайны Чапман",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "тайны чапман"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/tajny-chapman-1210572",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/tayny-chapman/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/tajny-chapman-1210572",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/tayny-chapman/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/tayny-chapman/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "shok-gipotezy",
+      "title": "Самые шокирующие гипотезы",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "самые шокирующие гипотезы"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/samye-shokipujuschie-gipotezy-1182617",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/shok-gipotezy/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/samye-shokipujuschie-gipotezy-1182617",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/shok-gipotezy/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/shok-gipotezy/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "neveroyatno-istorii",
+      "title": "Невероятно интересные истории",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "невероятно интересные истории"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/neverojatno-interesnye-istorii-1603216",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/neveroyatno-istorii/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/neverojatno-interesnye-istorii-1603216",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/neveroyatno-istorii/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/neveroyatno-istorii/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "zagadki-chelovechestva",
+      "title": "Загадки человечества",
+      "channel": "РЕН ТВ",
+      "aliases": [
+        "Загадки человечества с Олегом Шишкиным"
+      ],
+      "match_keys": [
+        "загадки человечества",
+        "загадки человечества с олегом шишкиным"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/zagadki-chelovechestva-s-olegom-shishkinym-1399807",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/zagadki-chelovechestva/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/zagadki-chelovechestva-s-olegom-shishkinym-1399807",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/zagadki-chelovechestva/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/zagadki-chelovechestva/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "kak-ustroen-mir",
+      "title": "Как устроен мир",
+      "channel": "РЕН ТВ",
+      "aliases": [
+        "Как устроен мир с Тимофеем Баженовым"
+      ],
+      "match_keys": [
+        "как устроен мир",
+        "как устроен мир с тимофеем баженовым"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/kak-ustroen-mir-s-timofeem-bazhenovym-1574228",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/kak-ustroen-mir/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/kak-ustroen-mir-s-timofeem-bazhenovym-1574228",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/kak-ustroen-mir/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/kak-ustroen-mir/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "zasekrechennye-spiski",
+      "title": "Засекреченные списки",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "засекреченные списки"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/zacekrechennye-spiski-1360183",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/zasekrechennye-spiski/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/zacekrechennye-spiski-1360183",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/zasekrechennye-spiski/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/zasekrechennye-spiski/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "glavnye-tayny",
+      "title": "Главные тайны мира",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "главные тайны мира"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/glavnye-tayny/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/glavnye-tayny/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/glavnye-tayny/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "dokumentalny-spetsproekt",
+      "title": "Документальный спецпроект",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "документальный спецпроект"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/dokumentalnyj-spetsproekt-1032014",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/dokumentalny-spetsproekt/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/dokumentalnyj-spetsproekt-1032014",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/dokumentalny-spetsproekt/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/dokumentalny-spetsproekt/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "bezumnye-fakty",
+      "title": "Безумные факты",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "безумные факты"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/bezumnye-fakty-3023994",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/bezumnye-fakty/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/bezumnye-fakty-3023994",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/bezumnye-fakty/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/bezumnye-fakty/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "samaya-poleznaya",
+      "title": "Самая полезная программа",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "самая полезная программа"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/samaja-poleznaja-programma-1188198",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/samaya-poleznaya/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/samaja-poleznaja-programma-1188198",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/samaya-poleznaya/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/samaya-poleznaya/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "mintrans",
+      "title": "Минтранс",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "минтранс"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/mintrans-1244667",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/mintrans/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/mintrans-1244667",
+          "observed_dimensions": {
+            "width": 1440,
+            "height": 810
+          },
+          "permission": "unverified",
+          "expected_path": "images/mintrans/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/mintrans/backdrop.webp"
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "112",
+      "title": "Инфопрограмма 112",
+      "channel": "РЕН ТВ",
+      "aliases": [
+        "Экстренный вызов 112",
+        "Информационная программа 112"
+      ],
+      "match_keys": [
+        "инфопрограмма 112",
+        "экстренный вызов 112",
+        "информационная программа 112"
+      ],
+      "artwork": {
+        "poster": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/ekstrennyj-vyzov-112-1022877",
+          "observed_dimensions": {
+            "width": 720,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/112/poster.webp"
+        },
+        "landscape": {
+          "asset": null,
+          "status": "candidate",
+          "review_source": "https://media-guide.tv/program/ekstrennyj-vyzov-112-1022877",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "permission": "unverified",
+          "expected_path": "images/112/landscape.webp"
+        },
+        "backdrop": {
+          "asset": null,
+          "status": "missing",
+          "review_source": null,
+          "observed_dimensions": null,
+          "permission": "unverified",
+          "expected_path": "images/112/backdrop.webp"
+        }
+      },
+      "notes": "Название проверено на странице Экстренный вызов 112; подтвердить соответствие выпусков."
+    }
+  ]
+}
