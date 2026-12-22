@@ -277,7 +277,7 @@ jobs:
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish verified APK to public Gallery test channel
-        if: github.ref == 'refs/heads/experiment/gallery-isolated-signing' || github.ref == 'refs/heads/experiment/gallery76-rollback73' || github.ref == 'refs/heads/experiment/gallery78-rollback76'
+        if: github.ref == 'refs/heads/experiment/gallery-isolated-signing' || github.ref == 'refs/heads/experiment/gallery76-rollback73' || github.ref == 'refs/heads/experiment/gallery78-rollback76' || github.ref == 'refs/heads/experiment/gallery79-mail-public'
         env:
           GH_TOKEN: ${{ secrets.GALLERY_UPDATES_TOKEN }}
         run: |
@@ -292,6 +292,7 @@ jobs:
           fi
           REPO="phenomenal050/rufilm-tv-updates"
           TAG="gallery-test"
+          if [[ "$GITHUB_REF_NAME" == "experiment/gallery79-mail-public" ]]; then TAG="gallery79-mail-test"; fi
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           NAME="RuFilmTV-Gallery-$APP_VERSION_NAME.apk"
           test "${APP_VERSION_NAME##*.}" = "$APP_VERSION_CODE"
