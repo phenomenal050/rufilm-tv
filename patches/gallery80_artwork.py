@@ -1,0 +1,79 @@
+"""Apply Gallery.80 personal artwork after the existing Gallery.79 pipeline."""
+from pathlib import Path
+import hashlib,json,re,shutil,sys,unicodedata
+
+p=Path(sys.argv[1])
+s=p.read_text(encoding="utf-8")
+def once(a,b):
+    global s
+    if s.count(a)!=1: raise ValueError(f"Artwork anchor {s.count(a)}: {a[:140]}")
+    s=s.replace(a,b,1)
+
+once("    private CoverResult resolveCover(MazeQuery q,boolean tall,int scene){",
+     Path(__file__).with_name("gallery80_artwork.java.inc").read_text(encoding="utf-8")+"\n"
+     "    private CoverResult resolveCover(MazeQuery q,boolean tall,int scene){\n"
+     "        Bitmap local=personalArtwork(q,tall?\"poster\":\"landscape\",scene);\n"
+     "        if(local!=null)return new CoverResult(local,COVER_PACK);")
+once("COVER_PACK,COVER_MAZE,COVER_TMDB,COVER_BD,COVER_KU,COVER_PK",
+     "COVER_PACK,COVER_TMDB,COVER_MAZE,COVER_BD,COVER_KU,COVER_PK")
+once("        setCinemaBackdrop(image,false,false);", 
+     "        Bitmap personal=personalBackdrop(previewPath);\n"
+     "        setCinemaBackdrop(personal!=null?personal:image,false,false);")
+once("        setCinemaBackdrop(image,true,false);",
+     "        Bitmap personal=galleryDetailPoster==null?null:personalBackdrop(String.valueOf(galleryDetailPoster.getTag()));\n"
+     "        setCinemaBackdrop(personal!=null?personal:image,true,false);")
+once("                if(vertical||journal)requestPreviewWide(title,url,meta);",
+     "                requestPersonalBackdrop(title,url,meta,null);\n"
+     "                if(vertical||journal)requestPreviewWide(title,url,meta);")
+once("private void previewClassic(ImageView image,String url){",
+     "private void previewClassic(ImageView image,String url,String title,String meta){")
+once("            chosenPoster=image;previewPath=coverPath(url);wideWanted=previewPath;\n            showBackdrop(image);",
+     "            chosenPoster=image;previewPath=coverPath(url);wideWanted=previewPath;\n"
+     "            showBackdrop(image);\n            requestPersonalBackdrop(title,url,meta,null);")
+once("if(focused)previewClassic(poster,target);","if(focused)previewClassic(poster,target,title,meta);")
+once("        detailWide=sceneWide(detailPath);",
+     "        detailWide=sceneWide(detailPath);\n"
+     "        requestPersonalBackdrop(title,detailPath,meta,scroll);")
+once("if(!detailPath.equals(previewPath))setCinemaBackdrop(detailWide,true,false);",
+     "if(!detailPath.equals(previewPath)){\n"
+     "            Bitmap personal=personalBackdrop(detailPath);\n"
+     "            setCinemaBackdrop(personal!=null?personal:detailWide,true,false);\n        }")
+once("verticalTargets.clear();sceneCovers.clear();sceneWides.clear();",
+     "verticalTargets.clear();sceneCovers.clear();sceneWides.clear();personalBackdrops.clear();")
+once("        packPool.shutdownNow();","        packPool.shutdownNow();\n        personalArtPool.shutdownNow();")
+once("Восемь передач уже в приложении. Каталог обновляется при запуске раз в 6 часов.",
+     "41 передача с тремя локальными изображениями уже в приложении. Дополнительный каталог обновляется раз в 6 часов.")
+s=s.replace("Сначала проверяем RuFilm Posters для ТВ и TVmaze для передач и сериалов. Затем TMDB, KinoBD, Кинопоиск Unofficial и ПоискКино.",
+    "Сначала локальные изображения RuFilm Posters, затем TMDB, TVmaze, KinoBD, Кинопоиск Unofficial и ПоискКино.")
+p.write_text(s,encoding="utf-8")
+
+if len(sys.argv)>2:
+    source=Path(sys.argv[2])
+    assets=Path(sys.argv[3])/"personal-artwork"
+    index={}
+    catalog=json.loads((source/"catalog.json").read_text())
+    assert catalog["schema_version"]==2 and len(catalog["entries"])==41
+    def normalize(x):
+        x=unicodedata.normalize("NFKC",x).lower().replace("ё","е")
+        return " ".join("".join(c if c.isalpha() or c.isdecimal() else " " for c in x).split())
+    counts=0
+    for row in catalog["entries"]:
+        id=row["id"]
+        assert re.fullmatch("[a-z0-9-]{1,80}",id)
+        for alias in [row["title"],*row["aliases"]]:
+            key=normalize(alias)
+            assert key and index.get(key,id)==id,(key,id)
+            index[key]=id
+        for role in ("poster","landscape","backdrop"):
+            info=row["artwork"][role]
+            relative=f"images/{id}/{role}.webp"
+            assert info["asset"]==relative
+            src=source/relative
+            assert hashlib.sha256(src.read_bytes()).hexdigest()==info["sha256"],relative
+            dest=assets/relative
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(src,dest)
+            counts+=1
+    assert counts==123
+    (assets/"index.json").write_text(json.dumps(index,ensure_ascii=False),encoding="utf-8")
+    print(f"Gallery.80 Artwork verified: {counts} images, {len(index)} title keys")

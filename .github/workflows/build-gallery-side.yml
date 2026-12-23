@@ -1,4 +1,4 @@
-name: Build isolated Gallery concept 1
+name: Build Gallery 80 personal artwork
 # Re-run validation after native TV Java escape fix.
 # Native serial routing build trigger
 # Isolated test package; dedicated Gallery signing only.
@@ -6,10 +6,10 @@ name: Build isolated Gallery concept 1
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery-isolated-signing', 'experiment/gallery73-dash-diagnostics', 'experiment/gallery76-rollback73', 'experiment/gallery78-rollback76', 'experiment/gallery79-mail-public']
+    branches: ['experiment/gallery80-artwork-private']
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -217,6 +217,11 @@ jobs:
           python3 patches/gallery_original_player.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_theme.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery79_mail.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/gallery80_artwork.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java artwork rufilm-tv-2.9/app/src/main/assets
+          install -D patches/GalleryArtworkNames.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/GalleryArtworkNames.java
+          mkdir -p "$RUNNER_TEMP/artwork-tests"
+          javac -d "$RUNNER_TEMP/artwork-tests" patches/GalleryArtworkNames.java patches/GalleryArtworkNamesTest.java
+          java -cp "$RUNNER_TEMP/artwork-tests" tv.rufilm.app.GalleryArtworkNamesTest
           cp rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Check public TVmaze artwork availability
         continue-on-error: true
@@ -266,6 +271,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.gallery.test' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); assert all("lib/"+abi+"/libopusV2JNI.so" in names for abi in ("armeabi-v7a","arm64-v8a","x86","x86_64")), "Missing Opus decoder ABI"' "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); files=[n for n in z.namelist() if n.startswith("assets/personal-artwork/images/") and n.endswith(".webp")]; assert len(files)==123; assert "assets/personal-artwork/index.json" in z.namelist()' "$APK"
           sha256sum "$APK"
       - name: Archive optional APK copy in Actions
         id: apk_copy
@@ -276,37 +282,26 @@ jobs:
           name: ${{ env.APK_ARTIFACT_NAME }}
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-      - name: Publish verified APK to public Gallery test channel
-        if: github.ref == 'refs/heads/experiment/gallery-isolated-signing' || github.ref == 'refs/heads/experiment/gallery76-rollback73' || github.ref == 'refs/heads/experiment/gallery78-rollback76' || github.ref == 'refs/heads/experiment/gallery79-mail-public'
+      - name: Publish APK only in the private source repository
+        if: github.ref == 'refs/heads/experiment/gallery80-artwork-private'
         env:
-          GH_TOKEN: ${{ secrets.GALLERY_UPDATES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [[ -z "$GH_TOKEN" ]]; then
-            if [[ "${{ steps.apk_copy.outcome }}" != "success" ]]; then
-              echo "::error::Neither the Gallery channel nor the APK archive is available."
-              exit 1
-            fi
-            echo "::warning::GALLERY_UPDATES_TOKEN missing. APK artifact is available; public publication skipped."
-            exit 0
-          fi
-          REPO="phenomenal050/rufilm-tv-updates"
-          TAG="gallery-test"
-          if [[ "$GITHUB_REF_NAME" == "experiment/gallery79-mail-public" ]]; then TAG="gallery79-mail-test"; fi
+          REPO="$GITHUB_REPOSITORY"
+          test "$(gh api "repos/$REPO" --jq .private)" = true
+          TAG="gallery80-artwork-private"
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           NAME="RuFilmTV-Gallery-$APP_VERSION_NAME.apk"
-          test "${APP_VERSION_NAME##*.}" = "$APP_VERSION_CODE"
           cp "$APK" "$RUNNER_TEMP/$NAME"
           DIGEST="sha256:$(sha256sum "$APK" | cut -d' ' -f1)"
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$REPO" --target main --prerelease --title "RuFilmTV Gallery — тестовые сборки" --notes "Тестовые сборки Gallery. Установка только после проверки подписи."
+            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease --title "Gallery 80 — personal artwork" --notes "Private personal artwork test. 41 shows, 123 images; not distributed via the public updater."
           fi
-          test "$(gh release view "$TAG" --repo "$REPO" --json isPrerelease --jq .isPrerelease)" = true
-          test "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)" = false
           EXISTING="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')"
-          if [[ -n "$EXISTING" ]]; then
-            test "$EXISTING" = "$DIGEST"
-          else
+          if [[ -z "$EXISTING" ]]; then
             gh release upload "$TAG" "$RUNNER_TEMP/$NAME" --repo "$REPO"
+          else
+            test "$EXISTING" = "$DIGEST"
           fi
           test "$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')" = "$DIGEST"
