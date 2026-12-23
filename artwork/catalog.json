@@ -1,7 +1,7 @@
 {
-  "schema_version": 1,
-  "description": "RuFilmTV TV artwork research index. Review-only; no image files licensed or distributed yet. Never load review_source at runtime.",
-  "updated": "2026-12-23",
+  "schema_version": 2,
+  "description": "Private RuFilmTV TV artwork catalog: user-supplied archive, optimized without stretching; provenance/rights not independently verified. Do not publish publicly without authorization.",
+  "updated": "2026-12-24",
   "minimum_dimensions": {
     "poster": [
       720,
@@ -41,34 +41,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/zhit-zdorovo-979797",
+          "asset": "images/zhit-zdorovo/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Жить здорово!/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 640,
+            "height": 960
           },
-          "permission": "unverified",
-          "expected_path": "images/zhit-zdorovo/poster.webp"
+          "original_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "bytes": 41542,
+          "sha256": "accffec47d454a193934979d8430ad1f79f50cef9c5d9d965132f1e772e686d9",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://media-guide.tv/program/zhit-zdorovo-979797"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/zhit-zdorovo-979797",
+          "asset": "images/zhit-zdorovo/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Жить здорово!/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
-            "height": 1080
+            "height": 768
           },
-          "permission": "unverified",
-          "expected_path": "images/zhit-zdorovo/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 768
+          },
+          "bytes": 90112,
+          "sha256": "bf82575866dd9eb869d3c2e064f1116d855412e8c722a06c7656c52a85171a36",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/zhit-zdorovo-979797"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/zhit-zdorovo/backdrop.webp"
+          "asset": "images/zhit-zdorovo/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Жить здорово!/backdrop.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1910,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1910,
+            "height": 1080
+          },
+          "bytes": 38930,
+          "sha256": "31e0ea9842140283016caad92d95720dc91fcae7c83af8e34c04358d361b8cf0",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -83,31 +116,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/vremja-pokazhet-1129648",
+          "asset": "images/vremya-pokazhet/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Время покажет/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 640,
+            "height": 960
           },
-          "permission": "unverified",
-          "expected_path": "images/vremya-pokazhet/poster.webp"
+          "original_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "bytes": 21014,
+          "sha256": "2c84eb8dcb697bdd6e3c55ddc2cadd40ec7784343800e4bcb2bed8d0f32ecbe3",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://media-guide.tv/program/vremja-pokazhet-1129648"
         },
         "landscape": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/vremya-pokazhet/landscape.webp"
+          "asset": "images/vremya-pokazhet/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Время покажет/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1024,
+            "height": 575
+          },
+          "original_dimensions": {
+            "width": 1024,
+            "height": 575
+          },
+          "bytes": 65020,
+          "sha256": "2a4b3735cbbe83189af44eafe475dab578f5ed8d96336d6cac2aa46119625bc0",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/vremya-pokazhet/backdrop.webp"
+          "asset": "images/vremya-pokazhet/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Время покажет/backdrop.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 55240,
+          "sha256": "45fbdd02354354b7c429a2c43250b9e995cb40a61397e2ce685fe79d0a282cc1",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -122,34 +191,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate_needs_review",
-          "review_source": "https://media-guide.tv/program/bolshaja-igra-1537039",
+          "asset": "images/bolshaya-igra/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Большая игра/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 601,
-            "height": 900
+            "width": 640,
+            "height": 958
           },
-          "permission": "unverified",
-          "expected_path": "images/bolshaya-igra/poster.webp"
+          "original_dimensions": {
+            "width": 640,
+            "height": 958
+          },
+          "bytes": 10660,
+          "sha256": "7c316d3d42b747267415f901d5d481afa5f86cf3f834109394d34e1806168832",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://media-guide.tv/program/bolshaja-igra-1537039"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/bolshaja-igra-1537039",
+          "asset": "images/bolshaya-igra/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Большая игра/landscape.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 1920,
-            "height": 1080
+            "width": 1024,
+            "height": 575
           },
-          "permission": "unverified",
-          "expected_path": "images/bolshaya-igra/landscape.webp"
+          "original_dimensions": {
+            "width": 1024,
+            "height": 575
+          },
+          "bytes": 76902,
+          "sha256": "e22f31915e6d703ce4c59ae25b79897dfe3fd265617fa87c9065e3607e2a6d39",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://media-guide.tv/program/bolshaja-igra-1537039"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/bolshaya-igra/backdrop.webp"
+          "asset": "images/bolshaya-igra/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Большая игра/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "original_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "bytes": 71884,
+          "sha256": "ba3cde0ab1609c0dceff9742326de78ffe2bd3a7f42816b80cdd5152a7259995",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -164,34 +266,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate_needs_review",
-          "review_source": "https://itv.uz/ru/detail/10126/celovek-i-zakon",
+          "asset": "images/chelovek-i-zakon/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Человек и закон/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 700,
-            "height": 1002
+            "width": 640,
+            "height": 960
           },
-          "permission": "unverified",
-          "expected_path": "images/chelovek-i-zakon/poster.webp"
+          "original_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "bytes": 7544,
+          "sha256": "435b88c73749b0f8c65a84d0dd5d773400af7f2e83d07d4bd8c8c8c359f53b99",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://itv.uz/ru/detail/10126/celovek-i-zakon"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://tv.rambler.ru/moskva/pervyj-kanal/chelovek-i-zakon-s-alekseem-pimanovym-929291-4/",
+          "asset": "images/chelovek-i-zakon/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Человек и закон/landscape.png",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1400,
+            "height": 788
+          },
+          "original_dimensions": {
+            "width": 1400,
+            "height": 788
+          },
+          "bytes": 176510,
+          "sha256": "f1c0316e9ce286141e5744edbf3906d2df4571d45a2e0bdcd183940a3800e513",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://tv.rambler.ru/moskva/pervyj-kanal/chelovek-i-zakon-s-alekseem-pimanovym-929291-4/"
+        },
+        "backdrop": {
+          "asset": "images/chelovek-i-zakon/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Человек и закон/backdrop.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/chelovek-i-zakon/landscape.webp"
-        },
-        "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/chelovek-i-zakon/backdrop.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 12440,
+          "sha256": "4cf334dfddda8edff4460bf9d12e6edda91b2058941b2a0a7eb120f41cddd0a5",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -204,42 +339,71 @@
         "Подкаст Лаб"
       ],
       "match_keys": [
-        "подкаст лаб",
         "подкаст лаб"
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/podkastlab-2602395",
+          "asset": "images/podkast-lab/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Подкаст.Лаб/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1280,
+            "height": 1280
           },
-          "permission": "unverified",
-          "expected_path": "images/podkast-lab/poster.webp"
+          "original_dimensions": {
+            "width": 1280,
+            "height": 1280
+          },
+          "bytes": 25464,
+          "sha256": "48650944e54f6f758fa1e981504e2e794cdcfe2911fb0754b560124091ed64ff",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/podkastlab-2602395"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/podkastlab-2602395",
+          "asset": "images/podkast-lab/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Подкаст.Лаб/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/podkast-lab/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 82114,
+          "sha256": "1acf60bb8cda17baf306e6522a92254f514d85239559a6ee5e145a0675e4cbb5",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/podkastlab-2602395"
         },
         "backdrop": {
-          "asset": null,
-          "status": "candidate_needs_review",
-          "review_source": "https://xn--80aeeqaabljrdbg6a3ahhcl4ay9hsa.xn--p1ai/news/7681",
+          "asset": "images/podkast-lab/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Подкаст.Лаб/backdrop.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 6000,
-            "height": 4000
+            "width": 1910,
+            "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/podkast-lab/backdrop.webp"
+          "original_dimensions": {
+            "width": 1910,
+            "height": 1080
+          },
+          "bytes": 70812,
+          "sha256": "711fbede9540f8bcc2ccc705ad6cb23ae95fbf9787dccc259e60b5745f57f9ff",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://xn--80aeeqaabljrdbg6a3ahhcl4ay9hsa.xn--p1ai/news/7681"
         }
       },
       "notes": null
@@ -252,39 +416,71 @@
         "Играй гармонь любимая"
       ],
       "match_keys": [
-        "играй гармонь любимая",
         "играй гармонь любимая"
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/igray-garmon/poster.webp"
+          "asset": "images/igray-garmon/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Играй, гармонь любимая!/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "original_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "bytes": 91778,
+          "sha256": "903458e35c6c0c78350b5955ca6f2d5781c97df5cd211ca4a40dfc78802a2427",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://static.1tv.ru/uploads/video/material/splash/2023/04/09/789329/huge/789329_huge_95ef70e6d8.jpg",
+          "asset": "images/igray-garmon/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Играй, гармонь любимая!/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 1920,
-            "height": 1080
+            "width": 1818,
+            "height": 606
           },
-          "permission": "unverified",
-          "expected_path": "images/igray-garmon/landscape.webp"
+          "original_dimensions": {
+            "width": 1818,
+            "height": 606
+          },
+          "bytes": 57070,
+          "sha256": "64a90dfabb15e1139c320afa3191f5218c412faf98450921a2750e46f09d9f43",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://static.1tv.ru/uploads/video/material/splash/2023/04/09/789329/huge/789329_huge_95ef70e6d8.jpg"
         },
         "backdrop": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://kremlinpalace.org/images/events/1613638768.jpg",
+          "asset": "images/igray-garmon/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Играй, гармонь любимая!/backdrop.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/igray-garmon/backdrop.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 228594,
+          "sha256": "846fd249002c80214c92a6ca948fc34332083cbace1bd3422fd8d5b500a929cc",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://kremlinpalace.org/images/events/1613638768.jpg"
         }
       },
       "notes": null
@@ -299,34 +495,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/malahov-2366400",
+          "asset": "images/malakhov/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Малахов/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 2048,
+            "height": 2048
           },
-          "permission": "unverified",
-          "expected_path": "images/malakhov/poster.webp"
+          "original_dimensions": {
+            "width": 2048,
+            "height": 2048
+          },
+          "bytes": 379802,
+          "sha256": "87b48713ed4f019bc6df889738a72c5bdb0e867059d55915cb733aa98b26f0bd",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/malahov-2366400"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/malahov-2366400",
+          "asset": "images/malakhov/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Малахов/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/malakhov/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 315130,
+          "sha256": "98cedd2e7da109802d29d96a9fd4ea6f72162848a6807c5658d707b01b0cbf1b",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/malahov-2366400"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/malakhov/backdrop.webp"
+          "asset": "images/malakhov/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Малахов/backdrop.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 159442,
+          "sha256": "bd8a2949632bfc27de9630b1089bef52f77a88a6fb4b8380fafea24ae60a3e9b",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -341,37 +570,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate_needs_review",
-          "review_source": "https://media-guide.tv/program/60-minut-1298113",
+          "asset": "images/60-minut/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/60 минут/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 660,
-            "height": 990
+            "width": 640,
+            "height": 960
           },
-          "permission": "unverified",
-          "expected_path": "images/60-minut/poster.webp"
+          "original_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "bytes": 68748,
+          "sha256": "a9daffe99a3383a3db551a8a0f31062239006d684acde20768c33fbafa2008ed",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://media-guide.tv/program/60-minut-1298113"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/60-minut-1298113",
+          "asset": "images/60-minut/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/60 минут/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "original_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "bytes": 62294,
+          "sha256": "ea5a0467a1963fa942468296f13eeeb56e8ecea9c113ac28a6dc7f44a9424c32",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/60-minut-1298113"
+        },
+        "backdrop": {
+          "asset": "images/60-minut/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/60 минут/backdrop.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/60-minut/landscape.webp"
-        },
-        "backdrop": {
-          "asset": null,
-          "status": "candidate_needs_review",
-          "review_source": "https://abrakadabra.fun/28036-prjamoj-jefir-zastavka.html",
-          "observed_dimensions": {
-            "width": 2048,
-            "height": 2048
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/60-minut/backdrop.webp"
+          "bytes": 118490,
+          "sha256": "4c07483dbd8aa32d60a5fed4b03893480cd67d3a3b35518503e4dbce2c27609c",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://abrakadabra.fun/28036-prjamoj-jefir-zastavka.html"
         }
       },
       "notes": null
@@ -380,40 +639,75 @@
       "id": "vesti-20",
       "title": "Вести в 20:00",
       "channel": "Россия 1",
-      "aliases": [],
+      "aliases": [
+        "Вести в 20 00"
+      ],
       "match_keys": [
         "вести в 20 00"
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/vesti-20/poster.webp"
+          "asset": "images/vesti-20/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Вести в 20 00/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1200,
+            "height": 1698
+          },
+          "original_dimensions": {
+            "width": 1200,
+            "height": 1698
+          },
+          "bytes": 279418,
+          "sha256": "2bdf04d2661be742c64f54212f95708b646ecb7ad207891ed3d81f5a74e7472a",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://gtrkpskov.ru/news-feed/vesti-pskov/41683-syuzhet-gtrk-pskov-o-seme-povyshevykh-iz-latvii-pokazali-na-federalnom-kanale-rossiya-1.html",
+          "asset": "images/vesti-20/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Вести в 20 00/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "original_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "bytes": 42116,
+          "sha256": "9e2a07c88f4007e3f8a11d50445c43ab950b2049cd45b1459cfb88603e8206cb",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://gtrkpskov.ru/news-feed/vesti-pskov/41683-syuzhet-gtrk-pskov-o-seme-povyshevykh-iz-latvii-pokazali-na-federalnom-kanale-rossiya-1.html"
+        },
+        "backdrop": {
+          "asset": "images/vesti-20/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Вести в 20 00/backdrop.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/vesti-20/landscape.webp"
-        },
-        "backdrop": {
-          "asset": null,
-          "status": "candidate_needs_review",
-          "review_source": "https://www.behance.net/gallery/25229965/Vesti-2000-design-package/modules/209199471",
-          "observed_dimensions": {
+          "original_dimensions": {
             "width": 1920,
-            "height": 1440
+            "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/vesti-20/backdrop.webp"
+          "bytes": 30550,
+          "sha256": "79c6ce932f2902504bd26c59f10752b4911762e1e8c570e75dd7c4b75abb5110",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://www.behance.net/gallery/25229965/Vesti-2000-design-package/modules/209199471"
         }
       },
       "notes": "Широкий кандидат из материала ГТРК Псков; проверить пригодность постоянной карточки."
@@ -428,34 +722,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/pesni-ot-vsej-dushi-2385943",
+          "asset": "images/pesni-ot-vsey-dushi/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Песни от всей души/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 740,
+            "height": 1100
           },
-          "permission": "unverified",
-          "expected_path": "images/pesni-ot-vsey-dushi/poster.webp"
+          "original_dimensions": {
+            "width": 740,
+            "height": 1100
+          },
+          "bytes": 91456,
+          "sha256": "efb28a92fa960fb12ad0ff7607f2dd23ff66d966d25582f0dccf93a739bae237",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/pesni-ot-vsej-dushi-2385943"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/pesni-ot-vsej-dushi-2385943",
+          "asset": "images/pesni-ot-vsey-dushi/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Песни от всей души/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "original_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "bytes": 212070,
+          "sha256": "c58ea0e1560442a530a9d1e143118a752e2f9c2e267a2e6bb3c230cad35317f0",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/pesni-ot-vsej-dushi-2385943"
+        },
+        "backdrop": {
+          "asset": "images/pesni-ot-vsey-dushi/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Песни от всей души/backdrop.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/pesni-ot-vsey-dushi/landscape.webp"
-        },
-        "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/pesni-ot-vsey-dushi/backdrop.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 151686,
+          "sha256": "9ab0e931ce5d04fe5cbc0e4c3524ab07d78552912bcb8b67a09ae796d0d065ff",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -473,34 +800,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/sudba-cheloveka-s-borisom-korchevnikovym-1430849",
+          "asset": "images/sudba-cheloveka/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Судьба человека/poster.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1553,
+            "height": 2430
           },
-          "permission": "unverified",
-          "expected_path": "images/sudba-cheloveka/poster.webp"
+          "original_dimensions": {
+            "width": 1553,
+            "height": 2430
+          },
+          "bytes": 588990,
+          "sha256": "4f1ce90cdefd8b7f98b80a7521f8b93fc1cc5007dcac84b8255e794d4d5ec821",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/sudba-cheloveka-s-borisom-korchevnikovym-1430849"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/sudba-cheloveka-s-borisom-korchevnikovym-1430849",
+          "asset": "images/sudba-cheloveka/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Судьба человека/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
-            "height": 1080
+            "height": 768
           },
-          "permission": "unverified",
-          "expected_path": "images/sudba-cheloveka/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 768
+          },
+          "bytes": 93534,
+          "sha256": "33b1c727694c9b0084d90666b285f9bea682525d58f895d051c5b6d8a897511d",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/sudba-cheloveka-s-borisom-korchevnikovym-1430849"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/sudba-cheloveka/backdrop.webp"
+          "asset": "images/sudba-cheloveka/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Судьба человека/backdrop.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 3000,
+            "height": 1688
+          },
+          "original_dimensions": {
+            "width": 3000,
+            "height": 1688
+          },
+          "bytes": 515412,
+          "sha256": "9bef624abf7226f7bd63a1ec3193165163e5133b9acd5dccd1c44d0c41cade89",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -515,34 +875,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate_needs_review",
-          "review_source": "https://media-guide.tv/program/utro-rossii-996518",
+          "asset": "images/utro-rossii/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Утро России/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 660,
-            "height": 990
+            "width": 640,
+            "height": 960
           },
-          "permission": "unverified",
-          "expected_path": "images/utro-rossii/poster.webp"
+          "original_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "bytes": 42100,
+          "sha256": "dec4fac08fa9e72f62fe48135dfc78283601618a53a69aafcb7b5ce7b3e10091",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://media-guide.tv/program/utro-rossii-996518"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/utro-rossii-996518",
+          "asset": "images/utro-rossii/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Утро России/landscape.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/utro-rossii/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 98154,
+          "sha256": "85a72e60b633a1bcfb0a46adda2c4bfdd27247ff33e8a4233d458ebd55087706",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/utro-rossii-996518"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/utro-rossii/backdrop.webp"
+          "asset": "images/utro-rossii/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Утро России/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 114422,
+          "sha256": "b0a080fc4920d5cee4459240d8f441fb1ef788e5290b870c734a77859bb0aecf",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -557,34 +950,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/dnk-1490487",
+          "asset": "images/dnk/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/ДНК/poster.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 800,
+            "height": 1200
           },
-          "permission": "unverified",
-          "expected_path": "images/dnk/poster.webp"
+          "original_dimensions": {
+            "width": 800,
+            "height": 1200
+          },
+          "bytes": 166508,
+          "sha256": "6a1fbe14164209726c907bda71078ee47e5c362b8a3908c48637dc248a5e35c5",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/dnk-1490487"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/dnk-1490487",
+          "asset": "images/dnk/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/ДНК/landscape.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/dnk/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 105172,
+          "sha256": "389cf37c569e81fbdf72205eb2f313b9c68dd46b6f44415e6b7a4701a7da235e",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/dnk-1490487"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/dnk/backdrop.webp"
+          "asset": "images/dnk/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/ДНК/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 243268,
+          "sha256": "585fa7f85f4833e023be2fe7f45346a8db79c62acbd4e754b8c2018c5b65b629",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -599,34 +1025,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/za-granju-2208139",
+          "asset": "images/za-granyu/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/За гранью/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 2000,
+            "height": 3000
           },
-          "permission": "unverified",
-          "expected_path": "images/za-granyu/poster.webp"
+          "original_dimensions": {
+            "width": 2000,
+            "height": 3000
+          },
+          "bytes": 601578,
+          "sha256": "019818e4b681aff0fe6b61dfc975effb9e2c6f3d4c5ee926c4991ebbdcb0dd05",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/za-granju-2208139"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/za-granju-2208139",
+          "asset": "images/za-granyu/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/За гранью/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/za-granyu/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 126098,
+          "sha256": "2859b022eafef8f66a7061e274e786ab0f65c5d7d1545a8216a6d1f265ec57fd",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/za-granju-2208139"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/za-granyu/backdrop.webp"
+          "asset": "images/za-granyu/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/За гранью/backdrop.png",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 2100,
+            "height": 1180
+          },
+          "original_dimensions": {
+            "width": 2100,
+            "height": 1180
+          },
+          "bytes": 396396,
+          "sha256": "c1ae010e67eed368d30c2e700f4e75bd8046fe89f89281ac4d9ffd934860370c",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -641,37 +1100,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate_needs_review",
-          "review_source": "https://peredacha-tv.ru/peredacha/43/vipusk/16589",
+          "asset": "images/mesto-vstrechi/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Место встречи/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 630,
             "height": 880
           },
-          "permission": "unverified",
-          "expected_path": "images/mesto-vstrechi/poster.webp"
+          "original_dimensions": {
+            "width": 630,
+            "height": 880
+          },
+          "bytes": 104858,
+          "sha256": "9c64f77c6c1404069313dd666181a1660852d069197e83f9e6dc5741b53bee44",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://peredacha-tv.ru/peredacha/43/vipusk/16589"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://tv.rambler.ru/moskva/ntv/mesto-vstrechi-1240647-8572/",
+          "asset": "images/mesto-vstrechi/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Место встречи/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 4096,
+            "height": 2304
+          },
+          "original_dimensions": {
+            "width": 4096,
+            "height": 2304
+          },
+          "bytes": 475418,
+          "sha256": "92f7d6cf12081daf971a6c676367d712dafb8a4748e26d07bed19975a07097eb",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://tv.rambler.ru/moskva/ntv/mesto-vstrechi-1240647-8572/"
+        },
+        "backdrop": {
+          "asset": "images/mesto-vstrechi/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Место встречи/backdrop.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/mesto-vstrechi/landscape.webp"
-        },
-        "backdrop": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://e3.365dm.com/18/12/2048x1152/skynews-russia-propaganda_4520597.jpg",
-          "observed_dimensions": {
-            "width": 2048,
-            "height": 1152
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/mesto-vstrechi/backdrop.webp"
+          "bytes": 211580,
+          "sha256": "ab7a85df7dc2b55592ded04e0769276c1962c90553e41c829476ef2fbcfc1206",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://e3.365dm.com/18/12/2048x1152/skynews-russia-propaganda_4520597.jpg"
         }
       },
       "notes": "Фоновый кадр архивный; проверить актуальность."
@@ -691,28 +1180,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/chp/poster.webp"
+          "asset": "images/chp/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Чрезвычайное происшествие/poster.png",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 481,
+            "height": 917
+          },
+          "original_dimensions": {
+            "width": 481,
+            "height": 917
+          },
+          "bytes": 9854,
+          "sha256": "cef0849265ac10454e275d6b78a69d38bc0f4becb647f4137dd1df488fed902b",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
         },
         "landscape": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/chp/landscape.webp"
+          "asset": "images/chp/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Чрезвычайное происшествие/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 86886,
+          "sha256": "a372bb9fc98650d886e6f716d3ae2cb9a530c51055edbf3909b1d25c83fa9876",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/chp/backdrop.webp"
+          "asset": "images/chp/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Чрезвычайное происшествие/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 4096,
+            "height": 2488
+          },
+          "original_dimensions": {
+            "width": 4096,
+            "height": 2488
+          },
+          "bytes": 243650,
+          "sha256": "f8d7bdbbe077cc80bea51c842bee52f562c4dcc7011688e3071c6dace2026997",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": "Не использовать найденный ранее Обзор. Чрезвычайное происшествие без проверки совпадения."
@@ -727,31 +1255,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/novye-russkie-sensatsii/poster.webp"
+          "asset": "images/novye-russkie-sensatsii/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Новые русские сенсации/poster.png",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 445,
+            "height": 796
+          },
+          "original_dimensions": {
+            "width": 445,
+            "height": 796
+          },
+          "bytes": 15262,
+          "sha256": "64079e8e386982f1df67677481ccb2a25174a1db8486cec06cb69c37f9180bbe",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://resizer.mail.ru/p/7ba6c0b6-a838-56e0-bb59-908fa4b593cf/dpr%3A169/AQAC_c6Ffr5-z639T0SzQYglIGr4iz9QQG5PT4G__BaOmqYeh_UhuYn23qiERx52nYTUm4t6wPIk68EMCbQd3oZOQLw.jpg",
+          "asset": "images/novye-russkie-sensatsii/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Новые русские сенсации/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 1595,
-            "height": 897
+            "width": 1920,
+            "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/novye-russkie-sensatsii/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 32974,
+          "sha256": "6ea7a46310dcfd46196a4aadda94a4724048eb6b1ef71536fa11a1f15907c726",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://resizer.mail.ru/p/7ba6c0b6-a838-56e0-bb59-908fa4b593cf/dpr%3A169/AQAC_c6Ffr5-z639T0SzQYglIGr4iz9QQG5PT4G__BaOmqYeh_UhuYn23qiERx52nYTUm4t6wPIk68EMCbQd3oZOQLw.jpg"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/novye-russkie-sensatsii/backdrop.webp"
+          "asset": "images/novye-russkie-sensatsii/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Новые русские сенсации/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 62984,
+          "sha256": "4890e1dabaeeaf0b6ecc79d9103d407adec6e81bbb6936da73b2f930710c5eca",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -766,34 +1330,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/tsentralnoe-televidenie-924266",
+          "asset": "images/tsentralnoe-tv/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Центральное телевидение/poster.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 2401,
+            "height": 3189
           },
-          "permission": "unverified",
-          "expected_path": "images/tsentralnoe-tv/poster.webp"
+          "original_dimensions": {
+            "width": 2401,
+            "height": 3189
+          },
+          "bytes": 693716,
+          "sha256": "d6901242c41c94638649d49284308f42c4cd7c50312a648c958830ab2d51fa2d",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/tsentralnoe-televidenie-924266"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/tsentralnoe-televidenie-924266",
+          "asset": "images/tsentralnoe-tv/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Центральное телевидение/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 4096,
+            "height": 2304
+          },
+          "original_dimensions": {
+            "width": 4096,
+            "height": 2304
+          },
+          "bytes": 563988,
+          "sha256": "d7b0eee9fa9ffc0ad6b31e2196d49c348f594326806339451dbac208f2cea340",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/tsentralnoe-televidenie-924266"
+        },
+        "backdrop": {
+          "asset": "images/tsentralnoe-tv/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Центральное телевидение/backdrop.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/tsentralnoe-tv/landscape.webp"
-        },
-        "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/tsentralnoe-tv/backdrop.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 250004,
+          "sha256": "d559d225a30d0cf2498f64ec54cf39b79fcda3297fcf549e3158499779a8ada7",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -811,37 +1408,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/nashpotrebnadzor-1216564",
+          "asset": "images/nashpotrebnadzor/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/НашПотребНадзор/poster.png",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 546,
+            "height": 807
           },
-          "permission": "unverified",
-          "expected_path": "images/nashpotrebnadzor/poster.webp"
+          "original_dimensions": {
+            "width": 546,
+            "height": 807
+          },
+          "bytes": 30584,
+          "sha256": "c13c6334b3eeffa651b64a53cdb6d3e98037480b74319b93eb7ce7ed7e6e7e3f",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://media-guide.tv/program/nashpotrebnadzor-1216564"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/nashpotrebnadzor-1216564",
+          "asset": "images/nashpotrebnadzor/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/НашПотребНадзор/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
-            "height": 1080
+            "height": 1011
           },
-          "permission": "unverified",
-          "expected_path": "images/nashpotrebnadzor/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1011
+          },
+          "bytes": 127886,
+          "sha256": "1c14d89a7e7b6b18801b5d20637130542f28a50e1d3ecc92a6f0a641e5586749",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/nashpotrebnadzor-1216564"
         },
         "backdrop": {
-          "asset": null,
-          "status": "candidate_needs_review",
-          "review_source": "https://n1s1.hsmedia.ru/ea/b8/d5/eab8d592c54fb6cc13a28e9fbd3be557/5000x3333_0xvXrKxXgi_7630366500266623267.jpg",
+          "asset": "images/nashpotrebnadzor/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/НашПотребНадзор/backdrop.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 5000,
-            "height": 3333
+            "width": 2016,
+            "height": 1134
           },
-          "permission": "unverified",
-          "expected_path": "images/nashpotrebnadzor/backdrop.webp"
+          "original_dimensions": {
+            "width": 2016,
+            "height": 1134
+          },
+          "bytes": 129640,
+          "sha256": "28b4499c16c470160eefba40c5672ba697744b39f04b7bca213987f24c75c9cd",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://n1s1.hsmedia.ru/ea/b8/d5/eab8d592c54fb6cc13a28e9fbd3be557/5000x3333_0xvXrKxXgi_7630366500266623267.jpg"
         }
       },
       "notes": null
@@ -856,34 +1483,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/pervaja-peredacha-1002725",
+          "asset": "images/pervaya-peredacha/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Первая передача/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 937,
+            "height": 1378
           },
-          "permission": "unverified",
-          "expected_path": "images/pervaya-peredacha/poster.webp"
+          "original_dimensions": {
+            "width": 937,
+            "height": 1378
+          },
+          "bytes": 40824,
+          "sha256": "b08891008592912ed06b07e3eae53f1e1121088b8165de42a16bc33c76523033",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/pervaja-peredacha-1002725"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/pervaja-peredacha-1002725",
+          "asset": "images/pervaya-peredacha/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Первая передача/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1919,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1919,
+            "height": 1080
+          },
+          "bytes": 43992,
+          "sha256": "df9157ccf7ee96f6fe9db38b9d5cd1a26a92b16734ded942a29acc1305c4e3f6",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/pervaja-peredacha-1002725"
+        },
+        "backdrop": {
+          "asset": "images/pervaya-peredacha/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Первая передача/backdrop.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/pervaya-peredacha/landscape.webp"
-        },
-        "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/pervaya-peredacha/backdrop.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 237316,
+          "sha256": "d965499dc658f3026f9108a9af903a884cd87a3033d46419fbc9cdfae45d2162",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -897,40 +1557,71 @@
         "Однажды..."
       ],
       "match_keys": [
-        "однажды",
-        "однажды",
         "однажды"
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/odnazhdy-1298146",
+          "asset": "images/odnazhdy/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Однажды…/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1400,
+            "height": 1890
           },
-          "permission": "unverified",
-          "expected_path": "images/odnazhdy/poster.webp"
+          "original_dimensions": {
+            "width": 1400,
+            "height": 1890
+          },
+          "bytes": 405520,
+          "sha256": "3791ac0ad6be334dd772d9938abc4164b853e0e7d97f9db5803de5918f2e0118",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/odnazhdy-1298146"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/odnazhdy-1298146",
+          "asset": "images/odnazhdy/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Однажды…/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/odnazhdy/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 135340,
+          "sha256": "7894f7858126efb58ccf72cb42c4435ae105b7dc6b945f79ff94d38ea30f496a",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/odnazhdy-1298146"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/odnazhdy/backdrop.webp"
+          "asset": "images/odnazhdy/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Однажды…/backdrop.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 371060,
+          "sha256": "c15f33380ef75daebf305552fb2b251e3ee8905341853f0ac83a302638267618",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -945,34 +1636,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/tajny-chapman-1210572",
+          "asset": "images/tayny-chapman/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Тайны Чапман/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1480,
+            "height": 2200
           },
-          "permission": "unverified",
-          "expected_path": "images/tayny-chapman/poster.webp"
+          "original_dimensions": {
+            "width": 1480,
+            "height": 2200
+          },
+          "bytes": 154274,
+          "sha256": "748d2a0d42b0cecf6d9b72b3c1483a69c175c8fa918062246e2a4c9241a0310f",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/tajny-chapman-1210572"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/tajny-chapman-1210572",
+          "asset": "images/tayny-chapman/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Тайны Чапман/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/tayny-chapman/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 126146,
+          "sha256": "68066bb5ac21ea148051693dc0c26dc299cdbc8e40e2f973351583b9cf6d6b53",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/tajny-chapman-1210572"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/tayny-chapman/backdrop.webp"
+          "asset": "images/tayny-chapman/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Тайны Чапман/backdrop.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 2204,
+            "height": 864
+          },
+          "original_dimensions": {
+            "width": 2204,
+            "height": 864
+          },
+          "bytes": 72358,
+          "sha256": "e0ae1604a4e9a4d3cf7d9f478eaa6070bd778977c1497e3f5d5d1ba514c34af7",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -987,34 +1711,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/samye-shokipujuschie-gipotezy-1182617",
+          "asset": "images/shok-gipotezy/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Самые шокирующие гипотезы/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1480,
+            "height": 2200
           },
-          "permission": "unverified",
-          "expected_path": "images/shok-gipotezy/poster.webp"
+          "original_dimensions": {
+            "width": 1480,
+            "height": 2200
+          },
+          "bytes": 261456,
+          "sha256": "23c1de218ab9bb3795630d213e3a9e05d713fb217451d870669d9bf1f83d3aa9",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/samye-shokipujuschie-gipotezy-1182617"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/samye-shokipujuschie-gipotezy-1182617",
+          "asset": "images/shok-gipotezy/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Самые шокирующие гипотезы/landscape.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/shok-gipotezy/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 48864,
+          "sha256": "96080ea1604c841149dc54a92aac397924c1930b7fd8c6273f8446bdbf676fe2",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/samye-shokipujuschie-gipotezy-1182617"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/shok-gipotezy/backdrop.webp"
+          "asset": "images/shok-gipotezy/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Самые шокирующие гипотезы/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 94256,
+          "sha256": "402df4acec0e649f52778aacaa15fba5b316d7e75692009da7bb6bdf01c2f7c2",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1029,34 +1786,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/neverojatno-interesnye-istorii-1603216",
+          "asset": "images/neveroyatno-istorii/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Невероятно интересные истории/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1080,
+            "height": 1528
           },
-          "permission": "unverified",
-          "expected_path": "images/neveroyatno-istorii/poster.webp"
+          "original_dimensions": {
+            "width": 1080,
+            "height": 1528
+          },
+          "bytes": 277678,
+          "sha256": "9cfeebbb1bad5fc39cbb4d29cb12b63eb1636b328ddb1ef2a55df38043358507",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/neverojatno-interesnye-istorii-1603216"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/neverojatno-interesnye-istorii-1603216",
+          "asset": "images/neveroyatno-istorii/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Невероятно интересные истории/landscape.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/neveroyatno-istorii/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 112510,
+          "sha256": "add73e74a7adc15ede482237717948156e2aaff8b0b5c5d987dfe454d5baf3ff",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/neverojatno-interesnye-istorii-1603216"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/neveroyatno-istorii/backdrop.webp"
+          "asset": "images/neveroyatno-istorii/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Невероятно интересные истории/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 331446,
+          "sha256": "b8f1614bda2dfe66d39eac920cb0cf8b0fd8b4ac08f80de687c69a02b70bf871",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1074,34 +1864,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/zagadki-chelovechestva-s-olegom-shishkinym-1399807",
+          "asset": "images/zagadki-chelovechestva/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Загадки человечества с Олегом Шишкиным/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1006,
+            "height": 1452
           },
-          "permission": "unverified",
-          "expected_path": "images/zagadki-chelovechestva/poster.webp"
+          "original_dimensions": {
+            "width": 1006,
+            "height": 1452
+          },
+          "bytes": 191452,
+          "sha256": "7c00e1d35a4fa89f3a8889db121bf2322d4d4cdcb922fa1aa49e162ceba44bb7",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/zagadki-chelovechestva-s-olegom-shishkinym-1399807"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/zagadki-chelovechestva-s-olegom-shishkinym-1399807",
+          "asset": "images/zagadki-chelovechestva/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Загадки человечества с Олегом Шишкиным/landscape.jpeg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1440,
+            "height": 810
+          },
+          "original_dimensions": {
+            "width": 1440,
+            "height": 810
+          },
+          "bytes": 118100,
+          "sha256": "4c5bde72ac206deaa9a93915a38f996a1707ef2a7ac6c1a2bb8d0016b28217ad",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/zagadki-chelovechestva-s-olegom-shishkinym-1399807"
+        },
+        "backdrop": {
+          "asset": "images/zagadki-chelovechestva/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Загадки человечества с Олегом Шишкиным/backdrop.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/zagadki-chelovechestva/landscape.webp"
-        },
-        "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/zagadki-chelovechestva/backdrop.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 87242,
+          "sha256": "386baaa032f3f629e4a53b03a7acca5b9ec00bd570a8fcbf1e8fe73c80e2ffa9",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1119,34 +1942,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/kak-ustroen-mir-s-timofeem-bazhenovym-1574228",
+          "asset": "images/kak-ustroen-mir/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Как устроен мир с Тимофеем Баженовым/poster.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1006,
+            "height": 1452
           },
-          "permission": "unverified",
-          "expected_path": "images/kak-ustroen-mir/poster.webp"
+          "original_dimensions": {
+            "width": 1006,
+            "height": 1452
+          },
+          "bytes": 181108,
+          "sha256": "4cf61dc94270e592c1e087050a3f4242c9f8239de5b797aebd28282ffb673dad",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/kak-ustroen-mir-s-timofeem-bazhenovym-1574228"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/kak-ustroen-mir-s-timofeem-bazhenovym-1574228",
+          "asset": "images/kak-ustroen-mir/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Как устроен мир с Тимофеем Баженовым/landscape.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/kak-ustroen-mir/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 139878,
+          "sha256": "79e4951f3d8e88ebca97a65da86469d7ba623ea4bc1fef4e47a36b16e25c2ce1",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/kak-ustroen-mir-s-timofeem-bazhenovym-1574228"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/kak-ustroen-mir/backdrop.webp"
+          "asset": "images/kak-ustroen-mir/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Как устроен мир с Тимофеем Баженовым/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 108716,
+          "sha256": "8a0674a8c128219a72b39c79be9b29f738791e29e68e3983c8c4c83ee764cb68",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1161,34 +2017,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/zacekrechennye-spiski-1360183",
+          "asset": "images/zasekrechennye-spiski/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Засекреченные списки/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 820,
+            "height": 1117
           },
-          "permission": "unverified",
-          "expected_path": "images/zasekrechennye-spiski/poster.webp"
+          "original_dimensions": {
+            "width": 820,
+            "height": 1117
+          },
+          "bytes": 68346,
+          "sha256": "85054600a4f32b2ab928c2cd8c70c67fce30b32e3299e1f37052eab18c876a62",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/zacekrechennye-spiski-1360183"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/zacekrechennye-spiski-1360183",
+          "asset": "images/zasekrechennye-spiski/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Засекреченные списки/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/zasekrechennye-spiski/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 143046,
+          "sha256": "6ffe2e15e399fac45ac7128bdf8f2cfa129e55f7d71b36e787c107dde2a61d03",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/zacekrechennye-spiski-1360183"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/zasekrechennye-spiski/backdrop.webp"
+          "asset": "images/zasekrechennye-spiski/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Засекреченные списки/backdrop.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 104098,
+          "sha256": "5020ba686e1d69cebf623e7c5680df30c3569b6e76c5a4b0bddd95ca99595f65",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1203,28 +2092,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/glavnye-tayny/poster.webp"
+          "asset": "images/glavnye-tayny/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Главные тайны мира/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1080,
+            "height": 1528
+          },
+          "original_dimensions": {
+            "width": 1080,
+            "height": 1528
+          },
+          "bytes": 416396,
+          "sha256": "81fa126f93d8a72b2e47f423b3f6a311ee24c57f28de53a4660b0c4cc2e20a6d",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         },
         "landscape": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/glavnye-tayny/landscape.webp"
+          "asset": "images/glavnye-tayny/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Главные тайны мира/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 389764,
+          "sha256": "88678bfc37e54d8bc38c4b00d8e3c3ff6be5a156567b1dfb93fdf88fdc052d85",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/glavnye-tayny/backdrop.webp"
+          "asset": "images/glavnye-tayny/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Главные тайны мира/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 120836,
+          "sha256": "eaecdf4f5c37dc7f3b7db4ef792a3e3d48c43d3d48e888429f339e8a17ab1f0e",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1239,34 +2167,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/dokumentalnyj-spetsproekt-1032014",
+          "asset": "images/dokumentalny-spetsproekt/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Документальный спецпроект/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1006,
+            "height": 1452
           },
-          "permission": "unverified",
-          "expected_path": "images/dokumentalny-spetsproekt/poster.webp"
+          "original_dimensions": {
+            "width": 1006,
+            "height": 1452
+          },
+          "bytes": 151926,
+          "sha256": "9b105c4f8ef7a35d34898099a6902f9f9ccb35a0b9ae13672cdf2735154cd5cb",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/dokumentalnyj-spetsproekt-1032014"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/dokumentalnyj-spetsproekt-1032014",
+          "asset": "images/dokumentalny-spetsproekt/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Документальный спецпроект/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 1920,
-            "height": 1080
+            "width": 1280,
+            "height": 720
           },
-          "permission": "unverified",
-          "expected_path": "images/dokumentalny-spetsproekt/landscape.webp"
+          "original_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "bytes": 112610,
+          "sha256": "288f7b3a5acc62a082de094d278fe74dedfb3805f0a9426c398e40a5d3793884",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/dokumentalnyj-spetsproekt-1032014"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/dokumentalny-spetsproekt/backdrop.webp"
+          "asset": "images/dokumentalny-spetsproekt/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Документальный спецпроект/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 2560,
+            "height": 1440
+          },
+          "original_dimensions": {
+            "width": 2560,
+            "height": 1440
+          },
+          "bytes": 125902,
+          "sha256": "d910917989b464be7efc87d64b2a1c31b473b7a8d0f0068586d24e1739804ea8",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1281,34 +2242,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/bezumnye-fakty-3023994",
+          "asset": "images/bezumnye-fakty/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Безумные факты/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1080,
+            "height": 1528
           },
-          "permission": "unverified",
-          "expected_path": "images/bezumnye-fakty/poster.webp"
+          "original_dimensions": {
+            "width": 1080,
+            "height": 1528
+          },
+          "bytes": 107338,
+          "sha256": "61582d9c50b887cad51d477aacd0162160023ed5855714fc79a53625728a880a",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/bezumnye-fakty-3023994"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/bezumnye-fakty-3023994",
+          "asset": "images/bezumnye-fakty/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Безумные факты/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 1920,
+            "width": 1440,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/bezumnye-fakty/landscape.webp"
+          "original_dimensions": {
+            "width": 1440,
+            "height": 1080
+          },
+          "bytes": 92370,
+          "sha256": "6aff881536f149dec3d5b0d4a3b1bd10278254f19747523795d81a6a0de8506b",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/bezumnye-fakty-3023994"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/bezumnye-fakty/backdrop.webp"
+          "asset": "images/bezumnye-fakty/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Безумные факты/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 3200,
+            "height": 1200
+          },
+          "original_dimensions": {
+            "width": 3200,
+            "height": 1200
+          },
+          "bytes": 223364,
+          "sha256": "d4c9018b2b0d84a499b66d9681ed4c07f29a937d4e356c907a473150993ede1f",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1323,34 +2317,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/samaja-poleznaja-programma-1188198",
+          "asset": "images/samaya-poleznaya/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Самая полезная программа/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 740,
+            "height": 1100
           },
-          "permission": "unverified",
-          "expected_path": "images/samaya-poleznaya/poster.webp"
+          "original_dimensions": {
+            "width": 740,
+            "height": 1100
+          },
+          "bytes": 86022,
+          "sha256": "651e3dc0847447af68a71519959d1f819b9330c160e88f48477768e1b8d4e7dd",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/samaja-poleznaja-programma-1188198"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/samaja-poleznaja-programma-1188198",
+          "asset": "images/samaya-poleznaya/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Самая полезная программа/landscape.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/samaya-poleznaya/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 134744,
+          "sha256": "bb3b08330dca80eca0139d721fd4e4d0de8b3ae610428fcd051f48006582347f",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/samaja-poleznaja-programma-1188198"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/samaya-poleznaya/backdrop.webp"
+          "asset": "images/samaya-poleznaya/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Самая полезная программа/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 4096,
+            "height": 2130
+          },
+          "original_dimensions": {
+            "width": 4096,
+            "height": 2130
+          },
+          "bytes": 126278,
+          "sha256": "618ac37bfc53fd9c50bc80ba0dfee1d221d7da28bb0e9b1e3adc7702c454b6ad",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1365,34 +2392,67 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/mintrans-1244667",
+          "asset": "images/mintrans/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Минтранс/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 1006,
+            "height": 1452
           },
-          "permission": "unverified",
-          "expected_path": "images/mintrans/poster.webp"
+          "original_dimensions": {
+            "width": 1006,
+            "height": 1452
+          },
+          "bytes": 104748,
+          "sha256": "e8b815e6eded58a29178d3f091c6ab30e1772d509d8c31ff2d84690bb9f224c8",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/mintrans-1244667"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/mintrans-1244667",
+          "asset": "images/mintrans/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Минтранс/landscape.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 1440,
-            "height": 810
+            "width": 1920,
+            "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/mintrans/landscape.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 74104,
+          "sha256": "4ee91cc6d3bd4630ec44002cd86c43123cce2f85bb3a7d0f93afeca011940619",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/mintrans-1244667"
         },
         "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/mintrans/backdrop.webp"
+          "asset": "images/mintrans/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Минтранс/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 57002,
+          "sha256": "f2e66aeb0e042b5d761578a4a2d0ee392a230af4c6e78d5618475af2f600dbf2",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": null
@@ -1412,37 +2472,671 @@
       ],
       "artwork": {
         "poster": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/ekstrennyj-vyzov-112-1022877",
+          "asset": "images/112/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Инфопрограмма 112/poster.jpg",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
-            "width": 720,
-            "height": 1080
+            "width": 466,
+            "height": 972
           },
-          "permission": "unverified",
-          "expected_path": "images/112/poster.webp"
+          "original_dimensions": {
+            "width": 466,
+            "height": 972
+          },
+          "bytes": 26778,
+          "sha256": "82c9e515e296d00bd2d22c1964bd7ce93a7b8415db9f880e96419301ce18db4b",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": "https://media-guide.tv/program/ekstrennyj-vyzov-112-1022877"
         },
         "landscape": {
-          "asset": null,
-          "status": "candidate",
-          "review_source": "https://media-guide.tv/program/ekstrennyj-vyzov-112-1022877",
+          "asset": "images/112/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Инфопрограмма 112/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 768
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 768
+          },
+          "bytes": 90884,
+          "sha256": "7154278dda081c8e660fcc992bd2b4868cd888d0e17e6de15e83faff3c964b77",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": "https://media-guide.tv/program/ekstrennyj-vyzov-112-1022877"
+        },
+        "backdrop": {
+          "asset": "images/112/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Инфопрограмма 112/backdrop.webp",
+          "permission": "user_supplied_unverified",
           "observed_dimensions": {
             "width": 1920,
             "height": 1080
           },
-          "permission": "unverified",
-          "expected_path": "images/112/landscape.webp"
-        },
-        "backdrop": {
-          "asset": null,
-          "status": "missing",
-          "review_source": null,
-          "observed_dimensions": null,
-          "permission": "unverified",
-          "expected_path": "images/112/backdrop.webp"
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 41712,
+          "sha256": "e1a193d195474e94a0cff84d36daab038e0d5eecc7b5127e4fe21ab76fa0411d",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
         }
       },
       "notes": "Название проверено на странице Экстренный вызов 112; подтвердить соответствие выпусков."
+    },
+    {
+      "id": "antifeyk",
+      "title": "АнтиФейк",
+      "channel": "Первый канал",
+      "aliases": [],
+      "match_keys": [
+        "антифейк"
+      ],
+      "artwork": {
+        "backdrop": {
+          "asset": "images/antifeyk/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/АнтиФейк/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "original_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "bytes": 171280,
+          "sha256": "65524bfa428611c7c4c4fbde28f9d31c6b210b66d59f57df7e682c9f004f0c6a",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
+        },
+        "landscape": {
+          "asset": "images/antifeyk/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/АнтиФейк/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "original_dimensions": {
+            "width": 1280,
+            "height": 720
+          },
+          "bytes": 74212,
+          "sha256": "d0ac765dc5e07760f7d8304928c7f4197d16bf689ef50691feea5a0fca79e9ae",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "poster": {
+          "asset": "images/antifeyk/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/АнтиФейк/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 521,
+            "height": 897
+          },
+          "original_dimensions": {
+            "width": 521,
+            "height": 897
+          },
+          "bytes": 62722,
+          "sha256": "b9389849fd22a57a61451795aa252261c0c15b52656688d252c566fbc08e3565",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "voennaya-tayna",
+      "title": "Военная тайна",
+      "channel": "РЕН ТВ",
+      "aliases": [],
+      "match_keys": [
+        "военная тайна"
+      ],
+      "artwork": {
+        "backdrop": {
+          "asset": "images/voennaya-tayna/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Военная тайна/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1818,
+            "height": 606
+          },
+          "original_dimensions": {
+            "width": 1818,
+            "height": 606
+          },
+          "bytes": 106370,
+          "sha256": "95dabca3171d978115ef94bdafb73d38668c96c3757ae296f0090048097abf25",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
+        },
+        "landscape": {
+          "asset": "images/voennaya-tayna/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Военная тайна/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1672,
+            "height": 941
+          },
+          "original_dimensions": {
+            "width": 1672,
+            "height": 941
+          },
+          "bytes": 243324,
+          "sha256": "66bb3e0f8fee9f52a168b7d5223646007e2a72af116af7413956ebb0d030d90b",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "poster": {
+          "asset": "images/voennaya-tayna/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Военная тайна/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1480,
+            "height": 2200
+          },
+          "original_dimensions": {
+            "width": 1480,
+            "height": 2200
+          },
+          "bytes": 189680,
+          "sha256": "5be6cac78b2cb06c81d5ad51526114198f9463ec540325c9e25dc871e375e8b6",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "davay-pozhenimsya",
+      "title": "Давай поженимся!",
+      "channel": "Первый канал",
+      "aliases": [],
+      "match_keys": [
+        "давай поженимся"
+      ],
+      "artwork": {
+        "backdrop": {
+          "asset": "images/davay-pozhenimsya/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Давай поженимся!/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 768
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 768
+          },
+          "bytes": 408470,
+          "sha256": "106574e978ade1565096e81144067f2e882e3c69e3d787e63f47306318d3a383",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
+        },
+        "landscape": {
+          "asset": "images/davay-pozhenimsya/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Давай поженимся!/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1320,
+            "height": 742
+          },
+          "original_dimensions": {
+            "width": 1320,
+            "height": 742
+          },
+          "bytes": 310116,
+          "sha256": "93ae1834f7b7ac0b7c542f6ad3ef355ab1777bc538598850c658d62c4249878f",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "poster": {
+          "asset": "images/davay-pozhenimsya/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Давай поженимся!/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "original_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "bytes": 90038,
+          "sha256": "ff9fff4ed477f7385def9acf77ec78beb1eb9a170e20260abe97a4448be073d8",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "zvezdy-soshlis",
+      "title": "Звёзды сошлись",
+      "channel": "НТВ",
+      "aliases": [],
+      "match_keys": [
+        "звезды сошлись"
+      ],
+      "artwork": {
+        "backdrop": {
+          "asset": "images/zvezdy-soshlis/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Звёзды сошлись/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 164250,
+          "sha256": "d06ef3690e3d85756d3bbf5fec091f660adf0771ecda9c905f25a659382abe35",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "landscape": {
+          "asset": "images/zvezdy-soshlis/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Звёзды сошлись/landscape.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1200
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1200
+          },
+          "bytes": 208826,
+          "sha256": "a7f932e436c29a7bf43f43c028a2fbb1de32639dcc32ebf49416f4a63121a368",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "poster": {
+          "asset": "images/zvezdy-soshlis/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Звёзды сошлись/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "original_dimensions": {
+            "width": 640,
+            "height": 960
+          },
+          "bytes": 40200,
+          "sha256": "ae27147b6c2706e60933fa7c8948343368e06ab92010dab083ede7c01af56196",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "modny-prigovor",
+      "title": "Модный приговор",
+      "channel": "Первый канал",
+      "aliases": [],
+      "match_keys": [
+        "модный приговор"
+      ],
+      "artwork": {
+        "backdrop": {
+          "asset": "images/modny-prigovor/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Модный приговор/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 2100,
+            "height": 1400
+          },
+          "original_dimensions": {
+            "width": 2100,
+            "height": 1400
+          },
+          "bytes": 327980,
+          "sha256": "98c4a408373295d45d92405c882fe69d591e9d64f2c18f62fea2890a39f7e4cd",
+          "aspect_ok": false,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "landscape": {
+          "asset": "images/modny-prigovor/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Модный приговор/landscape.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1910,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1910,
+            "height": 1080
+          },
+          "bytes": 57474,
+          "sha256": "bb39574a051b13d6a02d17086064165d73b6e824221729169b6e8ce17cfff1dc",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "poster": {
+          "asset": "images/modny-prigovor/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Модный приговор/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 510,
+            "height": 764
+          },
+          "original_dimensions": {
+            "width": 510,
+            "height": 764
+          },
+          "bytes": 25956,
+          "sha256": "6648945587027dddea2af35ff2f106d47d513323c9cf311dccaf4c4ff8a48290",
+          "aspect_ok": true,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "pryamoy-efir",
+      "title": "Прямой эфир",
+      "channel": "Россия 1",
+      "aliases": [],
+      "match_keys": [
+        "прямой эфир"
+      ],
+      "artwork": {
+        "backdrop": {
+          "asset": "images/pryamoy-efir/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Прямой эфир/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 92682,
+          "sha256": "ae47caeb8e6f4773ec6ab3ceb28bb82d207dce2a359ae816dbcc381785ec0a86",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "landscape": {
+          "asset": "images/pryamoy-efir/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Прямой эфир/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 57934,
+          "sha256": "2b07a08ee16099ef596e4cde67afe08be503f3b4677f59b4c2575a534192efeb",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "poster": {
+          "asset": "images/pryamoy-efir/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Прямой эфир/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1480,
+            "height": 2200
+          },
+          "original_dimensions": {
+            "width": 1480,
+            "height": 2200
+          },
+          "bytes": 452016,
+          "sha256": "db23dcca87a20c5891614451768f9fadd3e2530d4883215821d2359a5c8d1ba8",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "svoya-igra",
+      "title": "Своя игра",
+      "channel": "НТВ",
+      "aliases": [],
+      "match_keys": [
+        "своя игра"
+      ],
+      "artwork": {
+        "backdrop": {
+          "asset": "images/svoya-igra/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Своя игра/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 97494,
+          "sha256": "bb2243ff88dd73802eedfc485d4e8510257d093972c624d68b7e9cbfbcfa7da9",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "landscape": {
+          "asset": "images/svoya-igra/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Своя игра/landscape.webp",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "original_dimensions": {
+            "width": 1920,
+            "height": 1080
+          },
+          "bytes": 23472,
+          "sha256": "2b7f21c211ea9efb05524eeb95cbc6e5ce4c5f7dd49dafb0afd76df40f065c81",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "poster": {
+          "asset": "images/svoya-igra/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Своя игра/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 745,
+            "height": 1042
+          },
+          "original_dimensions": {
+            "width": 745,
+            "height": 1042
+          },
+          "bytes": 13254,
+          "sha256": "cdc51cefe5bdaf90f3e86430f0b72db963ff4cac83b56ccdc2b787735a65c044",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
+        }
+      },
+      "notes": null
+    },
+    {
+      "id": "chudo-tehniki",
+      "title": "Чудо техники",
+      "channel": "НТВ",
+      "aliases": [],
+      "match_keys": [
+        "чудо техники"
+      ],
+      "artwork": {
+        "backdrop": {
+          "asset": "images/chudo-tehniki/backdrop.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Чудо техники/backdrop.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 2048,
+            "height": 1152
+          },
+          "original_dimensions": {
+            "width": 2048,
+            "height": 1152
+          },
+          "bytes": 306068,
+          "sha256": "d4eb9fe4aacebe81fe4037b10862010fbb999d16bfbe101229c5c70f11d7bbb3",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "landscape": {
+          "asset": "images/chudo-tehniki/landscape.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Чудо техники/landscape.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 1536,
+            "height": 864
+          },
+          "original_dimensions": {
+            "width": 1536,
+            "height": 864
+          },
+          "bytes": 128590,
+          "sha256": "9e4453bdae41ed22ccc51a4ed3020c2ae77fd220f0cb43e7196cea9443692098",
+          "aspect_ok": true,
+          "minimum_ok": true,
+          "crop_minimum_ok": true,
+          "prior_candidate": null
+        },
+        "poster": {
+          "asset": "images/chudo-tehniki/poster.webp",
+          "status": "available_private",
+          "source": "user_supplied_archive",
+          "source_file": "ТВ Передачи/Чудо техники/poster.jpg",
+          "permission": "user_supplied_unverified",
+          "observed_dimensions": {
+            "width": 630,
+            "height": 880
+          },
+          "original_dimensions": {
+            "width": 630,
+            "height": 880
+          },
+          "bytes": 56830,
+          "sha256": "0ebfcadf6d29ab5dbd4b2a0e62dad8f30a248ca11f8b0c3f17a5819bdee001c7",
+          "aspect_ok": false,
+          "minimum_ok": false,
+          "crop_minimum_ok": false,
+          "prior_candidate": null
+        }
+      },
+      "notes": null
     }
-  ]
+  ],
+  "source_archive": "RuFilmTV-Artwork.zip"
 }

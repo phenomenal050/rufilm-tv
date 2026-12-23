@@ -1,18 +1,10 @@
-# RuFilmTV — TV artwork catalog
+# RuFilmTV — private artwork catalog
 
-Separate artwork branch. This is a **research index**, not a live image provider. The catalog covers the 33 shows checked during the December 2026 audit. Links and dimensions describe candidates only; rights and the suitability of the images have not been confirmed.
+41 TV programs, 123 user-supplied images from RuFilmTV-Artwork.zip. WebP, source aspect preserved, no artificial enlargement. The archive is not published publicly and image rights have not been independently verified.
 
-## Files and formats
+- `catalog.json` maps titles and aliases to three independent relative artwork paths.
+- `images/<id>/poster.webp` (target 2:3, 720 × 1080 minimum)
+- `images/<id>/landscape.webp` (target 16:9, 1280 × 720 minimum)
+- `images/<id>/backdrop.webp` (target 16:9, 1920 × 1080 minimum)
 
-- `catalog.json`: title, channel, aliases, 3 artwork slots, candidate source, observed dimensions, permission status.
-- `images/<id>/poster.webp`: portrait 2:3; minimum 720 × 1080.
-- `images/<id>/landscape.webp`: horizontal 16:9; minimum 1280 × 720; preferred 1920 × 1080.
-- `images/<id>/backdrop.webp`: distinct full-screen background; minimum 1920 × 1080, preferably 3840 × 2160.
-
-Image paths in `expected_path` are planned paths, not existing files. No externally sourced images are committed. Add only original or authorized files; record license/provenance and set the `asset` field to a verified relative path when ready. Review-only URLs must not be used by the app as image URLs or downloaded automatically. Media-Guide TV's terms: https://media-guide.tv/terms .
-
-## Integration contract
-
-Normalize case and punctuation, including ё/е, and strip episode date / number after identifying a program. Resolve titles by exact normalized title or alias and check the channel when available. Do not use fuzzy cross-channel matches automatically. The application must ignore candidates with null asset and use existing TMDB/TVMaze and catalog fallback. Poster, landscape and backdrop are independent slots: never stretch a portrait into a backdrop. Cache authorized artwork asynchronously and independently from UI rendering. On failure, use the existing catalog fallback.
-
-The Gallery app, APK build, main and beta branches are unchanged.
+All paths are actual files. All observed sizes and SHA-256 hashes are recorded. 28 images are below the source minimum, 35 have an aspect ratio more than 2.5% away from their target. Do not stretch; use fit/contain for posters or controlled crop for banners/backdrops. Flag low-resolution backgrounds rather than falsely upscaling. Use strict title/alias plus channel matching, never arbitrary fuzzy matches. Ignore old review-only candidate URLs. Private library only; not a public CDN. App code, player and stable branches unchanged.
