@@ -1,4 +1,4 @@
-name: Build Gallery 85 Okko frame
+name: Build Gallery 86 Okko shared WebView
 # Re-run validation after native TV Java escape fix.
 # Native serial routing build trigger
 # Isolated test package; dedicated Gallery signing only.
@@ -6,7 +6,7 @@ name: Build Gallery 85 Okko frame
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery85-okko-frame']
+    branches: ['experiment/gallery86-okko-shared-webview']
 
 permissions:
   contents: write
@@ -292,20 +292,20 @@ jobs:
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish APK only in the private source repository
-        if: github.ref == 'refs/heads/experiment/gallery85-okko-frame'
+        if: github.ref == 'refs/heads/experiment/gallery86-okko-shared-webview'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           REPO="$GITHUB_REPOSITORY"
           test "$(gh api "repos/$REPO" --jq .private)" = true
-          TAG="gallery85-okko-frame"
+          TAG="gallery86-okko-shared-webview"
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           NAME="RuFilmTV-Gallery-$APP_VERSION_NAME.apk"
           cp "$APK" "$RUNNER_TEMP/$NAME"
           DIGEST="sha256:$(sha256sum "$APK" | cut -d' ' -f1)"
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease --title "Gallery 85 — Okko frame" --notes "Private original Okko player frame and site ad-filter test. Gallery 82 artwork and other sources retained; not distributed via the public updater."
+            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease --title "Gallery 86 — Okko shared WebView" --notes "Private shared WebView experiment for original Okko player. Gallery 82 artwork and other sources retained; not distributed via the public updater."
           fi
           EXISTING="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')"
           if [[ -z "$EXISTING" ]]; then
