@@ -121,4 +121,38 @@ once('''        }else if("NTV".equals(provider)){
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_UTV_AUTO_FRAME");galleryOpenOriginal(src,pageUrl);
         }else if("NTV".equals(provider)){
             galleryReleaseOriginal();galleryCurrentProvider=provider;''', "U-TV source selection")
+
+# Keep native Gallery layers synchronized with the *current* WebView navigation.
+# A delayed page-finish/error callback from the previous page must never reveal
+# the old document over the catalog after Back or a category switch.
+once('''                if (request != null && request.isForMainFrame()) {
+                    firstPageReady = true;
+                    view.setVisibility(View.VISIBLE);
+                    syncDetailWebShield();
+                    loading.setText("● НЕТ СВЯЗИ");
+                }''','''                if (request != null && request.isForMainFrame()) {
+                    String failedUrl=request.getUrl()==null?"":request.getUrl().toString();
+                    if(!java.util.Objects.equals(failedUrl,view.getUrl()))return;
+                    firstPageReady = true;
+                    if(isNativeFilmsCatalogUrl(failedUrl)){
+                        if(nativeFilmDetailLayer!=null)nativeFilmDetailLayer.setVisibility(View.GONE);
+                        if(nativeCatalogLayer!=null){nativeCatalogLayer.setVisibility(View.VISIBLE);nativeCatalogLayer.bringToFront();}
+                        view.setVisibility(View.INVISIBLE);
+                    }else if(isNativeFilmDetailUrl(failedUrl)){
+                        if(nativeCatalogLayer!=null)nativeCatalogLayer.setVisibility(View.GONE);
+                        if(nativeFilmDetailLayer!=null){nativeFilmDetailLayer.setVisibility(View.VISIBLE);nativeFilmDetailLayer.bringToFront();}
+                        view.setVisibility(View.INVISIBLE);
+                    }else{
+                        if(nativeCatalogLayer!=null)nativeCatalogLayer.setVisibility(View.GONE);
+                        if(nativeFilmDetailLayer!=null)nativeFilmDetailLayer.setVisibility(View.GONE);
+                        view.setVisibility(View.VISIBLE);
+                    }
+                    syncDetailWebShield();
+                    loading.setText("● НЕТ СВЯЗИ");
+                }''', "navigation error visibility")
+once('''                view.evaluateJavascript(skin, ignored -> {
+                    injectExternalPlayerHook(view);''','''                view.evaluateJavascript(skin, ignored -> {
+                    if(!java.util.Objects.equals(url,view.getUrl()))return;
+                    injectExternalPlayerHook(view);''', "stale page-finish callback")
+
 path.write_text(s,encoding="utf-8")
