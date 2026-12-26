@@ -160,6 +160,36 @@ once('        android.webkit.WebSettings settings=player.getSettings();\n       
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         if(!direct&&web!=null)''')
+# Existing user-controlled site ad filter also applies to the Okko parent page.
+# Never filter provider requests or use ad filtering to alter provider access.
+once('                if(direct||request==null||request.isForMainFrame()||!isAdFilteringEnabled())return super.shouldInterceptRequest(v,request);','''                if(request==null||request.isForMainFrame()||!isAdFilteringEnabled())return super.shouldInterceptRequest(v,request);
+                if(gallery84){
+                    Uri requestUri=request.getUrl();
+                    String host=requestUri.getHost();
+                    if(host==null)return super.shouldInterceptRequest(v,request);
+                    host=host.toLowerCase(java.util.Locale.ROOT);
+                    String refererHost="";
+                    for(java.util.Map.Entry<String,String> entry:request.getRequestHeaders().entrySet()){
+                        if("referer".equalsIgnoreCase(entry.getKey())&&entry.getValue()!=null){
+                            String candidate=Uri.parse(entry.getValue()).getHost();
+                            if(candidate!=null)refererHost=candidate.toLowerCase(java.util.Locale.ROOT);
+                            break;
+                        }
+                    }
+                    boolean providerHost=host.equals("okko.tv")||host.endsWith(".okko.tv")||host.equals("cdnvideo.okko.tv")||host.endsWith(".cdnvideo.okko.tv");
+                    boolean providerRef=refererHost.equals("okko.tv")||refererHost.endsWith(".okko.tv");
+                    boolean siteRef=refererHost.equalsIgnoreCase(detail.getHost());
+                    String adUrl=requestUri.toString();
+                    if(!providerHost&&!providerRef&&!isRuFilmMediaRequest(adUrl)&&
+                        (siteRef&&(isKnownAdRequest(adUrl)||isAdRequest(adUrl))||
+                         refererHost.isEmpty()&&isKnownAdRequest(adUrl))){
+                        android.util.Log.i("RuFilmTV-DIAG","OKKO_SITE_AD_BLOCKED host="+host);
+                        return emptyBlockedResponse();
+                    }
+                    return super.shouldInterceptRequest(v,request);
+                }
+                if(direct)return super.shouldInterceptRequest(v,request);''')
+
 # Poll the parent DOM independently of WebView finish callbacks.
 once('                if(!direct)v.postDelayed(()->{if(galleryOriginal==v&&galleryVisualEpoch==pageEpoch)galleryLocateOriginalFrame(v,source,0);},250L);','''                if(!direct)v.postDelayed(()->{if(galleryOriginal==v&&galleryVisualEpoch==pageEpoch)galleryLocateOriginalFrame(v,source,0);},250L);
                 if(gallery84){
@@ -193,12 +223,36 @@ fit=r'''
  var wrapper=target.parentElement;if(!wrapper)return 'WAIT_WRAPPER';
  var w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
  if(w<8||h<8)return 'WAIT_VIEWPORT';
- if(!wrapper.classList.contains('fluid-width-video-wrapper')){target.scrollIntoView({block:'center'});return 'PAGE_PLAYER';}
+ if(!wrapper.classList.contains('fluid-width-video-wrapper'))return 'WAIT_WRAPPER';
  function set(n,k,v){n.style.setProperty(k,v,'important');}
+ // Ordinary site chrome only. Do not hide provider controls, login, consent
+ // dialogs, paywalls, warnings, or other access/permission overlays.
+ function safeChrome(n){return n&&!n.contains(target)&&!n.querySelector('iframe,video,dialog,[role=dialog],[role=alert],form,input[type=password]')&&!n.closest('dialog,[role=dialog],[role=alert]');}
+ document.querySelectorAll('header.banner.navbar,.middle-header,footer.site-footer,a.back-to-top').forEach(function(n){
+   if(safeChrome(n)){set(n,'visibility','hidden');set(n,'pointer-events','none');}
+ });
+ if(window.__rf85Fitted!==target){
+   window.__rf85Fitted=target;
+   wrapper.scrollIntoView({block:'start',inline:'start'});
+ }
  [['position','fixed'],['left','0'],['top','0'],['width',w+'px'],['height',h+'px'],['padding','0'],['padding-top','0'],['margin','0'],['max-width','none'],['box-sizing','border-box']].forEach(function(x){set(wrapper,x[0],x[1]);});
  [['position','absolute'],['left','0'],['top','0'],['width','100%'],['height','100%'],['border','0'],['margin','0']].forEach(function(x){set(target,x[0],x[1]);});
  var rect=target.getBoundingClientRect();
- return Math.abs(rect.width-w)<8&&Math.abs(rect.height-h)<8&&Math.abs(rect.left)<8&&Math.abs(rect.top)<8?'FRAME':'PAGE_PLAYER';
+ // Compensate for ordinary transformed layout ancestors, within a bounded
+ // range, without changing the frame URL or altering surrounding dialogs.
+ if(Math.abs(rect.left)>=8||Math.abs(rect.top)>=8||Math.abs(rect.width-w)>=8||Math.abs(rect.height-h)>=8){
+   var sx=rect.width/w,sy=rect.height/h;
+   if(sx>0.5&&sx<2&&sy>0.5&&sy<2){
+     set(wrapper,'width',(w/sx)+'px');set(wrapper,'height',(h/sy)+'px');
+     set(wrapper,'left',(-rect.left/sx)+'px');set(wrapper,'top',(-rect.top/sy)+'px');
+     rect=target.getBoundingClientRect();
+   }
+ }
+ if(Math.abs(rect.width-w)>=8||Math.abs(rect.height-h)>=8||Math.abs(rect.left)>=8||Math.abs(rect.top)>=8)return 'WAIT_GEOMETRY';
+ var points=[[w/2,h/2],[w*.1,h*.1],[w*.9,h*.1],[w*.1,h*.9],[w*.9,h*.9]];
+ var covered=points.filter(function(pt){return document.elementFromPoint(pt[0],pt[1])!==target;}).length;
+ if(covered)return 'WAIT_COVERED_'+covered;
+ return 'FRAME';
 }catch(e){return 'JS_ERROR';}})'''
 method='''    private void gallery84FitOfficial(WebView player,String source,boolean unused,int attempt){
         if(galleryOriginal!=player||galleryFrameShown||galleryLocateInFlight)return;
@@ -212,11 +266,11 @@ method='''    private void gallery84FitOfficial(WebView player,String source,boo
             galleryLocateInFlight=false;
             if(galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")||galleryFrameDiagnostic.startsWith("HTTP_"))return;
             String state=value==null?"NO_JS_RESULT":value.replace("\\\"","");
-            if(!state.matches("(WAIT_[A-Z_0-9]+|AMBIGUOUS_FRAME_[0-9]+|FRAME|PAGE_PLAYER|JS_ERROR|NO_JS_RESULT)"))state="NO_JS_RESULT";
+            if(!state.matches("(WAIT_[A-Z_0-9]+|AMBIGUOUS_FRAME_[0-9]+|FRAME|JS_ERROR|NO_JS_RESULT)"))state="NO_JS_RESULT";
             if(!state.equals(galleryFrameDiagnostic)||attempt%10==0)
                 android.util.Log.i("RuFilmTV-DIAG","OKKO_DOM_STATE "+state+" attempt="+attempt);
             galleryFrameDiagnostic=state;
-            if("FRAME".equals(state)||"PAGE_PLAYER".equals(state)){
+            if("FRAME".equals(state)){
                 galleryRevealDirectRutube(player);
                 return;
             }
@@ -226,4 +280,4 @@ method='''    private void gallery84FitOfficial(WebView player,String source,boo
 '''
 once('    private void galleryRevealDirectRutube(WebView player){',method+'    private void galleryRevealDirectRutube(WebView player){')
 p.write_text(s,encoding="utf-8")
-print("Gallery84 isolated Okko player readiness installed")
+print("Gallery85 isolated Okko site ad filtering and frame visibility installed")
