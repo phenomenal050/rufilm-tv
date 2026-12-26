@@ -256,8 +256,8 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/maven-central-mirror.init.gradle" <<'GRADLE'
-          allprojects {
-            repositories {
+          gradle.settingsEvaluated { settings ->
+            settings.dependencyResolutionManagement.repositories {
               maven {
                 name = "GoogleCloudMavenCentralMirror"
                 url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
