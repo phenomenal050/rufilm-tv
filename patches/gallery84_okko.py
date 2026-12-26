@@ -160,6 +160,36 @@ once('        android.webkit.WebSettings settings=player.getSettings();\n       
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         if(!direct&&web!=null)''')
+# Existing user-controlled site ad filter also applies to the Okko parent page.
+# Never filter provider requests or use ad filtering to alter provider access.
+once('                if(direct||request==null||request.isForMainFrame()||!isAdFilteringEnabled())return super.shouldInterceptRequest(v,request);','''                if(request==null||request.isForMainFrame()||!isAdFilteringEnabled())return super.shouldInterceptRequest(v,request);
+                if(gallery84){
+                    Uri requestUri=request.getUrl();
+                    String host=requestUri.getHost();
+                    if(host==null)return super.shouldInterceptRequest(v,request);
+                    host=host.toLowerCase(java.util.Locale.ROOT);
+                    String refererHost="";
+                    for(java.util.Map.Entry<String,String> entry:request.getRequestHeaders().entrySet()){
+                        if("referer".equalsIgnoreCase(entry.getKey())&&entry.getValue()!=null){
+                            String candidate=Uri.parse(entry.getValue()).getHost();
+                            if(candidate!=null)refererHost=candidate.toLowerCase(java.util.Locale.ROOT);
+                            break;
+                        }
+                    }
+                    boolean providerHost=host.equals("okko.tv")||host.endsWith(".okko.tv")||host.equals("cdnvideo.okko.tv")||host.endsWith(".cdnvideo.okko.tv");
+                    boolean providerRef=refererHost.equals("okko.tv")||refererHost.endsWith(".okko.tv");
+                    boolean siteRef=refererHost.equalsIgnoreCase(detail.getHost());
+                    String adUrl=requestUri.toString();
+                    if(!providerHost&&!providerRef&&!isRuFilmMediaRequest(adUrl)&&
+                        (siteRef&&(isKnownAdRequest(adUrl)||isAdRequest(adUrl))||
+                         refererHost.isEmpty()&&isKnownAdRequest(adUrl))){
+                        android.util.Log.i("RuFilmTV-DIAG","OKKO_SITE_AD_BLOCKED host="+host);
+                        return emptyBlockedResponse();
+                    }
+                    return super.shouldInterceptRequest(v,request);
+                }
+                if(direct)return super.shouldInterceptRequest(v,request);''')
+
 # Poll the parent DOM independently of WebView finish callbacks.
 once('                if(!direct)v.postDelayed(()->{if(galleryOriginal==v&&galleryVisualEpoch==pageEpoch)galleryLocateOriginalFrame(v,source,0);},250L);','''                if(!direct)v.postDelayed(()->{if(galleryOriginal==v&&galleryVisualEpoch==pageEpoch)galleryLocateOriginalFrame(v,source,0);},250L);
                 if(gallery84){
@@ -226,4 +256,4 @@ method='''    private void gallery84FitOfficial(WebView player,String source,boo
 '''
 once('    private void galleryRevealDirectRutube(WebView player){',method+'    private void galleryRevealDirectRutube(WebView player){')
 p.write_text(s,encoding="utf-8")
-print("Gallery84 isolated Okko player readiness installed")
+print("Gallery87 uses Gallery84 Okko frame with site ad filtering only")
