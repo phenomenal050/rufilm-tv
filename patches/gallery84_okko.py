@@ -388,8 +388,8 @@ once('    private void galleryRevealDirectRutube(WebView player){',borrow+'    p
 once('        if(galleryFullscreenOwner!=null)galleryExitFullscreen();\n        if(galleryOriginal!=null){',
      '        if(galleryFullscreenOwner!=null)galleryExitFullscreen();\n        gallery86RestoreBorrowed();\n        if(galleryOriginal!=null){')
 once('galleryResumeFirstChannelCatalog();web.goBack();return;', 'if(gallery86Borrowed!=null)galleryReleaseOriginal();else galleryResumeFirstChannelCatalog();web.goBack();return;')
-once('galleryResumeFirstChannelCatalog();galleryCatalogPages.clear();navigate(menuIndex);',
-     'if(gallery86Borrowed!=null)galleryReleaseOriginal();else galleryResumeFirstChannelCatalog();galleryCatalogPages.clear();navigate(menuIndex);')
+once('    private void galleryResumeFirstChannelCatalog(){',
+     '    private void galleryResumeFirstChannelCatalog(){\n        if(gallery86Borrowed!=null&&galleryFullscreenOwner==null&&customView==null)gallery86RestoreBorrowed();')
 once('        if("Первый канал".equals(galleryCurrentProvider)&&galleryOriginal!=null)return;',
      '        if(gallery86Borrowed==web&&gallery86Borrowed!=null&&"Okko".equals(galleryCurrentProvider))return;\n        if("Первый канал".equals(galleryCurrentProvider)&&galleryOriginal!=null)return;')
 once('        galleryFrameShown=true;\n        player.setAlpha(1f);player.setFocusable(true);player.setFocusableInTouchMode(true);',
