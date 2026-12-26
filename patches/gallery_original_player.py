@@ -531,6 +531,7 @@ methods=r'''
             String frameSource=f.optString("src","");
             String provider=f.optBoolean("alloha",false)?"Alloha":f.optString("provider","Плеер");
             if(galleryFirstChannelEmbed(frameSource))provider="Первый канал";
+            if(isGalleryNtvPage(frameSource))provider="NTV";
             if("Первый канал".equals(provider)&&!isGalleryFirstChannelPage(frameSource)&&!galleryFirstChannelEmbed(frameSource))continue;
             if(galleryPeerTubeId(frameSource)!=null){
                 provider="PeerTube";
@@ -612,6 +613,11 @@ methods=r'''
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_AUTO_FRAME");
                 galleryOpenOriginal(src,pageUrl);
             }
+        }else if("NTV".equals(provider)){
+            galleryReleaseOriginal();galleryCurrentProvider=provider;
+            if(galleryEpisodePanel!=null){galleryEpisodePanel.removeAllViews();galleryEpisodePanel.setVisibility(View.GONE);}
+            galleryOriginalHolder.setVisibility(View.VISIBLE);clearCapturedMediaForNativeSelection();
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_NTV_AUTO_FRAME");galleryOpenOriginal(src,pageUrl);
         }else if("PeerTube".equals(provider)){
             galleryReleaseOriginal();
             section.setVisibility(View.GONE);
@@ -819,7 +825,8 @@ methods=r'''
         }
         final boolean rutube="rutube.ru".equalsIgnoreCase(original.getHost())||"www.rutube.ru".equalsIgnoreCase(original.getHost());
         final boolean firstChannel=isGalleryOriginalTvPage(source)||isGalleryFirstChannelPage(source)||galleryFirstChannelEmbed(source);
-        final boolean direct=rutube||firstChannel;
+        final boolean ntv=isGalleryNtvPage(source);
+        final boolean direct=rutube||firstChannel||ntv;
         final long firstDeadline=android.os.SystemClock.uptimeMillis()+90000L;
         final boolean[] firstEmbedVisible={false};
         galleryOriginalHolder.removeAllViews();
@@ -853,7 +860,7 @@ methods=r'''
             if(!direct&&focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
         });
         if(gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){
-            View first=gallerySourceButtons.findViewWithTag(firstChannel?"Первый канал":rutube?"RUTUBE":"Alloha");
+            View first=gallerySourceButtons.findViewWithTag(firstChannel?"Первый канал":ntv?"NTV":rutube?"RUTUBE":"Alloha");
             if(first!=null&&first.isFocusable()){
                 player.setNextFocusUpId(first.getId());
                 first.setNextFocusDownId(player.getId());
@@ -893,6 +900,7 @@ methods=r'''
                 Uri u=request.getUrl();
                 if(rutube)return !galleryRutubeNavigationAllowed(u.toString());
                 if(firstChannel)return !(galleryFirstChannelEmbed(u.toString())||isGalleryFirstChannelPage(u.toString())||isGalleryOriginalTvPage(u.toString()));
+                if(ntv)return !galleryNtvNavigationAllowed(u.toString());
                 return !"https".equalsIgnoreCase(u.getScheme())||!java.util.Objects.equals(detail.getHost(),u.getHost());
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
@@ -974,6 +982,7 @@ methods=r'''
                     return;
                 }
                 if(rutube){galleryRevealDirectRutube(v);return;}
+                if(ntv){galleryFitNtvPlayer(v,0);return;}
                 galleryLocateOriginalFrame(v,source,0);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_FINISH");
                 String color=String.format(java.util.Locale.US,"#%06X",accent&0xffffff);
@@ -1027,6 +1036,9 @@ methods=r'''
         }else if(rutube){
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_RUTUBE_EMBED_IN_FRAME");
             player.loadUrl(source);
+        }else if(ntv){
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_NTV_OFFICIAL_PAGE_IN_FRAME");
+            player.loadUrl(source);
         }else player.loadUrl(pageUrl);
         // onPageStarted owns the readiness polling for this navigation.
         // A separate UI deadline also covers navigation errors and missing callbacks.
@@ -1042,10 +1054,38 @@ methods=r'''
                 }
             }
             galleryRevealPending=false;
-            galleryPlayerStatus.setText((firstChannel?"Первый канал: ":rutube?"RUTUBE: ":"Alloha: ")+galleryFrameDiagnostic+"\nНажмите для повтора.");
+            galleryPlayerStatus.setText((firstChannel?"Первый канал: ":ntv?"НТВ: ":rutube?"RUTUBE: ":"Alloha: ")+galleryFrameDiagnostic+"\nНажмите для повтора.");
             galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();if(firstChannel)galleryCurrentProvider="Первый канал";galleryOpenOriginal(source,pageUrl);});
             android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_TIMEOUT");
-        },firstChannel?90000L:15000L);
+        },(firstChannel||ntv)?90000L:15000L);
+    }
+    private void galleryFitNtvPlayer(WebView player,int attempt){
+        if(galleryOriginal!=player||galleryFrameShown||isFinishing()||isDestroyed())return;
+        if(attempt>=60){
+            galleryFrameDiagnostic="NTV_PLAYER_NOT_FOUND";
+            if(galleryPlayerStatus!=null)galleryPlayerStatus.setText("НТВ: плеер не найден\\nНажмите для повтора.");
+            return;
+        }
+        String js="(function(){try{var p=document.querySelector('.ntv-player')||document.querySelector('#video-vod .video-js')||document.querySelector('#vod-player__wrapp video');if(!p)return 'WAIT_PLAYER';" +
+            "function css(e,o){Object.keys(o).forEach(function(k){e.style.setProperty(k,o[k],'important');});}" +
+            "for(var n=p;n&&n!==document.body;n=n.parentElement){if(n.parentElement)Array.from(n.parentElement.children).forEach(function(x){if(x!==n&&!x.contains(p))css(x,{display:'none'});});}" +
+            "css(document.documentElement,{width:'100%',height:'100%',margin:'0',padding:'0',overflow:'hidden',background:'#000'});" +
+            "css(document.body,{width:'100%',height:'100%',margin:'0',padding:'0',overflow:'hidden',background:'#000'});" +
+            "css(p,{position:'fixed',left:'0',top:'0',width:'100vw',height:'100vh',margin:'0',padding:'0',overflow:'hidden',background:'#000',zIndex:'999999'});" +
+            "document.querySelectorAll('.video-js,video.vjs-tech,video').forEach(function(v){css(v,{width:'100%',height:'100%',maxWidth:'none',maxHeight:'none'});});return 'READY';" +
+            "}catch(e){return 'NTV_JS_ERROR';}})()";
+        player.evaluateJavascript(js,result->{
+            if(galleryOriginal!=player||galleryFrameShown)return;
+            String state=result==null?"NO_RESULT":result.replace("\\"","").replace("\"","");
+            if("READY".equals(state)){
+                galleryFrameDiagnostic="NTV_PLAYER_READY";
+                galleryRevealDirectRutube(player);
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_NTV_FRAME_VISIBLE");
+            }else{
+                galleryFrameDiagnostic=state;
+                player.postDelayed(()->galleryFitNtvPlayer(player,attempt+1),500L);
+            }
+        });
     }
     private void galleryRevealDirectRutube(WebView player){
         if(galleryOriginal!=player||galleryFrameShown)return;
@@ -1054,7 +1094,7 @@ methods=r'''
         player.setAlpha(1f);player.setFocusable(true);player.setFocusableInTouchMode(true);
         if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
         if(!player.isInTouchMode())player.requestFocus();
-        android.util.Log.i("RuFilmTV-DIAG","Первый канал".equals(galleryCurrentProvider)?"GALLERY_1TV_FRAME_VISIBLE":"GALLERY_RUTUBE_EMBED_VISIBLE");
+        android.util.Log.i("RuFilmTV-DIAG","Первый канал".equals(galleryCurrentProvider)?"GALLERY_1TV_FRAME_VISIBLE":"NTV".equals(galleryCurrentProvider)?"GALLERY_NTV_FRAME_VISIBLE":"GALLERY_RUTUBE_EMBED_VISIBLE");
     }
     private void galleryLocateOriginalFrame(WebView player,String source,int attempt){
         if(galleryOriginal!=player||galleryRevealPending||galleryFrameShown||galleryLocateInFlight)return;
