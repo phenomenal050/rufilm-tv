@@ -252,11 +252,34 @@ jobs:
           echo "APP_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "APK_ARTIFACT_NAME=RuFilmTV-Gallery-$VERSION_NAME-APK" >> "$GITHUB_ENV"
+      - name: Configure resilient Maven Central mirror
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/maven-central-mirror.init.gradle" <<'GRADLE'
+          allprojects {
+            repositories {
+              maven {
+                name = "GoogleCloudMavenCentralMirror"
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+              }
+            }
+          }
+          GRADLE
       - name: Verify resolved Media3 runtime dependencies
         working-directory: rufilm-tv-2.9
         run: |
           set -euo pipefail
-          gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/media3-dependencies.txt"
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --init-script "$RUNNER_TEMP/maven-central-mirror.init.gradle" :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/media3-dependencies.txt"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Dependency verification failed after 3 attempts (Maven mirror plus configured fallback repositories)."
+              exit 1
+            fi
+            echo "Dependency resolution attempt $attempt failed; retrying in 25 seconds."
+            sleep 25
+          done
           python3 - <<'PY'
           import os,re
           from pathlib import Path
@@ -271,7 +294,19 @@ jobs:
           PY
       - name: Build APK with isolated Gallery signing key
         working-directory: rufilm-tv-2.9
-        run: gradle --no-daemon assembleDebug
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --init-script "$RUNNER_TEMP/maven-central-mirror.init.gradle" assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::APK build failed after 3 attempts."
+              exit 1
+            fi
+            echo "APK build attempt $attempt failed; retrying in 25 seconds."
+            sleep 25
+          done
       - name: Verify APK package metadata, signing and SHA-256
         run: |
           set -euo pipefail
