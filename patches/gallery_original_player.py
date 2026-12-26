@@ -207,7 +207,7 @@ methods=r'''
     private boolean galleryRevealPending,galleryFrameShown;
     private long galleryReadySince;
     private boolean galleryLocateInFlight;
-    private boolean galleryCursorProvider(){return "RUTUBE".equals(galleryCurrentProvider)||"Первый канал".equals(galleryCurrentProvider);}
+    private boolean galleryCursorProvider(){return "RUTUBE".equals(galleryCurrentProvider)||"Первый канал".equals(galleryCurrentProvider)||"NTV".equals(galleryCurrentProvider);}
     private View galleryRutubeCursor, galleryRutubeCursorTarget;
     private float galleryRutubeCursorX, galleryRutubeCursorY;
     private final Runnable galleryRutubeHideCursor=()->{
@@ -237,13 +237,24 @@ methods=r'''
                     super.onDraw(c);
                     float w=getWidth(),h=getHeight();
                     android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                    android.graphics.Path path=new android.graphics.Path();
-                    path.moveTo(w*.12f,h*.08f);path.lineTo(w*.12f,h*.83f);
-                    path.lineTo(w*.37f,h*.59f);path.lineTo(w*.55f,h*.93f);
-                    path.lineTo(w*.72f,h*.83f);path.lineTo(w*.55f,h*.51f);
-                    path.lineTo(w*.87f,h*.51f);path.close();
-                    p.setColor(Color.BLACK);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(3));c.drawPath(path,p);
-                    p.setColor(Color.WHITE);p.setStyle(android.graphics.Paint.Style.FILL);c.drawPath(path,p);
+                    if("NTV".equals(galleryCurrentProvider)){
+                        p.setStrokeCap(android.graphics.Paint.Cap.SQUARE);
+                        p.setStyle(android.graphics.Paint.Style.STROKE);
+                        p.setStrokeWidth(dp(5));p.setColor(Color.BLACK);
+                        c.drawLine(w/2f,h*.08f,w/2f,h*.92f,p);
+                        c.drawLine(w*.08f,h/2f,w*.92f,h/2f,p);
+                        p.setStrokeWidth(dp(2));p.setColor(Color.WHITE);
+                        c.drawLine(w/2f,h*.08f,w/2f,h*.92f,p);
+                        c.drawLine(w*.08f,h/2f,w*.92f,h/2f,p);
+                    }else{
+                        android.graphics.Path path=new android.graphics.Path();
+                        path.moveTo(w*.12f,h*.08f);path.lineTo(w*.12f,h*.83f);
+                        path.lineTo(w*.37f,h*.59f);path.lineTo(w*.55f,h*.93f);
+                        path.lineTo(w*.72f,h*.83f);path.lineTo(w*.55f,h*.51f);
+                        path.lineTo(w*.87f,h*.51f);path.close();
+                        p.setColor(Color.BLACK);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(3));c.drawPath(path,p);
+                        p.setColor(Color.WHITE);p.setStyle(android.graphics.Paint.Style.FILL);c.drawPath(path,p);
+                    }
                 }
             };
             galleryRutubeCursor.setFocusable(false);galleryRutubeCursor.setClickable(false);
@@ -1090,6 +1101,8 @@ methods=r'''
         }
         String js="(function(){try{var p=document.querySelector('.ntv-player')||document.querySelector('#video-vod')||document.querySelector('#vod-player__wrapp')||document.querySelector('#video-vod .video-js')||document.querySelector('#vod-player__wrapp video');if(!p)return 'WAIT_PLAYER';" +
             "function css(e,o){Object.keys(o).forEach(function(k){e.style.setProperty(k,o[k],'important');});}" +
+            "function hookNtvAds(){try{var vjs=window.videojs;if(!vjs||!vjs.getPlayers)return;var players=vjs.getPlayers();Object.keys(players).forEach(function(k){var pl=players[k];if(!pl||pl.__galleryNtvAdsHook)return;pl.__galleryNtvAdsHook=true;pl.on('play',function(){try{pl.trigger('nopreroll');console.log('GALLERY_NTV_NOPREROLL');}catch(e){}});});Object.keys(players).forEach(function(k){var pl=players[k];if(!pl||!pl.ads||pl.ads.__galleryNtvStartWrapped||typeof pl.ads.startLinearAdMode!=='function')return;pl.ads.startLinearAdMode=function(){console.log('GALLERY_NTV_AD_BREAK_SUPPRESSED');return false;};pl.ads.__galleryNtvStartWrapped=true;});}catch(e){}};" +
+            "hookNtvAds();var galleryNtvHookTimer=setInterval(function(){hookNtvAds();if(!document.querySelector('.video-js')){clearInterval(galleryNtvHookTimer);return;}},250);setTimeout(function(){clearInterval(galleryNtvHookTimer);},20000);" +
             "var adCss=document.createElement('style');adCss.id='gallery-ntv-ad-cleanup';adCss.textContent='[id^=adfox_],[class*=adfox],iframe[src*=adfox],[data-adfox],.ntv-banner-ad,.ntv-ad-banner{display:none!important;visibility:hidden!important;pointer-events:none!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;max-width:0!important;max-height:0!important}';(document.head||document.documentElement).appendChild(adCss);" +
             "function cleanNtvAds(){document.querySelectorAll('[id^=adfox_],[class*=adfox],iframe[src*=adfox],[data-adfox],.ntv-banner-ad,.ntv-ad-banner').forEach(function(e){if(e.matches('video,video *, .video-js,.video-js *')||e.querySelector('video'))return;e.style.setProperty('display','none','important');e.style.setProperty('visibility','hidden','important');e.style.setProperty('pointer-events','none','important');});}" +
             "cleanNtvAds();if(!document.__galleryNtvAdObserver&&document.documentElement){document.__galleryNtvAdObserver=new MutationObserver(cleanNtvAds);document.__galleryNtvAdObserver.observe(document.documentElement,{childList:true,subtree:true});}" +
