@@ -1,4 +1,4 @@
-name: Build Gallery 80 personal artwork
+name: Build Gallery 81 personal artwork
 # Re-run validation after native TV Java escape fix.
 # Native serial routing build trigger
 # Isolated test package; dedicated Gallery signing only.
@@ -6,7 +6,7 @@ name: Build Gallery 80 personal artwork
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery80-artwork-private']
+    branches: ['experiment/gallery81-artwork-private']
 
 permissions:
   contents: write
@@ -217,7 +217,14 @@ jobs:
           python3 patches/gallery_original_player.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_theme.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery79_mail.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
-          python3 patches/gallery80_artwork.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java artwork rufilm-tv-2.9/app/src/main/assets
+          mkdir -p "$RUNNER_TEMP/gallery-artwork"
+          cat artwork81/pack.part* > "$RUNNER_TEMP/gallery-artwork.zip"
+          echo "ad7fbb97b5ae8a0f415ca82b6212a7a18f5238edfd29c0791017b1069560e379  $RUNNER_TEMP/gallery-artwork.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gallery-artwork.zip" -d "$RUNNER_TEMP/gallery-artwork"
+          python3 patches/gallery81_artwork.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java "$RUNNER_TEMP/gallery-artwork" rufilm-tv-2.9/app/src/main/assets
+          install -D patches/GalleryArtworkStore.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/GalleryArtworkStore.java
+          install -D patches/GalleryArtworkImportActivity.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/GalleryArtworkImportActivity.java
+          python3 patches/gallery81_manifest.py rufilm-tv-2.9/app/src/main/AndroidManifest.xml
           install -D patches/GalleryArtworkNames.java rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/GalleryArtworkNames.java
           mkdir -p "$RUNNER_TEMP/artwork-tests"
           javac -d "$RUNNER_TEMP/artwork-tests" patches/GalleryArtworkNames.java patches/GalleryArtworkNamesTest.java
@@ -271,7 +278,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -n 1 | grep -F "name='tv.rufilm.gallery.test' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); names=set(z.namelist()); assert all("lib/"+abi+"/libopusV2JNI.so" in names for abi in ("armeabi-v7a","arm64-v8a","x86","x86_64")), "Missing Opus decoder ABI"' "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); files=[n for n in z.namelist() if n.startswith("assets/personal-artwork/images/") and n.endswith(".webp")]; assert len(files)==123; assert "assets/personal-artwork/index.json" in z.namelist()' "$APK"
+          python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); files=[n for n in z.namelist() if n.startswith("assets/personal-artwork/images/") and n.endswith(".webp")]; assert len(files)==474; assert "assets/personal-artwork/index.json" in z.namelist()' "$APK"
           sha256sum "$APK"
       - name: Archive optional APK copy in Actions
         id: apk_copy
@@ -283,20 +290,20 @@ jobs:
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish APK only in the private source repository
-        if: github.ref == 'refs/heads/experiment/gallery80-artwork-private'
+        if: github.ref == 'refs/heads/experiment/gallery81-artwork-private'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           REPO="$GITHUB_REPOSITORY"
           test "$(gh api "repos/$REPO" --jq .private)" = true
-          TAG="gallery80-artwork-private"
+          TAG="gallery81-artwork-private"
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           NAME="RuFilmTV-Gallery-$APP_VERSION_NAME.apk"
           cp "$APK" "$RUNNER_TEMP/$NAME"
           DIGEST="sha256:$(sha256sum "$APK" | cut -d' ' -f1)"
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease --title "Gallery 80 — personal artwork" --notes "Private personal artwork test. 41 shows, 123 images; not distributed via the public updater."
+            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease --title "Gallery 81 — personal artwork" --notes "Private personal artwork test. 158 shows, 474 images; not distributed via the public updater."
           fi
           EXISTING="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')"
           if [[ -z "$EXISTING" ]]; then

@@ -4,8 +4,15 @@ import java.util.Map;
 public final class GalleryArtworkNamesTest {
     public static void main(String[] args) {
         Map<String,String> aliases=new HashMap<>();
-        for(String name:new String[]{"60 минут","Подкаст.Лаб","Звёзды сошлись","Давай поженимся!","ЧП","Своя игра"})
+        for(String name:new String[]{"60 минут","Подкаст.Лаб","Звёзды сошлись","Давай поженимся!","ЧП","Своя игра","Человек и закон","Закон и порядок","Синяя птица"})
             aliases.put(GalleryArtworkNames.normalize(name),GalleryArtworkNames.normalize(name));
+        aliases.put(GalleryArtworkNames.normalize("60 ṃинẏƫ"),"60 минут");
+        aliases.put(GalleryArtworkNames.normalize("Синяя_nтицa"),"синяя птица");
+        check(aliases,"60 ṃинẏƫ 24.12.2026","60 минут");
+        check(aliases,"Синяя_nтицa","Синяя птица");
+        check(aliases,"Человек и закон","Человек и закон");
+        check(aliases,"Закон и порядок","Закон и порядок");
+        if(GalleryArtworkNames.match(aliases,"Человек и порядок")!=null)throw new AssertionError("ambiguous");
         check(aliases,"60 минут от 24.12.2026","60 минут");
         check(aliases,"Подкаст Лаб 24.12.2026","Подкаст.Лаб");
         check(aliases,"Звезды сошлись выпуск 2","Звёзды сошлись");
