@@ -1076,7 +1076,7 @@ methods=r'''
             "}catch(e){return 'NTV_JS_ERROR';}})()";
         player.evaluateJavascript(js,result->{
             if(galleryOriginal!=player||galleryFrameShown)return;
-            String state=result==null?"NO_RESULT":result.replace("\\"","").replace("\"","");
+            String state=result==null?"NO_RESULT":result.replace("\"","");
             if("READY".equals(state)){
                 galleryFrameDiagnostic="NTV_PLAYER_READY";
                 galleryRevealDirectRutube(player);
