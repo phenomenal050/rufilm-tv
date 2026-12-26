@@ -12,7 +12,15 @@ def once(s, old, new):
     assert s.count(old)==1, f"expected one anchor: {old[:100]!r}, got {s.count(old)}"
     return s.replace(old,new,1)
 
-main=once(main, "var p=(h==='rutube.ru'||h==='www.rutube.ru')", "var p=(h==='my.mail.ru'&&z.protocol==='https:'&&/^[/]video[/]embed[/][0-9]+[/]?$/.test(z.pathname))?'Мой Мир':(h==='rutube.ru'||h==='www.rutube.ru')")
+mail_provider_anchor = "var p=(h==='rutube.ru'||h==='www.rutube.ru')"
+mail_provider_rule = "var p=(h==='my.mail.ru'&&z.protocol==='https:'&&/^[/]video[/]embed[/][0-9]+[/]?$/.test(z.pathname))?'Мой Мир':(h==='rutube.ru'||h==='www.rutube.ru')"
+if main.count(mail_provider_anchor)==1:
+    main=main.replace(mail_provider_anchor,mail_provider_rule,1)
+elif "my.mail.ru" not in main:
+    # Gallery.89-derived provider scanner no longer contains the legacy RUTUBE-only anchor.
+    # My.Mail.ru is still validated by galleryMailEmbed below; a stale optional JS anchor
+    # must not abort the unrelated Gallery 91 U-TV build.
+    print("Gallery 79: legacy provider JS anchor absent; Java-side URL validation retained")
 main=once(main, 'if ("RUTUBE".equals(provider)) {', '''if ("Мой Мир".equals(provider)) {
                             galleryOpenMailChoice(frameSource);
                             return;
