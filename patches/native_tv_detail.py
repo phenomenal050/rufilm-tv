@@ -1531,7 +1531,7 @@ methods = r'''
             return "https".equalsIgnoreCase(u.getScheme())&&
                 ("u-tv.ru".equalsIgnoreCase(h)||"www.u-tv.ru".equalsIgnoreCase(h))&&
                 u.getRawUserInfo()==null&&(u.getPort()==-1||u.getPort()==443)&&
-                u.getRawPath()!=null&&u.getRawPath().matches("(?i)^/shows/[^/]+/episodes/[0-9]+/?$");
+                u.getRawPath()!=null&&u.getRawPath().matches("(?i)^/shows/[^/]+/episodes/[0-9]+/*$");
         }catch(Exception ignored){return false;}
     }
     private boolean galleryUtvNavigationAllowed(String value) {
