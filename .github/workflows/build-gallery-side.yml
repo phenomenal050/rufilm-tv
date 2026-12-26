@@ -6,7 +6,7 @@ name: Build Gallery 82 personal artwork
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery82-artwork-private', 'experiment/gallery88-ntv-frame']
+    branches: ['experiment/gallery82-artwork-private', 'experiment/gallery88-ntv-frame', 'experiment/gallery91-utv-edgeplayer']
 
 permissions:
   contents: write
@@ -215,6 +215,7 @@ jobs:
         run: |
           python3 patches/gallery_sidebar.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_original_player.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/gallery_utv.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery_theme.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery79_mail.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           mkdir -p "$RUNNER_TEMP/gallery-artwork"
