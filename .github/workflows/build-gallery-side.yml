@@ -6,7 +6,7 @@ name: Build Gallery 82 personal artwork
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery82-artwork-private', 'experiment/gallery88-ntv-frame']
+    branches: ['experiment/gallery82-artwork-private', 'experiment/gallery88-ntv-frame', 'experiment/gallery90-utv-player']
 
 permissions:
   contents: write
@@ -291,20 +291,20 @@ jobs:
           path: rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish APK only in the private source repository
-        if: github.ref == 'refs/heads/experiment/gallery88-ntv-frame'
+        if: github.ref == 'refs/heads/experiment/gallery90-utv-player'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           REPO="$GITHUB_REPOSITORY"
           test "$(gh api "repos/$REPO" --jq .private)" = true
-          TAG="gallery89-ntv-click"
+          TAG="gallery90-utv-player"
           APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
           NAME="RuFilmTV-Gallery-$APP_VERSION_NAME.apk"
           cp "$APK" "$RUNNER_TEMP/$NAME"
           DIGEST="sha256:$(sha256sum "$APK" | cut -d' ' -f1)"
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease --title "Gallery 89 — NTV click-through native frame test" --notes "Private isolated NTV player-in-frame test based on Gallery 82. Not distributed via the public updater."
+            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease --title "Gallery 90 — U-TV official player in native frame test" --notes "Private isolated U-TV official EdgePlayer-in-frame test based on verified Gallery 89. Not distributed via the public updater."
           fi
           EXISTING="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')"
           if [[ -z "$EXISTING" ]]; then
