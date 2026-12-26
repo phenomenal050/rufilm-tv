@@ -581,7 +581,7 @@ methods = r'''
           "var alloha=!!(q.token_movie||/alloha|stravers|quartz/.test(h));var ps=slug.match(/-(\\d+)-sezon(?:-|$)/i);var pageSeason=ps?Number(ps[1]):Number((sm&&sm[1])||q.season||1);" +
           "var apiRequestNeeded=alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed&&!window.__rfNativeApiRequested;if(apiRequestNeeded)window.__rfNativeApiRequested=true;" +
           "return {index:i,provider:p,src:u,title:f.title||'',episodeCaption:(p==='VK'||p==='OK.ru'||p==='ВГТРК')?vkEpisodeCaption(f):'',host:h,alloha:alloha,season:pageSeason,episode:Number(q.episode||1),episodeCount:cm?Number(cm[1]):0,seasons:seasons,seasonLoading:!!window.__rfNativeSeasonInventoryPromise||(alloha&&!window.__rfNativeApiSeasons&&!window.__rfNativeApiFailed),apiRequestNeeded:apiRequestNeeded,kpId:kpId,seriesTitle:seriesTitle,seriesYear:seriesYear,hasEpisodeParam:Object.prototype.hasOwnProperty.call(q,'episode')};}).filter(Boolean);" +
-          "var externalSeen={};Array.from(document.querySelectorAll('a[href]')).forEach(function(link){try{var u=new URL(link.href,location.href);if(u.protocol!=='https:'||u.pathname==='/'||u.username||u.password||(u.port&&u.port!=='443')||(!link.querySelector('img')&&!/смотреть|видео/i.test(link.textContent||'')&&!/^(?:[/]shows[/]|[/]video[/]|[/]movies[/])/.test(u.pathname))||externalSeen[u.href])return;var provider=null;if(['1tv.ru','www.1tv.ru'].includes(u.hostname))provider='Первый канал';else if(['ntv.ru','www.ntv.ru'].includes(u.hostname)&&u.pathname.indexOf('/peredacha/')===0)provider='NTV';if(!provider)return;externalSeen[u.href]=true;a.push({index:100000+a.length,provider:provider,src:u.href,host:u.hostname,alloha:false});}catch(e){}});" +
+          "var externalSeen={};Array.from(document.querySelectorAll('a[href]')).forEach(function(link){try{var u=new URL(link.href,location.href);if(u.protocol!=='https:'||u.pathname==='/'||u.username||u.password||(u.port&&u.port!=='443')||(!link.querySelector('img')&&!/смотреть|видео/i.test(link.textContent||'')&&!/^(?:[/]shows[/]|[/]video[/]|[/]movies[/])/.test(u.pathname))||externalSeen[u.href])return;var provider=null;if(['1tv.ru','www.1tv.ru'].includes(u.hostname))provider='Первый канал';else if(['ntv.ru','www.ntv.ru'].includes(u.hostname)&&u.pathname.indexOf('/peredacha/')===0)provider='NTV';else if(['u-tv.ru','www.u-tv.ru'].includes(u.hostname)&&/^\/shows\//i.test(u.pathname)&&/\/episodes\//i.test(u.pathname))provider='U-TV';if(!provider)return;externalSeen[u.href]=true;a.push({index:100000+a.length,provider:provider,src:u.href,host:u.hostname,alloha:false});}catch(e){}});" +
           "if(/^[/]tv-show[/]/i.test(location.pathname)){var links="+galleryFirstChannelLinksScript()+";var pictures=Array.from(new Set(links.filter(function(x){try{var u=new URL(x[0]);return x[1]&&u.protocol==='https:'&&['1tv.ru','www.1tv.ru'].includes(u.hostname)&&u.pathname!=='/'&&!u.username&&!u.password&&(!u.port||u.port==='443');}catch(e){return false;}}).map(function(x){return x[0];})));if(pictures.length===1){a=a.filter(function(x){return x.provider!=='Первый канал';});a.push({index:100000+a.length,provider:'Первый канал',src:pictures[0],alloha:false});}}" +
           "if(/^[/]tv-show[/]/i.test(location.pathname)){var links="+galleryFirstChannelLinksScript()+";var ntvPictures=Array.from(new Set(links.filter(function(x){try{var u=new URL(x[0]);return x[1]&&u.protocol==='https:'&&['ntv.ru','www.ntv.ru'].includes(u.hostname)&&/^[/]peredacha[/]/i.test(u.pathname)&&!u.username&&!u.password&&(!u.port||u.port==='443');}catch(e){return false;}}).map(function(x){return x[0];})));var ntvOther=Array.from(new Set(links.filter(function(x){try{var u=new URL(x[0]);return u.protocol==='https:'&&['ntv.ru','www.ntv.ru'].includes(u.hostname)&&/^[/]peredacha[/]/i.test(u.pathname)&&!u.username&&!u.password&&(!u.port||u.port==='443');}catch(e){return false;}}).map(function(x){return x[0];})));var ntvMatches=ntvPictures.length?ntvPictures:ntvOther;console.log('GALLERY_NTV_LINK_SCAN pictures='+ntvPictures.length+' all='+ntvOther.length);if(ntvMatches.length===1){a=a.filter(function(x){return x.provider!=='NTV';});a.push({index:200000+a.length,provider:'NTV',src:ntvMatches[0],host:new URL(ntvMatches[0]).hostname,alloha:false});console.log('GALLERY_NTV_LINK_CAPTURED');}}"+"return JSON.stringify({frames:a});}catch(e){return JSON.stringify({frames:[],error:String(e)});}})()";
         scanView.evaluateJavascript(js, raw -> runOnUiThread(() -> {
@@ -1522,6 +1522,26 @@ methods = r'''
                 ("1tv.ru".equalsIgnoreCase(h)||"www.1tv.ru".equalsIgnoreCase(h))&&
                 u.getRawUserInfo()==null&&(u.getPort()==-1||u.getPort()==443)&&
                 u.getRawPath()!=null&&u.getRawPath().length()>1;
+        }catch(Exception ignored){return false;}
+    }
+    private boolean isGalleryUtvPage(String value) {
+        try {
+            java.net.URI u=new java.net.URI(value);
+            String h=u.getHost();
+            return "https".equalsIgnoreCase(u.getScheme())&&
+                ("u-tv.ru".equalsIgnoreCase(h)||"www.u-tv.ru".equalsIgnoreCase(h))&&
+                u.getRawUserInfo()==null&&(u.getPort()==-1||u.getPort()==443)&&
+                u.getRawPath()!=null&&u.getRawPath().matches("(?i)^/shows/[^/]+/episodes/[0-9]+/?$");
+        }catch(Exception ignored){return false;}
+    }
+    private boolean galleryUtvNavigationAllowed(String value) {
+        try {
+            java.net.URI u=new java.net.URI(value);
+            String h=u.getHost();
+            return "https".equalsIgnoreCase(u.getScheme())&&h!=null&&
+                (h.equalsIgnoreCase("u-tv.ru")||h.toLowerCase(java.util.Locale.ROOT).endsWith(".u-tv.ru")||
+                 h.equalsIgnoreCase("edgestream.ru")||h.toLowerCase(java.util.Locale.ROOT).endsWith(".edgestream.ru"))&&
+                u.getRawUserInfo()==null&&(u.getPort()==-1||u.getPort()==443);
         }catch(Exception ignored){return false;}
     }
     private boolean isGalleryNtvPage(String value) {
