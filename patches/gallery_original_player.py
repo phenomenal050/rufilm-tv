@@ -892,6 +892,10 @@ methods=r'''
                 // NTV is a direct player, but its subresources still pass through the ad filter.
                 // Keep first-party NTV media and all recognized stream/segment requests intact.
                 boolean filterHost=ntv||!java.util.Objects.equals(original.getHost(),u.getHost());
+                if(ntv&&galleryIsNtvAdRequest(requestUrl)){
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_NTV_AD_BLOCK exact="+u.getHost()+u.getPath());
+                    return emptyBlockedResponse();
+                }
                 if(filterHost&&!isRuFilmMediaRequest(requestUrl)
                         &&(isKnownAdRequest(requestUrl)||isAdRequest(requestUrl))){
                     if(ntv)android.util.Log.i("RuFilmTV-DIAG","GALLERY_NTV_AD_BLOCK host="+u.getHost());
@@ -1063,6 +1067,20 @@ methods=r'''
             android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_TIMEOUT");
         },(firstChannel||ntv)?90000L:15000L);
     }
+    private boolean galleryIsNtvAdRequest(String rawUrl){
+        if(rawUrl==null)return false;
+        try{
+            Uri u=Uri.parse(rawUrl);
+            String host=u.getHost(),path=u.getPath();
+            if(host==null||path==null)return false;
+            host=host.toLowerCase(java.util.Locale.ROOT);
+            path=path.toLowerCase(java.util.Locale.ROOT);
+            // The NTV log identifies this exact Yandex video-ad bootstrap.
+            // Do not block yastatic.net generally: it may serve legitimate assets.
+            return (host.equals("yastatic.net")||host.endsWith(".yastatic.net"))&&
+                path.equals("/pcode-static/measurers/122/video/adserving.js");
+        }catch(Exception ignored){return false;}
+    }
     private void galleryFitNtvPlayer(WebView player,int attempt){
         if(galleryOriginal!=player||galleryFrameShown||isFinishing()||isDestroyed())return;
         if(attempt>=60){
@@ -1072,6 +1090,9 @@ methods=r'''
         }
         String js="(function(){try{var p=document.querySelector('.ntv-player')||document.querySelector('#video-vod')||document.querySelector('#vod-player__wrapp')||document.querySelector('#video-vod .video-js')||document.querySelector('#vod-player__wrapp video');if(!p)return 'WAIT_PLAYER';" +
             "function css(e,o){Object.keys(o).forEach(function(k){e.style.setProperty(k,o[k],'important');});}" +
+            "var adCss=document.createElement('style');adCss.id='gallery-ntv-ad-cleanup';adCss.textContent='[id^=adfox_],[class*=adfox],iframe[src*=adfox],[data-adfox],.ntv-banner-ad,.ntv-ad-banner{display:none!important;visibility:hidden!important;pointer-events:none!important;width:0!important;height:0!important;min-width:0!important;min-height:0!important;max-width:0!important;max-height:0!important}';(document.head||document.documentElement).appendChild(adCss);" +
+            "function cleanNtvAds(){document.querySelectorAll('[id^=adfox_],[class*=adfox],iframe[src*=adfox],[data-adfox],.ntv-banner-ad,.ntv-ad-banner').forEach(function(e){if(e.matches('video,video *, .video-js,.video-js *')||e.querySelector('video'))return;e.style.setProperty('display','none','important');e.style.setProperty('visibility','hidden','important');e.style.setProperty('pointer-events','none','important');});}" +
+            "cleanNtvAds();if(!document.__galleryNtvAdObserver&&document.documentElement){document.__galleryNtvAdObserver=new MutationObserver(cleanNtvAds);document.__galleryNtvAdObserver.observe(document.documentElement,{childList:true,subtree:true});}" +
             "var video=p.matches&&p.matches('video')?p:p.querySelector('video.vjs-tech,video');" +
             "var root=p.matches&&p.matches('video')?(p.closest('.video-js,.ntv-player,#video-vod,#vod-player__wrapp')||p):p;" +
             "for(var n=root;n&&n!==document.body;n=n.parentElement){if(n.parentElement)Array.from(n.parentElement.children).forEach(function(x){if(x!==n&&!x.contains(root))css(x,{display:'none'});});}" +
