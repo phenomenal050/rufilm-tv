@@ -38,7 +38,7 @@ method = r'''    private void galleryPollUtvPlayer(WebView player,int attempt){
             "}catch(e){return 'UTV_JS_ERROR';}})()";
         player.evaluateJavascript(js,result->{
             if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
-            String status=result==null?"NO_JS_RESULT":result.replace("\\\"","").replace("\\n","");
+            String status="NO_JS_RESULT";try{Object decoded=new org.json.JSONTokener(result==null?"null":result).nextValue();status=String.valueOf(decoded);}catch(Exception ignored){}
             galleryFrameDiagnostic=status;
             if(status.startsWith("READY")){
                 galleryFrameShown=true;
@@ -108,4 +108,17 @@ once('''        }else if(ntv){
             player.loadUrl(source);
         }else player.loadUrl(pageUrl);''', "official U-TV page loading")
 
+
+once('View first=gallerySourceButtons.findViewWithTag(firstChannel?"Первый канал":ntv?"NTV":rutube?"RUTUBE":"Alloha");',
+     'View first=gallerySourceButtons.findViewWithTag(utv?"Ю ТВ":firstChannel?"Первый канал":ntv?"NTV":rutube?"RUTUBE":"Alloha");',
+     "U-TV focus navigation")
+
+once('''        }else if("NTV".equals(provider)){
+            galleryReleaseOriginal();galleryCurrentProvider=provider;''','''        }else if("Ю ТВ".equals(provider)){
+            galleryReleaseOriginal();galleryCurrentProvider=provider;
+            if(galleryEpisodePanel!=null){galleryEpisodePanel.removeAllViews();galleryEpisodePanel.setVisibility(View.GONE);}
+            galleryOriginalHolder.setVisibility(View.VISIBLE);clearCapturedMediaForNativeSelection();
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_UTV_AUTO_FRAME");galleryOpenOriginal(src,pageUrl);
+        }else if("NTV".equals(provider)){
+            galleryReleaseOriginal();galleryCurrentProvider=provider;''', "U-TV source selection")
 path.write_text(s,encoding="utf-8")
