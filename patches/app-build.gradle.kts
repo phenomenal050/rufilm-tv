@@ -1,4 +1,4 @@
-// Test updater direct metadata pointer
+// Isolated Gallery 89.1 NTV ad-filter and edge-to-edge fit test
 plugins { id("com.android.application") }
 
 val stableKeystorePath = System.getenv("ANDROID_NATIVE_KEYSTORE_PATH")
@@ -30,8 +30,8 @@ android {
         applicationId = "tv.rufilm.gallery.test"
         minSdk = 23
         targetSdk = 28
-        versionCode = 89
-        versionName = "4.3.151-gallery.89-ntv-click"
+        versionCode = 90
+        versionName = "4.3.151-gallery.89.1-ntv-adblock-fit"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"
@@ -75,7 +75,5 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.11.1")
 }
 
-// Native test build: separate package ID and dedicated signing key.
-// Stable RuFilmTV (tv.rufilm.app) remains untouched.
-
-// Route Alloha episode requests through the browser iframe before handing the manifest to Media3.
+// Separate test package and the existing dedicated Gallery signing key.
+// Stable RuFilmTV (tv.rufilm.app), Gallery.89 and public releases remain untouched.
