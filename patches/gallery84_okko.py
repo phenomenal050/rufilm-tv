@@ -80,7 +80,7 @@ once('    private String galleryCurrentProvider="";','''    private String galle
             }
         }
         galleryOriginalHolder.setVisibility(View.VISIBLE);
-        galleryOpenOriginal(src,page,false,true,provider);
+        gallery86OpenBorrowed(src,page);
     }
     private boolean gallery84ShowChoices(String provider,String page){
         java.util.ArrayList<org.json.JSONObject> choices=gallery84Choices.get(provider);
@@ -224,7 +224,19 @@ fit=r'''
  var w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
  if(w<8||h<8)return 'WAIT_VIEWPORT';
  if(!wrapper.classList.contains('fluid-width-video-wrapper'))return 'WAIT_WRAPPER';
- function set(n,k,v){n.style.setProperty(k,v,'important');}
+ if(!window.__rf86Restore){
+   var undo=[],sx0=window.scrollX||0,sy0=window.scrollY||0;
+   window.__rf86Style=function(n,k,v){
+     if(!undo.some(function(x){return x.n===n&&x.k===k;}))undo.push({n:n,k:k,v:n.style.getPropertyValue(k),p:n.style.getPropertyPriority(k)});
+     n.style.setProperty(k,v,'important');
+   };
+   window.__rf86Restore=function(){
+     undo.forEach(function(x){try{if(x.v)x.n.style.setProperty(x.k,x.v,x.p);else x.n.style.removeProperty(x.k);}catch(e){}});
+     window.__rf85Fitted=null;window.__rf86Style=null;window.__rf86Restore=null;
+     window.scrollTo(sx0,sy0);
+   };
+ }
+ function set(n,k,v){window.__rf86Style(n,k,v);}
  // Ordinary site chrome only. Do not hide provider controls, login, consent
  // dialogs, paywalls, warnings, or other access/permission overlays.
  function safeChrome(n){return n&&!n.contains(target)&&!n.querySelector('iframe,video,dialog,[role=dialog],[role=alert],form,input[type=password]')&&!n.closest('dialog,[role=dialog],[role=alert]');}
@@ -250,12 +262,23 @@ fit=r'''
  }
  if(Math.abs(rect.width-w)>=8||Math.abs(rect.height-h)>=8||Math.abs(rect.left)>=8||Math.abs(rect.top)>=8)return 'WAIT_GEOMETRY';
  var points=[[w/2,h/2],[w*.1,h*.1],[w*.9,h*.1],[w*.1,h*.9],[w*.9,h*.9]];
- var covered=points.filter(function(pt){return document.elementFromPoint(pt[0],pt[1])!==target;}).length;
- if(covered)return 'WAIT_COVERED_'+covered;
+ var hits=points.map(function(pt){return document.elementFromPoint(pt[0],pt[1]);});
+ var covered=hits.filter(function(n){return n!==target;}).length;
+ if(covered){
+   var types=hits.filter(function(n){return n!==target;}).map(function(n){
+     if(!n)return 'NONE';
+     if(n.closest('dialog,[role=dialog],[role=alert]'))return 'DIALOG';
+     if(n.closest('header,nav,footer'))return 'CHROME';
+     if(n.tagName==='IFRAME')return 'IFRAME';
+     return 'OTHER';
+   });
+   return 'WAIT_COVERED_'+covered+'_'+Array.from(new Set(types)).sort().join('_');
+ }
  return 'FRAME';
 }catch(e){return 'JS_ERROR';}})'''
 method='''    private void gallery84FitOfficial(WebView player,String source,boolean unused,int attempt){
         if(galleryOriginal!=player||galleryFrameShown||galleryLocateInFlight)return;
+        if(gallery86Borrowed==player&&!isGalleryOriginalTvPage(player.getUrl()))return;
         if(galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")||galleryFrameDiagnostic.startsWith("HTTP_"))return;
         galleryLocateInFlight=true;
         final int epoch=galleryVisualEpoch;
@@ -279,5 +302,97 @@ method='''    private void gallery84FitOfficial(WebView player,String source,boo
     }
 '''
 once('    private void galleryRevealDirectRutube(WebView player){',method+'    private void galleryRevealDirectRutube(WebView player){')
+
+# Use the real catalog document already loaded in the primary WebView.
+# Restore the existing parent, view properties, and CSS on selection/navigation.
+borrow=r'''
+    private WebView gallery86Borrowed;
+    private ViewGroup gallery86Parent;
+    private ViewGroup.LayoutParams gallery86Params;
+    private int gallery86Index,gallery86Visibility,gallery86Id,gallery86Up;
+    private float gallery86Alpha;
+    private boolean gallery86Focusable,gallery86TouchFocusable;
+    private void gallery86RestoreBorrowed(){
+        WebView player=gallery86Borrowed;
+        if(player==null)return;
+        gallery86Borrowed=null;
+        if(galleryOriginal==player)galleryOriginal=null;
+        galleryVisualEpoch++;
+        galleryLocateInFlight=false;galleryRevealPending=false;galleryFrameShown=false;
+        player.evaluateJavascript("(function(){if(window.__rf86Restore)window.__rf86Restore();})()",null);
+        if(player.getParent() instanceof ViewGroup)((ViewGroup)player.getParent()).removeView(player);
+        ViewGroup parent=gallery86Parent;gallery86Parent=null;
+        ViewGroup.LayoutParams params=gallery86Params;gallery86Params=null;
+        if(parent!=null){
+            parent.addView(player,Math.max(0,Math.min(gallery86Index,parent.getChildCount())),params);
+        }
+        player.setId(gallery86Id);player.setNextFocusUpId(gallery86Up);
+        player.setAlpha(gallery86Alpha);
+        player.setFocusable(gallery86Focusable);player.setFocusableInTouchMode(gallery86TouchFocusable);
+        player.setVisibility(gallery86Visibility);
+        android.util.Log.i("RuFilmTV-DIAG","OKKO_BORROWED_RESTORED");
+    }
+    private void gallery86OpenBorrowed(String source,String page){
+        if(galleryOriginalHolder==null||web==null)return;
+        if(!gallery84Host(source,"Okko")||!java.util.Objects.equals(web.getUrl(),page)||!isGalleryOriginalTvPage(page)||!(web.getParent() instanceof ViewGroup)){
+            galleryOriginalHolder.removeAllViews();
+            TextView warning=text("Okko: исходная страница недоступна",15,Color.WHITE,true);
+            warning.setGravity(Gravity.CENTER);
+            galleryOriginalHolder.addView(warning,new FrameLayout.LayoutParams(-1,-1));
+            android.util.Log.w("RuFilmTV-DIAG","OKKO_BORROWED_PAGE_UNAVAILABLE");
+            return;
+        }
+        final WebView player=web;
+        gallery86Parent=(ViewGroup)player.getParent();
+        gallery86Index=gallery86Parent.indexOfChild(player);
+        gallery86Params=player.getLayoutParams();
+        gallery86Visibility=player.getVisibility();gallery86Alpha=player.getAlpha();
+        gallery86Id=player.getId();gallery86Up=player.getNextFocusUpId();
+        gallery86Focusable=player.isFocusable();gallery86TouchFocusable=player.isFocusableInTouchMode();
+        gallery86Borrowed=player;galleryOriginal=player;gallery84OfficialActive=true;
+        galleryCurrentProvider="Okko";galleryVisualEpoch++;
+        final int epoch=galleryVisualEpoch;
+        galleryLocateInFlight=false;galleryRevealPending=false;galleryFrameShown=false;
+        galleryFrameDiagnostic="OKKO_BORROWED_DOCUMENT";
+        player.setVisibility(View.INVISIBLE);player.setAlpha(0f);
+        gallery86Parent.removeView(player);
+        galleryOriginalHolder.removeAllViews();
+        galleryOriginalHolder.addView(player,new FrameLayout.LayoutParams(-1,-1));
+        if(player.getId()==View.NO_ID)player.setId(View.generateViewId());
+        player.setFocusable(false);player.setFocusableInTouchMode(false);
+        player.setVisibility(View.VISIBLE);
+        if(gallery84Selector!=null)for(int i=0;i<gallery84Selector.getChildCount();i++){
+            View item=gallery84Selector.getChildAt(i);
+            item.setNextFocusDownId(player.getId());
+            if(item.isSelected())player.setNextFocusUpId(item.getId());
+        }
+        galleryPlayerStatus=text("Загрузка оригинального плеера…",15,Color.WHITE,true);
+        galleryPlayerStatus.setGravity(Gravity.CENTER);galleryPlayerStatus.setBackgroundColor(bg|0xff000000);
+        galleryPlayerStatus.setElevation(dp(12));galleryPlayerStatus.setClickable(true);
+        galleryOriginalHolder.addView(galleryPlayerStatus,new FrameLayout.LayoutParams(-1,-1));
+        galleryPlayerStatus.bringToFront();
+        android.util.Log.i("RuFilmTV-DIAG","OKKO_BORROWED_ATTACHED adFilter="+isAdFilteringEnabled());
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+            if(gallery86Borrowed==player&&galleryVisualEpoch==epoch&&java.util.Objects.equals(page,player.getUrl()))
+                gallery84FitOfficial(player,source,false,0);
+        },450L);
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+            if(gallery86Borrowed!=player||galleryVisualEpoch!=epoch||galleryFrameShown||galleryPlayerStatus==null)return;
+            galleryPlayerStatus.setText("Okko: "+galleryFrameDiagnostic+"\nНажмите для повтора.");
+            galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();gallery86OpenBorrowed(source,page);});
+            android.util.Log.w("RuFilmTV-DIAG","OKKO_BORROWED_TIMEOUT");
+        },90000L);
+    }
+'''
+once('    private void galleryRevealDirectRutube(WebView player){',borrow+'    private void galleryRevealDirectRutube(WebView player){')
+once('        if(galleryFullscreenOwner!=null)galleryExitFullscreen();\n        if(galleryOriginal!=null){',
+     '        if(galleryFullscreenOwner!=null)galleryExitFullscreen();\n        gallery86RestoreBorrowed();\n        if(galleryOriginal!=null){')
+once('galleryResumeFirstChannelCatalog();web.goBack();return;', 'if(gallery86Borrowed!=null)galleryReleaseOriginal();else galleryResumeFirstChannelCatalog();web.goBack();return;')
+once('galleryResumeFirstChannelCatalog();galleryCatalogPages.clear();navigate(menuIndex);',
+     'if(gallery86Borrowed!=null)galleryReleaseOriginal();else galleryResumeFirstChannelCatalog();galleryCatalogPages.clear();navigate(menuIndex);')
+once('        if("Первый канал".equals(galleryCurrentProvider)&&galleryOriginal!=null)return;',
+     '        if(gallery86Borrowed==web&&gallery86Borrowed!=null&&"Okko".equals(galleryCurrentProvider))return;\n        if("Первый канал".equals(galleryCurrentProvider)&&galleryOriginal!=null)return;')
+once('        galleryFrameShown=true;\n        player.setAlpha(1f);player.setFocusable(true);player.setFocusableInTouchMode(true);',
+     '        galleryFrameShown=true;\n        if(gallery86Borrowed==player)android.util.Log.i("RuFilmTV-DIAG","OKKO_BORROWED_FRAME_VISIBLE");\n        player.setAlpha(1f);player.setFocusable(true);player.setFocusableInTouchMode(true);')
 p.write_text(s,encoding="utf-8")
-print("Gallery85 isolated Okko site ad filtering and frame visibility installed")
+print("Gallery86 reuses existing Okko parent WebView")
