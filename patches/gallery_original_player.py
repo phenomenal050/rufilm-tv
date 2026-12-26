@@ -886,13 +886,17 @@ methods=r'''
         android.util.Log.i("RuFilmTV-DIAG","GALLERY_AD_FILTER_ENABLED "+isAdFilteringEnabled());
         player.setWebViewClient(new android.webkit.WebViewClient(){
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v,android.webkit.WebResourceRequest request){
-                if(direct||request==null||request.isForMainFrame()||!isAdFilteringEnabled())return super.shouldInterceptRequest(v,request);
+                if(request==null||request.isForMainFrame()||!isAdFilteringEnabled()||(direct&&!ntv))return super.shouldInterceptRequest(v,request);
                 Uri u=request.getUrl();
                 String requestUrl=u.toString();
-                // Existing user-controlled filtering; preserve provider host and media.
-                if(!java.util.Objects.equals(original.getHost(),u.getHost())&&!isRuFilmMediaRequest(requestUrl)
-                        &&(isKnownAdRequest(requestUrl)||isAdRequest(requestUrl)))
+                // NTV is a direct player, but its subresources still pass through the ad filter.
+                // Keep first-party NTV media and all recognized stream/segment requests intact.
+                boolean filterHost=ntv||!java.util.Objects.equals(original.getHost(),u.getHost());
+                if(filterHost&&!isRuFilmMediaRequest(requestUrl)
+                        &&(isKnownAdRequest(requestUrl)||isAdRequest(requestUrl))){
+                    if(ntv)android.util.Log.i("RuFilmTV-DIAG","GALLERY_NTV_AD_BLOCK host="+u.getHost());
                     return emptyBlockedResponse();
+                }
                 return super.shouldInterceptRequest(v,request);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v,android.webkit.WebResourceRequest request){
@@ -1066,13 +1070,17 @@ methods=r'''
             if(galleryPlayerStatus!=null)galleryPlayerStatus.setText("НТВ: плеер не найден\\nНажмите для повтора.");
             return;
         }
-        String js="(function(){try{var p=document.querySelector('.ntv-player')||document.querySelector('#video-vod .video-js')||document.querySelector('#vod-player__wrapp video');if(!p)return 'WAIT_PLAYER';" +
+        String js="(function(){try{var p=document.querySelector('.ntv-player')||document.querySelector('#video-vod')||document.querySelector('#vod-player__wrapp')||document.querySelector('#video-vod .video-js')||document.querySelector('#vod-player__wrapp video');if(!p)return 'WAIT_PLAYER';" +
             "function css(e,o){Object.keys(o).forEach(function(k){e.style.setProperty(k,o[k],'important');});}" +
-            "for(var n=p;n&&n!==document.body;n=n.parentElement){if(n.parentElement)Array.from(n.parentElement.children).forEach(function(x){if(x!==n&&!x.contains(p))css(x,{display:'none'});});}" +
+            "var video=p.matches&&p.matches('video')?p:p.querySelector('video.vjs-tech,video');" +
+            "var root=p.matches&&p.matches('video')?(p.closest('.video-js,.ntv-player,#video-vod,#vod-player__wrapp')||p):p;" +
+            "for(var n=root;n&&n!==document.body;n=n.parentElement){if(n.parentElement)Array.from(n.parentElement.children).forEach(function(x){if(x!==n&&!x.contains(root))css(x,{display:'none'});});}" +
             "css(document.documentElement,{width:'100%',height:'100%',margin:'0',padding:'0',overflow:'hidden',background:'#000'});" +
             "css(document.body,{width:'100%',height:'100%',margin:'0',padding:'0',overflow:'hidden',background:'#000'});" +
-            "css(p,{position:'fixed',left:'0',top:'0',width:'100vw',height:'100vh',margin:'0',padding:'0',overflow:'hidden',background:'#000',zIndex:'999999'});" +
-            "document.querySelectorAll('.video-js,video.vjs-tech,video').forEach(function(v){css(v,{width:'100%',height:'100%',maxWidth:'none',maxHeight:'none'});});return 'READY';" +
+            "css(root,{position:'fixed',inset:'0',left:'0',top:'0',right:'0',bottom:'0',width:'100vw',height:'100vh',minWidth:'0',minHeight:'0',maxWidth:'none',maxHeight:'none',margin:'0',padding:'0',border:'0',boxSizing:'border-box',overflow:'hidden',background:'#000',zIndex:'999999',transform:'none',aspectRatio:'auto'});" +
+            "root.querySelectorAll('.video-js').forEach(function(e){css(e,{position:'absolute',inset:'0',width:'100%',height:'100%',margin:'0',padding:'0',aspectRatio:'auto',overflow:'hidden',boxSizing:'border-box'});});" +
+            "root.querySelectorAll('video.vjs-tech,video').forEach(function(e){css(e,{position:'absolute',inset:'0',width:'100%',height:'100%',margin:'0',padding:'0',objectFit:'contain',maxWidth:'none',maxHeight:'none'});});" +
+            "if(!video)return 'WAIT_VIDEO';return 'READY';" +
             "}catch(e){return 'NTV_JS_ERROR';}})()";
         player.evaluateJavascript(js,result->{
             if(galleryOriginal!=player||galleryFrameShown)return;
