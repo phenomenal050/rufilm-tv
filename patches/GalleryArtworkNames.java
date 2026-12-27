@@ -8,6 +8,54 @@ final class GalleryArtworkNames {
         return Normalizer.normalize(title,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replace('ё','е')
             .replaceAll("[^\\p{L}\\p{Nd}]+"," ").trim();
     }
+    // One title parser for all artwork sources and both aspect ratios.
+    private static final String NUMBER="\\d{1,4}(?:\\s*[-–—]?\\s*(?:я|й|ая|ый|ой|е|ые|х))?";
+    private static final String NUMBERS=NUMBER+"(?:\\s*(?:[,;/+&–—-]|и)\\s*"+NUMBER+")*";
+    private static final String UNIT="(?:сезон(?:а|ов|ы)?|сери(?:я|и|й|ю|ями)|выпуск(?:а|ов|и)?|эпизод(?:а|ов|ы)?)";
+    static String searchTitle(String raw){
+        if(raw==null)return "";
+        String title=Normalizer.normalize(raw,Normalizer.Form.NFKC).trim();
+        String boundary="[\\s.,:;!?(\\[«–—-]+", end="(?=$|[^\\p{L}\\p{Nd}])";
+        title=title.replaceFirst("(?iu)"+boundary+NUMBERS+"\\s*"+UNIT+end+".*$","");
+        title=title.replaceFirst("(?iu)"+boundary+UNIT+"\\s*№?\\s*"+NUMBERS+end+".*$","");
+        title=title.replaceFirst("(?iu)"+boundary+"s\\s*\\d+\\s*e\\s*\\d+"+end+".*$","");
+        title=title.replaceFirst("(?iu)"+boundary+"(?:(?:выпуск|эфир)\\s+)?(?:от\\s+)?\\d{1,2}[./-]\\d{1,2}[./-](?:19|20)\\d{2}"+end+".*$","");
+        title=title.replaceFirst("(?iu)"+boundary+"(?:от\\s+)?\\d{1,2}\\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)"+end+".*$","");
+        title=title.replaceFirst("(?iu)"+boundary+"(?:все\\s+серии|нов(?:ый\\s+выпуск|ая\\s+серия)|последн(?:ий\\s+выпуск|яя\\s+серия)|смотреть\\s+онлайн|смотрите\\s+онлайн|в\\s+хорошем\\s+качестве)"+end+".*$","");
+        title=title.replaceFirst("(?iu)\\s+(?:Full\\s*HD|HD|1080p|720p|4K)\\s*$","");
+        title=title.replaceFirst("[\\s:;–—-]+$","").trim();
+        return title.isEmpty()?raw.trim():title;
+    }
+    static int searchTitleScore(String heading,String candidate,boolean episodic){
+        String title=normalize(heading), c=normalize(candidate);
+        if(title.isEmpty()||c.isEmpty())return 0;
+        if(title.equals(c))return 1000;
+        if(!title.startsWith(c+" "))return 0;
+        String tail=title.substring(c.length()+1);
+        if(!episodic&&tail.matches("\\d+(?: \\d+)*"))return 0;
+        // Full-word prefixes, including a single word; never a fragment of a word.
+        if(c.length()>=3)return 100+Math.min(150,c.length());
+        return 0;
+    }
+    static String[] searchTerms(String cleaned,boolean episodic){
+        String name=cleaned==null?"":cleaned.trim();
+        LinkedHashSet<String> terms=new LinkedHashSet<>();
+        if(name.isEmpty())return new String[0];
+        terms.add(name);
+        String shortName=name.replaceFirst("\\s*[:;]\\s*.+$|\\s+[–—-]\\s+.+$","").trim();
+        if(!shortName.equals(name)&&shortName.length()>=3)terms.add(shortName);
+        if(episodic){
+            String noNumbers=name.replaceFirst("\\s+\\d+(?:\\s*[,–—-]\\s*\\d+)*$","").trim();
+            if(noNumbers.length()>=3)terms.add(noNumbers);
+        }
+        String[] words=name.split("\\s+");
+        if(words.length>2&&terms.size()<3){
+            String prefix=String.join(" ",Arrays.copyOf(words,Math.min(3,words.length-1)));
+            if(prefix.length()>=5)terms.add(prefix);
+        }
+        if(terms.size()<3&&words.length>1&&words[0].length()>=3&&(episodic||!words[1].matches("\\d+")))terms.add(words[0]);
+        return terms.toArray(new String[0]);
+    }
     static final class Match {
         final String id,key,mode;
         Match(String id,String key,String mode){this.id=id;this.key=key;this.mode=mode;}
@@ -20,6 +68,9 @@ final class GalleryArtworkNames {
         String key=normalize(title);
         if(key.isEmpty())return new Match(null,"","empty");
         String original=key;
+        String direct=index.get(original);if(direct!=null)return new Match(direct,original,"exact");
+        String cleaned=normalize(searchTitle(title));
+        String cleanId=index.get(cleaned);if(cleanId!=null)return new Match(cleanId,cleaned,"episode_suffix");
         for(int i=0;i<5;i++){
             String found=index.get(key);if(found!=null)return new Match(found,key,key.equals(original)?"exact":"episode_suffix");
             String next=key.replaceFirst(" (?:от |выпуск |эфир |выпуск от |эфир от )?\\d{1,2} \\d{1,2} (?:19|20)\\d{2}(?: .*)?$","")

@@ -30,6 +30,25 @@ public final class GalleryArtworkNamesTest {
             throw new AssertionError("Ambiguous titles must not match");
         if(GalleryArtworkNames.match(aliases,"Сатьянка")!=null)
             throw new AssertionError("Partial word must not match");
+        clean("Дерзкая 1, 2 серия","Дерзкая");
+        clean("Дерзкая 1 и 2 серии","Дерзкая");
+        clean("Дерзкая 1, 2, 3 серии смотреть онлайн","Дерзкая");
+        clean("Великолепная пятёрка 8-й сезон 90 серия","Великолепная пятёрка");
+        clean("Любовь без границ серия 12","Любовь без границ");
+        clean("5 минут тишины 6 сезон 1 серия","5 минут тишины");
+        clean("60 минут 28.12.2026","60 минут");
+        clean("ДНК новый выпуск от 28 декабря","ДНК");
+        clean("Брат 2","Брат 2");
+        clean("Три кота 5 серия","Три кота");
+        clean("Дерзкая S01E02","Дерзкая");
+        if(GalleryArtworkNames.searchTitleScore("Дерзкая дополнительная подпись","Дерзкая",true)<=0)throw new AssertionError("one word prefix");
+        if(GalleryArtworkNames.searchTitleScore("Дерзкая","Дерз",true)!=0)throw new AssertionError("partial word");
+        if(GalleryArtworkNames.searchTitleScore("Брат 2","Брат",false)!=0)throw new AssertionError("numbered movie");
+        if(GalleryArtworkNames.searchTitleScore("Великолепная пятерка","Великолепная пятерка",true)<=GalleryArtworkNames.searchTitleScore("Великолепная пятерка","Великолепная",true))throw new AssertionError("exact priority");
+        if(!java.util.Arrays.asList(GalleryArtworkNames.searchTerms("Дерзкая дополнительные слова",true)).contains("Дерзкая"))throw new AssertionError("short query");
+    }
+    private static void clean(String query,String expected){
+        if(!expected.equals(GalleryArtworkNames.searchTitle(query)))throw new AssertionError(query+" -> "+GalleryArtworkNames.searchTitle(query));
     }
     private static void check(Map<String,String> aliases,String query,String expected){
         if(!GalleryArtworkNames.normalize(expected).equals(GalleryArtworkNames.match(aliases,query)))
