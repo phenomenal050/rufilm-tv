@@ -939,6 +939,7 @@ methods=r'''
                 if(rutube)return !galleryRutubeNavigationAllowed(u.toString());
                 if(firstChannel)return !(galleryFirstChannelEmbed(u.toString())||isGalleryFirstChannelPage(u.toString())||isGalleryOriginalTvPage(u.toString()));
                 if(ntv)return !galleryNtvNavigationAllowed(u.toString());
+                if(youtube)return true;
                 return !"https".equalsIgnoreCase(u.getScheme())||!java.util.Objects.equals(detail.getHost(),u.getHost());
             }
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){
@@ -1082,6 +1083,14 @@ methods=r'''
         }else if(ntv){
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_NTV_OFFICIAL_PAGE_IN_FRAME");
             player.loadUrl(source);
+        }else if(youtube){
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_YOUTUBE_LIGHTWEIGHT_EMBED");
+            if(web!=null&&web!=player&&web.getVisibility()!=View.VISIBLE&&galleryFirstChannelPausedCatalog==null){
+                galleryFirstChannelPausedCatalog=web;
+                web.onPause();
+            }
+            String html="<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"strict-origin-when-cross-origin\"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><div style=\"width:100%;height:100%\"><iframe src=\""+android.text.TextUtils.htmlEncode(source)+"\" title=\"YouTube video player\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen\" allowfullscreen></iframe></div></body></html>";
+            player.loadDataWithBaseURL("https://tv.rufilm.gallery.test/",html,"text/html","UTF-8",null);
         }else player.loadUrl(pageUrl);
         // onPageStarted owns the readiness polling for this navigation.
         // A separate UI deadline also covers navigation errors and missing callbacks.
