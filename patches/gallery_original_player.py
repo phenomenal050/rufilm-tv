@@ -564,12 +564,14 @@ methods=r'''
             Button badge=button(label,false);
             sidebarProviderIcon(badge,provider);
             if("YouTube".equals(provider)){
-                android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(112,78,android.graphics.Bitmap.Config.ARGB_8888);
-                android.graphics.Canvas canvas=new android.graphics.Canvas(bitmap);
-                android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                paint.setColor(0xffff0000);canvas.drawRoundRect(new android.graphics.RectF(0,0,112,78),19,19,paint);
-                paint.setColor(Color.WHITE);android.graphics.Path triangle=new android.graphics.Path();triangle.moveTo(45,22);triangle.lineTo(45,56);triangle.lineTo(74,39);triangle.close();canvas.drawPath(triangle,paint);
-                android.graphics.drawable.BitmapDrawable logo=new android.graphics.drawable.BitmapDrawable(getResources(),bitmap);logo.setBounds(0,0,dp(43),dp(30));badge.setText("");badge.setCompoundDrawables(logo,null,null,null);badge.setGravity(Gravity.CENTER);
+                try{
+                    byte[] bytes=android.util.Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAKAAAAAjBAMAAADhxRxoAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAAAMFBMVEUAAAD+ATH+/v7////////////8ABz9ADH8LFT8ATL/AFz6VXT6kqb6dI37ucZ/AACYboNVAAAAEHRSTlMA/fkOXqMPoP9mAv////8CaxzzUQAAA5dJREFUeNqVlsFrJEUUxn/VNYluNJkeRIJiZmZzEIJ2UmufBbMIshddVk97cWDBi5f9BwRhj168COLF8RKQLBi8C9GAB6G1NuVNdhyMkkUnO8WuiTqmpj30ZqZ6ZjrOPGi6qt+rr76q+uq9FjS2bqy3e00GNt8IVr7b6jGlxTjtdcXC6bvN8aj5KzSlwmmkIhkByCyZjC8aYmfS9zk7JUW5SQePYml+e2Lcvw3X3KSDYZOOvyRVCgFIdx2ApEXVev7SZwuTZ16Imy2qlqBFJedYamXMChgH1wscWzciRQgRUjODlYo90mLaEfRnwSNQRZt96ixAOOp4sLoKly5Wi3i0Cxx9TFoXEBIt6ngoEg2yxtFuXkqZFGOnz1kySARSY4kT4gSpcDoG6CJjIJGKTDGJBKRKZJyIwRE+tnMlJ+2uo0ZF11iSSUwSJ8N5alSt9jq7sdOgdOy08gAXvnjFRzx21Fj6sSpb0dN3eel2rK/xh52r93eoUc0a1/jJ1KgG7aDsDG9oLu7KC4PdnPv8Y//SfFRO1+4tH5SF7Tg4vGzvnRyW/+bn3y0hWUOcHC7/ElI6JH3eLj/TBlsNfFLv3fQ6u2AJI1L3MsD+BDWm2esIMEZagIc5wD+3b+YGWDQ42ebSU7io+PAqINiHSh2RA+Tktt8zBhlSF3D3+wmCHNgLSYggItB7o4AcP+v3NhBgBcjoPMCHMeAgVRu4EUD+8pPjDxAiAS0VxTfaYXAAWo/f5W/XvMC429dSp0hccXo5S2uhRYn7jDC8sJabWkGKmjoxjDN84td8RBtSN32mGWO48NZ4UDQ9wbR7P8/wyTc/zEeYYAXLbOYD3mrkUnYPUmYBlAooNQY6+fRqLtscM6v1t8Hbw3+uFp3d1Iix4twES668/c9p68ugebVbqhcVGw/RAagDkDL1VUL3UUBkJRYULUpFC3Klnj80C1s8CnJ7UctCXQAShBZVGRSu4XRYrli8A23AGG9B/WgjaxzIOikGEa1DsFWAd/0T7/799jrISJHWjLezD6x6JGhNqvq4Y0s/eLsA8GR46CFOIzQWWD/7uA8EWQ2uAysuUjhYCXqT1TLXHOQ/fUeBXIzMNxCcVR33ooLnsvbXimBPmy+BYE/M88H743iPv0Yz077TKLNJxzhUqXwks3LstGSzqxXOKJxRDo2SlfQrJWg034lbDH9h5xusJj3/D1ZGOnsccqhGpVH6zC8dZM9/+3FMpKjThf8AAAAASUVORK5CYII=",android.util.Base64.DEFAULT);
+                    android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+                    if(bitmap!=null){
+                        android.graphics.drawable.BitmapDrawable logo=new android.graphics.drawable.BitmapDrawable(getResources(),bitmap);
+                        logo.setBounds(0,0,dp(68),dp(15));badge.setText("");badge.setCompoundDrawables(logo,null,null,null);badge.setGravity(Gravity.CENTER);
+                    }
+                }catch(Exception ignored){}
             }
             if("Первый канал".equals(provider)){
                 try{
