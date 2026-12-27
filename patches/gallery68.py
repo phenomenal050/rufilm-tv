@@ -130,7 +130,7 @@ once('                        bitmap = BitmapFactory.decodeStream(in);\n        
 once('"Обновить списки рекламы","Диагностика"};','"Обновить списки рекламы","Диагностика","Производительность и кэш"};')
 once('                case 5:showLocalDiagnostics();break;','                case 5:showLocalDiagnostics();break;\n                case 6:galleryCacheDialog();break;')
 # Landscape prefers TMDB after local images. Strict shape/minimum sizes for remote artwork.
-once('for(int source:new int[]{COVER_PACK,COVER_MAZE,COVER_TMDB,COVER_BD,COVER_KU,COVER_PK})','for(int source:(tall?new int[]{COVER_PACK,COVER_MAZE,COVER_TMDB,COVER_BD,COVER_KU,COVER_PK}:new int[]{COVER_PACK,COVER_TMDB,COVER_MAZE,COVER_BD,COVER_KU,COVER_PK}))')
+assert s.count("for(int source:new int[]{COVER_PACK,COVER_TMDB,COVER_MAZE,COVER_KU,COVER_PK})")==1, "Unified cover priority missing"
 once('        int max=5*1024*1024;\n        byte[] bytes=mazeRead(file,max,30L*86400000,scene);','        int max=(source==COVER_TMDB?12:8)*1024*1024;\n        byte[] bytes=mazeRead(file,max,30L*86400000,scene);')
 once('        if(w<100||h<100||w>8192||h>8192||(tall?w>=h:w<=h))return null;','        if(!suitableArt(w,h,tall))return null;')
 once('while(w/options.inSampleSize>(tall?768:1280)||h/options.inSampleSize>(tall?1152:800))options.inSampleSize*=2;','while((w/options.inSampleSize>(tall?1200:1920)||h/options.inSampleSize>(tall?1800:1080))&&w/(options.inSampleSize*2)>=(tall?600:1280)&&h/(options.inSampleSize*2)>=(tall?900:720))options.inSampleSize*=2;')
