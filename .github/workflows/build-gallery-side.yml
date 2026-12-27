@@ -6,7 +6,7 @@ name: Build Gallery 82 personal artwork
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery82-artwork-private', 'experiment/gallery88-ntv-frame', 'experiment/gallery89-ntv-adfit', 'experiment/gallery89-ntv-adfit-v2', 'experiment/gallery89-ntv-adfit-v3-cursor', 'experiment/gallery89-ntv-adfit-v4-state-fix']
+    branches: ['experiment/gallery82-artwork-private', 'experiment/gallery88-ntv-frame', 'experiment/gallery89-ntv-adfit', 'experiment/gallery89-ntv-adfit-v2', 'experiment/gallery89-ntv-adfit-v3-cursor', 'experiment/gallery89-ntv-adfit-v4-state-fix', 'experiment/gallery89-youtube-in-frame']
 
 permissions:
   contents: write
