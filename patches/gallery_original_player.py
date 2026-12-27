@@ -881,14 +881,14 @@ methods=r'''
         player.setOverScrollMode(View.OVER_SCROLL_NEVER);
         player.setVisibility(View.VISIBLE);
         // Keep the renderer attached and measured, but never expose the unprepared page.
-        player.setAlpha(0f);
+        player.setAlpha(youtube?1f:0f);
         player.setFocusable(false);
         player.setFocusableInTouchMode(false);
         player.setId(View.generateViewId());
         player.setOnFocusChangeListener((v,focused)->{
             if(galleryOriginal!=player)return;
             galleryOriginalHolder.setBackground(galleryRim(focused,false,12));
-            if(!direct&&focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
+            if(!direct&&!youtube&&focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
         });
         if(gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){
             View first=gallerySourceButtons.findViewWithTag(firstChannel?"Первый канал":ntv?"NTV":rutube?"RUTUBE":galleryYoutubeEmbed(source)?"YouTube":"Alloha");
@@ -974,7 +974,7 @@ methods=r'''
                 galleryVisualEpoch++;
                 galleryRevealPending=false;galleryFrameShown=false;galleryLocateInFlight=false;
                 galleryReadySince=0L;
-                v.setAlpha(0f);
+                v.setAlpha(youtube?1f:0f);
                 v.setFocusable(false);v.setFocusableInTouchMode(false);
                 if(galleryPlayerStatus!=null){
                     galleryPlayerStatus.setText("Загрузка оригинального плеера…");
@@ -982,7 +982,7 @@ methods=r'''
                     galleryPlayerStatus.bringToFront();
                 }
                 final int pageEpoch=galleryVisualEpoch;
-                if(!direct)v.postDelayed(()->{if(galleryOriginal==v&&galleryVisualEpoch==pageEpoch)galleryLocateOriginalFrame(v,source,0);},250L);
+                if(!direct&&!youtube)v.postDelayed(()->{if(galleryOriginal==v&&galleryVisualEpoch==pageEpoch)galleryLocateOriginalFrame(v,source,0);},250L);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_START");
             }
             @Override public void onReceivedError(WebView v,android.webkit.WebResourceRequest request,android.webkit.WebResourceError error){
@@ -1015,7 +1015,7 @@ methods=r'''
                         galleryRevealDirectRutube(v);
                         firstEmbedVisible[0]=galleryFrameShown;
                     }
-                }else if(rutube)galleryRevealDirectRutube(v);else galleryLocateOriginalFrame(v,source,0);
+                }else if(youtube)galleryRevealYoutube(v);else if(rutube)galleryRevealDirectRutube(v);else galleryLocateOriginalFrame(v,source,0);
             }
             @Override public void onPageFinished(WebView v,String url){
                 if(galleryOriginal!=v)return;
@@ -1029,6 +1029,7 @@ methods=r'''
                 }
                 if(rutube){galleryRevealDirectRutube(v);return;}
                 if(ntv){galleryFitNtvPlayer(v,0);return;}
+                if(youtube){galleryRevealYoutube(v);return;}
                 galleryLocateOriginalFrame(v,source,0);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_DOCUMENT_FINISH");
                 String color=String.format(java.util.Locale.US,"#%06X",accent&0xffffff);
@@ -1089,8 +1090,11 @@ methods=r'''
             android.util.Log.i("RuFilmTV-DIAG","GALLERY_YOUTUBE_LIGHTWEIGHT_EMBED");
             if(web!=null&&web!=player&&web.getVisibility()!=View.VISIBLE&&galleryFirstChannelPausedCatalog==null){
                 galleryFirstChannelPausedCatalog=web;
+                web.stopLoading();
                 web.onPause();
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_YOUTUBE_CATALOG_PAUSED");
             }
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_YOUTUBE_OPAQUE_FRAME hardware="+player.isHardwareAccelerated()+" layer="+player.getLayerType());
             String html="<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"strict-origin-when-cross-origin\"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><div style=\"width:100%;height:100%\"><iframe src=\""+android.text.TextUtils.htmlEncode(source)+"\" title=\"YouTube video player\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen\" allowfullscreen></iframe></div></body></html>";
             player.loadDataWithBaseURL("https://tv.rufilm.gallery.test/",html,"text/html","UTF-8",null);
         }else player.loadUrl(pageUrl);
@@ -1159,6 +1163,22 @@ methods=r'''
             }else{
                 galleryFrameDiagnostic=state;
                 player.postDelayed(()->galleryFitNtvPlayer(player,attempt+1),500L);
+            }
+        });
+    }
+    private void galleryRevealYoutube(WebView player){
+        if(galleryOriginal!=player||galleryFrameShown||galleryRevealPending)return;
+        if(galleryFrameDiagnostic.startsWith("DOCUMENT_ERROR_")||galleryFrameDiagnostic.startsWith("HTTP_"))return;
+        final int epoch=galleryVisualEpoch;
+        galleryRevealPending=true;
+        player.postVisualStateCallback(epoch,new WebView.VisualStateCallback(){
+            @Override public void onComplete(long requestId){
+                if(galleryOriginal!=player||galleryVisualEpoch!=epoch)return;
+                galleryRevealPending=false;galleryFrameShown=true;
+                player.setFocusable(true);player.setFocusableInTouchMode(true);
+                if(galleryPlayerStatus!=null)galleryPlayerStatus.setVisibility(View.GONE);
+                if(!player.isInTouchMode())player.requestFocus();
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_YOUTUBE_READY hardware="+player.isHardwareAccelerated()+" layer="+player.getLayerType()+" size="+player.getWidth()+"x"+player.getHeight());
             }
         });
     }

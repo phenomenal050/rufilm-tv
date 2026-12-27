@@ -313,3 +313,31 @@ jobs:
             test "$EXISTING" = "$DIGEST"
           fi
           test "$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')" = "$DIGEST"
+      - name: Publish verified APK to public Gallery test channel
+        if: github.ref == 'refs/heads/experiment/gallery89-youtube-in-frame'
+        env:
+          GH_TOKEN: ${{ secrets.GALLERY_UPDATES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then echo "::error::GALLERY_UPDATES_TOKEN is unavailable; updater publication required."; exit 1; fi
+          REPO="phenomenal050/rufilm-tv-updates"
+          TAG="gallery-test"
+          APK="rufilm-tv-2.9/app/build/outputs/apk/debug/app-debug.apk"
+          NAME="RuFilmTV-Gallery-$APP_VERSION_NAME.apk"
+          test "$APP_VERSION_CODE" -ge 96
+          test "${APP_VERSION_NAME##*.}" = "$APP_VERSION_CODE"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -F "Signer #1 certificate SHA-256 digest: f15aab4ea0aeb2892234a0763f92cffb8e9b64df9c4dccdd164f9c944fae1429"
+          cp "$APK" "$RUNNER_TEMP/$NAME"
+          DIGEST="sha256:$(sha256sum "$APK" | cut -d' ' -f1)"
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" --target main --prerelease --title "RuFilmTV Gallery — тестовые сборки" --notes "Тестовые сборки Gallery. Установка только после проверки подписи."
+          fi
+          test "$(gh release view "$TAG" --repo "$REPO" --json isPrerelease --jq .isPrerelease)" = true
+          test "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)" = false
+          EXISTING="$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')"
+          if [[ -n "$EXISTING" ]]; then
+            test "$EXISTING" = "$DIGEST"
+          else
+            gh release upload "$TAG" "$RUNNER_TEMP/$NAME" --repo "$REPO"
+          fi
+          test "$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')" = "$DIGEST"
