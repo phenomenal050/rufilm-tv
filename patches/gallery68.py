@@ -166,6 +166,6 @@ once('            else if(i==7)poiskSettings();','''            else if(i==7)poi
                 prefs.edit().putBoolean("gallery_wiki_search",!wikiEnabled()).apply();
                 resetCoverTotals();saveGalleryOptions();
             }''')
-once('Сначала проверяем RuFilm Posters для ТВ и TVmaze для передач и сериалов. Затем TMDB, KinoBD, Кинопоиск Unofficial и ПоискКино. Если ничего не подошло, остаётся обложка сайта.','Для широкого фона: RuFilm Posters, TMDB, TVmaze, KinoBD, Кинопоиск Unofficial и ПоискКино. Для вертикальных постеров TVmaze проверяется перед TMDB. Поиск Commons применяется только если подходящего изображения нет; используются точные совпадения и CC0 или public domain. При включении названия передаются Wikimedia Commons. Если ничего не подошло, остаётся обложка сайта.')
+assert "Приоритет для вертикальных и горизонтальных обложек: RuFilm Posters, TMDB, TVmaze, Кинопоиск Unofficial, ПоискКино." in s, "Cover order description missing"
 once('"\\nКП Unofficial — "+counts[COVER_KU]+"    ПоискКино — "+counts[COVER_PK]+','"\\nКП Unofficial — "+counts[COVER_KU]+"    ПоискКино — "+counts[COVER_PK]+"    Commons — "+counts[COVER_WIKI]+')
 p.write_text(s)
