@@ -207,7 +207,10 @@ methods=r'''
     private boolean galleryRevealPending,galleryFrameShown;
     private long galleryReadySince;
     private boolean galleryLocateInFlight;
-    private boolean galleryCursorProvider(){return "RUTUBE".equals(galleryCurrentProvider)||"Первый канал".equals(galleryCurrentProvider)||"NTV".equals(galleryCurrentProvider);}
+    private boolean galleryYoutubeEmbed(String raw){
+        try{Uri u=Uri.parse(raw);String h=u.getHost();return "https".equalsIgnoreCase(u.getScheme())&&("www.youtube.com".equalsIgnoreCase(h)||"youtube.com".equalsIgnoreCase(h)||"www.youtube-nocookie.com".equalsIgnoreCase(h)||"youtube-nocookie.com".equalsIgnoreCase(h))&&u.getPath()!=null&&u.getPath().startsWith("/embed/");}catch(Exception e){return false;}
+    }
+    private boolean galleryCursorProvider(){return "RUTUBE".equals(galleryCurrentProvider)||"Первый канал".equals(galleryCurrentProvider)||"NTV".equals(galleryCurrentProvider)||"YouTube".equals(galleryCurrentProvider);}
     private View galleryRutubeCursor, galleryRutubeCursorTarget;
     private float galleryRutubeCursorX, galleryRutubeCursorY;
     private final Runnable galleryRutubeHideCursor=()->{
@@ -237,7 +240,7 @@ methods=r'''
                     super.onDraw(c);
                     float w=getWidth(),h=getHeight();
                     android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                    if("NTV".equals(galleryCurrentProvider)){
+                    if("NTV".equals(galleryCurrentProvider)||"YouTube".equals(galleryCurrentProvider)){
                         p.setStrokeCap(android.graphics.Paint.Cap.SQUARE);
                         p.setStyle(android.graphics.Paint.Style.STROKE);
                         p.setStrokeWidth(dp(5));p.setColor(Color.BLACK);
@@ -543,6 +546,7 @@ methods=r'''
             String provider=f.optBoolean("alloha",false)?"Alloha":f.optString("provider","Плеер");
             if(galleryFirstChannelEmbed(frameSource))provider="Первый канал";
             if(isGalleryNtvPage(frameSource))provider="NTV";
+            if(galleryYoutubeEmbed(frameSource))provider="YouTube";
             if("Первый канал".equals(provider)&&!isGalleryFirstChannelPage(frameSource)&&!galleryFirstChannelEmbed(frameSource))continue;
             if(galleryPeerTubeId(frameSource)!=null){
                 provider="PeerTube";
@@ -559,6 +563,14 @@ methods=r'''
             String label="VK".equals(provider)?"VK Видео":("ВГТРК".equals(provider)?"Россия 1":("NTV".equals(provider)?"НТВ":provider));
             Button badge=button(label,false);
             sidebarProviderIcon(badge,provider);
+            if("YouTube".equals(provider)){
+                android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(112,78,android.graphics.Bitmap.Config.ARGB_8888);
+                android.graphics.Canvas canvas=new android.graphics.Canvas(bitmap);
+                android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                paint.setColor(0xffff0000);canvas.drawRoundRect(new android.graphics.RectF(0,0,112,78),19,19,paint);
+                paint.setColor(Color.WHITE);android.graphics.Path triangle=new android.graphics.Path();triangle.moveTo(45,22);triangle.lineTo(45,56);triangle.lineTo(74,39);triangle.close();canvas.drawPath(triangle,paint);
+                android.graphics.drawable.BitmapDrawable logo=new android.graphics.drawable.BitmapDrawable(getResources(),bitmap);logo.setBounds(0,0,dp(43),dp(30));badge.setText("");badge.setCompoundDrawables(logo,null,null,null);badge.setGravity(Gravity.CENTER);
+            }
             if("Первый канал".equals(provider)){
                 try{
                     byte[] bytes=android.util.Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAGAAAAA0CAMAAABCWc3rAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAAAYFBMVEUaodc1oboQp99Tpqv/AAAEsO9/f3////85f7ljY7H//wAA//9Vqv8AAP8/f38HsOx/f/+/fz8AAAAAre0As/QLqeQGq+gEq+oIquYOqOMPqOMTptwTqNkUpt0tmNEmqddvoa8AAAAAIHRSTlMXB2MIAdYCAQQDAQEDAQSlAgQA/P5vsM6PTzAsFE8MDMauFP8AAAPxSURBVHjatZfZdts6DEUpeUrS3qEkAXDQ8P9/WYCSEoKWna5U4YOWJ2FTOMABbeyfLNOP9ovLfP6TKQXy8bsAA0d33jvzLYBpie6dR3s8YM7L3mV5OBrQpY/oHN+lQwEvKroAaDgOcEqgowvg6xI0gOtO9L+ToAa87UeXlQ4ALNF3w3uaqxsCBjNVEQBzyBZiQAy5XCAOLSDrvTcgH+odcU31ufqAHHCfI/BdBHIn8M1hqgAZUNeMdxhqgvKJmSUPCsA/jhb4Dh9QelJeEaDZAKbesLxE4CeugconGABUa0IgTjVybMd5kG85CKMoroBYh+fokr8bqS64KYADVz+BJCeWbcJgUkomMkcS5qYFsGVjiz6wauahBAwgBbgGTnzkbVaZfMsjPwWCfGBu8mwSnSCtteRMVCJHDQhYA+YeBRC8ksoE3hc53q8ZSt5LdJtKLXHfhocS2EEyXQFOhgQg21TdApImfnbZLEc/Lx/6pW/flATaJwxnSGmQSpnh3cwATh0zTR/y9V2vJW5Ozj/0CYO8jRoAfgW0hlUKV3mRKXE9vYCSIOsRB6gBuAHgpAFwB4hb0eATq57GRpUNoPu7qMWfzUY/U+lbozIU9G3nUToqxdhHvsSYqMjLjdWePK78TQ8V4GeRlvsju0c+saW2mA6iXMrbFwYEbH+J/G2oAHkrGi1BY9UTbaYD8koU8eEXBwO63wpQDYhrkTYS/GwATsK64ppyKW+NRTe6e0B0NWDtrjQ9k0DMzrlRfH/8Ty4oUo6WCO6SidT7SoNpkYDm6J9JMInv35pMM4Cz1vzUiOtHU3fkIoH2ifY8IdYStJQi7+KpakWWwFVluvpEPD/xibW6x5MC9G7cAXTkosOq0RZXdUN6fp4oANXJrPYoE60BgC+ymLo6RAKrJUg7AAzpbmRmagCjFDOdqlPFvk/MOwDAdmSO3EQaEGXCyWg1WgKX5ucSMGBnZI56ovEQkHz0UJ2LzqsE0ycSMGBnZI7LRHvtpm7uhhxCMZDpWgHmRYJPfKIAMKiROeI60TyEC11K7HKyAHWye+AT0w5Aj8yXj5EpBlJic31up5Z3wNpd+alVPxiZkiLazKkvJzyCQZ9NX1efOMenVl3OC0BUAyIR7zZcLqG/ECFfMA6mPfzmbcfPfYLXP/9OXfejdr+u605WLvLqderOe6frtbui1UV6s3+9TCUBF+lw1P+OBtDRWqTRH/S/owEsByHe8acSfBGwdlee3iXw3u8V6VcBi0/Q/+n9TwKFaOxhgHVahnIYK8f41NmDlvmwalcanrc+2AOX2SSQ03HHo+TQ6BsAl7zYH2d7+DLLDEFI9nuWAHIc7Let3/RpbndyXFOEAAAAAElFTkSuQmCC",android.util.Base64.DEFAULT);
@@ -579,7 +591,7 @@ methods=r'''
             gallerySourceButtons.addView(badge,bp);
             if(multiple)badge.setOnClickListener(v->{
                 if(provider.equals(galleryCurrentProvider)){
-                    if(("Alloha".equals(provider)||"RUTUBE".equals(provider)||"Первый канал".equals(provider))&&galleryOriginal!=null&&galleryFrameShown)galleryOriginal.requestFocus();
+                    if(("Alloha".equals(provider)||"RUTUBE".equals(provider)||"Первый канал".equals(provider)||"YouTube".equals(provider))&&galleryOriginal!=null&&galleryFrameShown)galleryOriginal.requestFocus();
                     else if(galleryEpisodePanel!=null){
                         java.util.ArrayList<View> focusable=galleryEpisodePanel.getFocusables(View.FOCUS_DOWN);
                         for(View item:focusable)if(item instanceof Button&&item.isEnabled()&&item.isShown()){item.requestFocus();break;}
@@ -624,6 +636,11 @@ methods=r'''
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY_1TV_AUTO_FRAME");
                 galleryOpenOriginal(src,pageUrl);
             }
+        }else if("YouTube".equals(provider)){
+            galleryReleaseOriginal();galleryCurrentProvider=provider;
+            if(galleryEpisodePanel!=null){galleryEpisodePanel.removeAllViews();galleryEpisodePanel.setVisibility(View.GONE);}
+            galleryOriginalHolder.setVisibility(View.VISIBLE);clearCapturedMediaForNativeSelection();
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_YOUTUBE_PARENT_IN_FRAME");galleryOpenOriginal(src,pageUrl);
         }else if("NTV".equals(provider)){
             galleryReleaseOriginal();galleryCurrentProvider=provider;
             if(galleryEpisodePanel!=null){galleryEpisodePanel.removeAllViews();galleryEpisodePanel.setVisibility(View.GONE);}
@@ -871,7 +888,7 @@ methods=r'''
             if(!direct&&focused&&!player.isInTouchMode()&&galleryPlayerStatus!=null&&galleryPlayerStatus.getVisibility()!=View.GONE)galleryLocateOriginalFrame(player,source,0);
         });
         if(gallerySourceButtons!=null&&gallerySourceButtons.getChildCount()>0){
-            View first=gallerySourceButtons.findViewWithTag(firstChannel?"Первый канал":ntv?"NTV":rutube?"RUTUBE":"Alloha");
+            View first=gallerySourceButtons.findViewWithTag(firstChannel?"Первый канал":ntv?"NTV":rutube?"RUTUBE":galleryYoutubeEmbed(source)?"YouTube":"Alloha");
             if(first!=null&&first.isFocusable()){
                 player.setNextFocusUpId(first.getId());
                 first.setNextFocusDownId(player.getId());
@@ -1076,8 +1093,8 @@ methods=r'''
                 }
             }
             galleryRevealPending=false;
-            galleryPlayerStatus.setText((firstChannel?"Первый канал: ":ntv?"НТВ: ":rutube?"RUTUBE: ":"Alloha: ")+galleryFrameDiagnostic+"\nНажмите для повтора.");
-            galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();if(firstChannel)galleryCurrentProvider="Первый канал";galleryOpenOriginal(source,pageUrl);});
+            galleryPlayerStatus.setText((firstChannel?"Первый канал: ":ntv?"НТВ: ":rutube?"RUTUBE: ":galleryYoutubeEmbed(source)?"YouTube: ":"Alloha: ")+galleryFrameDiagnostic+"\nНажмите для повтора.");
+            galleryPlayerStatus.setOnClickListener(v->{galleryReleaseOriginal();if(firstChannel)galleryCurrentProvider="Первый канал";else if(galleryYoutubeEmbed(source))galleryCurrentProvider="YouTube";galleryOpenOriginal(source,pageUrl);});
             android.util.Log.w("RuFilmTV-DIAG","GALLERY_ORIGINAL_TIMEOUT");
         },(firstChannel||ntv)?90000L:15000L);
     }
@@ -1204,7 +1221,7 @@ methods=r'''
             }else{
                 player.setFocusable(false);
                 if(galleryPlayerStatus!=null){
-                    galleryPlayerStatus.setText((galleryRutubeId(source)!=null?"RUTUBE: ":"Alloha: ")+galleryFrameDiagnostic+"\nНажмите для повтора.");
+                    galleryPlayerStatus.setText((galleryRutubeId(source)!=null?"RUTUBE: ":galleryYoutubeEmbed(source)?"YouTube: ":"Alloha: ")+galleryFrameDiagnostic+"\nНажмите для повтора.");
                     galleryPlayerStatus.setVisibility(View.VISIBLE);
                 }
                 android.util.Log.w("RuFilmTV-DIAG","GALLERY_FRAME_FINAL "+galleryFrameDiagnostic);
