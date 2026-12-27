@@ -31,7 +31,7 @@ android {
         minSdk = 23
         targetSdk = 28
         versionCode = 95
-        versionName = "4.3.151-gallery.89-youtube-v3"
+        versionName = "4.3.151-gallery.95"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"
