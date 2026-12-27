@@ -18,7 +18,7 @@
             else if(i==6)kuSettings();
             else if(i==7)poiskSettings();
             else galleryDialog().setTitle("Источники изображений").setMessage(
-                "Сначала проверяем RuFilm Posters для ТВ и TVmaze для передач и сериалов. Затем TMDB, KinoBD, Кинопоиск Unofficial и ПоискКино. Если ничего не подошло, остаётся обложка сайта.\n\n"+
+                "Приоритет для вертикальных и горизонтальных обложек: RuFilm Posters, TMDB, TVmaze, Кинопоиск Unofficial, ПоискКино. Если ничего не подошло, остаётся обложка сайта.\n\n"+
                 "Для страницы фильма ищем широкий фон отдельно. Вертикальные постеры показываем целиком. Проверка страниц и вертикальные темы пополняют список недостающих постеров.\n\n"+
                 "RuFilm Posters · TVmaze.com (CC BY-SA) · kinobd.net · kinopoiskapiunofficial.tech · poiskkino.dev")
                 .setPositiveButton("Закрыть",null).show();
@@ -193,7 +193,7 @@
     private CoverResult resolveCover(MazeQuery q,boolean tall,int scene){
         boolean failed=false;
         if(!q.normalized.isEmpty()&&!q.kind.isEmpty()&&q.name.length()<=220){
-            for(int source:new int[]{COVER_PACK,COVER_MAZE,COVER_TMDB,COVER_BD,COVER_KU,COVER_PK}){
+            for(int source:new int[]{COVER_PACK,COVER_TMDB,COVER_MAZE,COVER_KU,COVER_PK}){
                 if(!mazeCurrent(scene))break;
                 if(source==COVER_TMDB&&!tmdbEnabled())continue;
                 if(source==COVER_PK&&!pkEnabled()||source==COVER_KU&&!kuEnabled()||source==COVER_BD&&!bdEnabled())continue;
