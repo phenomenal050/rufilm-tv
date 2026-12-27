@@ -19,8 +19,7 @@ once("    private CoverResult resolveCover(MazeQuery q,boolean tall,int scene){"
      "    private CoverResult resolveCover(MazeQuery q,boolean tall,int scene){\n"
      "        Bitmap local=personalArtwork(q,tall?\"poster\":\"landscape\",scene);\n"
      "        if(local!=null)return new CoverResult(local,COVER_PACK);")
-once("COVER_PACK,COVER_MAZE,COVER_TMDB,COVER_BD,COVER_KU,COVER_PK",
-     "COVER_PACK,COVER_TMDB,COVER_MAZE,COVER_BD,COVER_KU,COVER_PK")
+assert s.count("COVER_PACK,COVER_TMDB,COVER_MAZE,COVER_KU,COVER_PK")==1, "Artwork priority missing"
 once("        setCinemaBackdrop(image,false,false);", 
      "        Bitmap personal=personalBackdrop(previewPath);\n"
      "        setCinemaBackdrop(personal!=null?personal:image,false,false);")
