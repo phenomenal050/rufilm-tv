@@ -156,12 +156,26 @@
         if((source==COVER_BD?bdImage(link):pkImage(link)).isEmpty())throw new java.io.IOException();
         if(scene!=-1&&(!mazeCurrent(scene)||!(source==COVER_PK?pkEnabled():source==COVER_KU?kuEnabled():bdEnabled())))
             throw new java.io.InterruptedIOException();
-        javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(link).openConnection();
-        try{
-            c.setInstanceFollowRedirects(false);c.setConnectTimeout(3500);c.setReadTimeout(4500);
-            if(c.getResponseCode()!=200||c.getContentLength()>limit)throw new java.io.IOException();
-            try(java.io.InputStream in=c.getInputStream()){return mazeBytes(in,limit,scene);}
-        }finally{c.disconnect();}
+        for(int hop=0;hop<4;hop++){
+            javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(link).openConnection();
+            try{
+                c.setInstanceFollowRedirects(false);c.setConnectTimeout(3500);c.setReadTimeout(4500);
+                int status=c.getResponseCode();
+                if(source==COVER_KU){
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY_KU_IMAGE_HTTP host="+c.getURL().getHost()+" status="+status);
+                    if(status>=300&&status<400){
+                        String location=c.getHeaderField("Location");
+                        if(location==null)throw new java.io.IOException();
+                        String next=pkImage(new java.net.URL(c.getURL(),location).toString());
+                        if(next.isEmpty())throw new java.io.IOException();
+                        link=next;continue;
+                    }
+                }
+                if(status!=200||c.getContentLength()>limit)throw new java.io.IOException();
+                try(java.io.InputStream in=c.getInputStream()){return mazeBytes(in,limit,scene);}
+            }finally{c.disconnect();}
+        }
+        throw new java.io.IOException();
     }
     private Bitmap coverBitmap(String url,boolean tall,int source,int scene)throws Exception{
         if(source==COVER_TMDB){
@@ -174,9 +188,12 @@
         byte[] bytes=mazeRead(file,max,30L*86400000,scene);
         boolean cold=bytes==null;
         if(cold)bytes=source==COVER_TMDB?tmdbGet(url,null,max):source==COVER_MAZE?mazeDownload(url,max,scene):pkImageBytes(url,max,scene,source);
-        return decodeCover(url,bytes,tall,scene,cold,file);
+        return decodeCover(url,bytes,tall,scene,cold,file,source==COVER_KU);
     }
     private Bitmap decodeCover(String url,byte[] bytes,boolean tall,int scene,boolean cold,java.io.File file){
+        return decodeCover(url,bytes,tall,scene,cold,file,false);
+    }
+    private Bitmap decodeCover(String url,byte[] bytes,boolean tall,int scene,boolean cold,java.io.File file,boolean relaxedKu){
         BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;
         BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
         int w=options.outWidth,h=options.outHeight;
@@ -211,14 +228,17 @@
                     String main=tall?"poster":poisk?"backdrop":"wide";
                     String small=poisk?main+"Small":tall?"small":"";
                     String original=info.optString(main);
-                    for(String field:new String[]{main,small}){
+                    for(String field:source==COVER_KU&&!tall?new String[]{main,small,"wide0","wide1","wide2"}:new String[]{main,small}){
                         String link=info.optString(field);
                         if(field.isEmpty()||link.isEmpty()||field.equals(small)&&link.equals(original))continue;
                         try{
                             Bitmap pixels=coverBitmap(link,tall,source,scene);
-                            if(pixels!=null)return new CoverResult(pixels,source);
+                            if(pixels!=null){
+                                if(source==COVER_KU)android.util.Log.i("RuFilmTV-DIAG","GALLERY_KU_APPLIED id="+info.optInt("id")+" tall="+tall+" size="+pixels.getWidth()+"x"+pixels.getHeight());
+                                return new CoverResult(pixels,source);
+                            }
                             failed=true;
-                        }catch(Exception badImage){failed=true;}
+                        }catch(Exception badImage){if(source==COVER_KU)android.util.Log.w("RuFilmTV-DIAG","GALLERY_KU_IMAGE_ERROR "+badImage.getClass().getSimpleName());failed=true;}
                     }
                 }catch(Exception unavailable){failed=true;}
             }

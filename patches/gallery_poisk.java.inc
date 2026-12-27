@@ -149,7 +149,7 @@
             String host=uri.getHost();
             if(!"https".equals(uri.getScheme())||host==null||uri.getUserInfo()!=null||uri.getPort()!=-1||
                 uri.getFragment()!=null||uri.getPath().length()<2)return "";
-            if(host.equals("avatars.mds.yandex.net")||host.equals("avatars.mds.yandex.ru")||host.equals("st.kp.yandex.net")||
+            if((host.equals("kinopoiskapiunofficial.tech")&&uri.getPath().startsWith("/images/"))||host.equals("avatars.mds.yandex.net")||host.equals("avatars.mds.yandex.ru")||host.equals("st.kp.yandex.net")||
                 host.endsWith(".svc.cdn.yandex.net")||host.equals("image.openmoviedb.com")||host.equals("image.openmoviedb.net")||
                 host.equals("poiskkino.dev")||host.endsWith(".poiskkino.dev")||host.equals("image.kinopoisk.ru"))return value;
         }catch(Exception ignored){}
@@ -227,7 +227,8 @@
         return out;
     }
     private org.json.JSONObject pkLookup(MazeQuery q,boolean tall,int scene,boolean ku) throws Exception{
-        java.io.File file=mazeFile((ku?"ku1|":"poisk1|")+q.cacheId());
+        if(ku)return kuLookup(q,tall,scene);
+        java.io.File file=mazeFile("poisk1|"+q.cacheId());
         byte[] saved=mazeRead(file,12288,14L*86400000,scene);
         if(saved!=null)try{return new org.json.JSONObject(new String(saved,"UTF-8"));}catch(Exception ignored){}
         if(!tall&&(ku||!pkWide()))return null;
@@ -263,4 +264,100 @@
         }
         if(mazeCurrent(scene))mazeSave(file,info.toString().getBytes("UTF-8"));
         return info;
+    }
+
+    // Keep the existing encrypted key; invalidate only obsolete KU lookup results.
+    private org.json.JSONObject kuJson(String suffix,String key,int scene)throws Exception{
+        javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://kinopoiskapiunofficial.tech/api/v2.2/films/"+suffix).openConnection();
+        try{
+            c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+            c.setConnectTimeout(4000);c.setReadTimeout(5500);
+            c.setRequestProperty("Accept","application/json");c.setRequestProperty("X-API-KEY",key);
+            if(!mazeCurrent(scene)||!kuEnabled())throw new java.io.InterruptedIOException();
+            int status=c.getResponseCode();
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY_KU_API "+suffix+" status="+status);
+            if(status!=200)throw new PkFailure(status,true);
+            try(java.io.InputStream in=c.getInputStream()){
+                return new org.json.JSONObject(new String(mazeBytes(in,1048576,scene),"UTF-8"));
+            }
+        }finally{c.disconnect();}
+    }
+    private org.json.JSONObject kuLookup(MazeQuery q,boolean tall,int scene)throws Exception{
+        java.io.File file=mazeFile("ku97|"+q.cacheId());
+        byte[] saved=mazeRead(file,32768,14L*86400000,scene);
+        org.json.JSONObject info=null;
+        if(saved!=null)try{
+            info=new org.json.JSONObject(new String(saved,"UTF-8"));
+            if(info.optInt("id")<1&&System.currentTimeMillis()-file.lastModified()>6L*3600000)info=null;
+            if(info!=null&&(info.optInt("id")<1||tall||info.optBoolean("wideChecked"))){
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_KU_CACHE id="+info.optInt("id")+" tall="+tall);
+                return info;
+            }
+        }catch(Exception ignored){info=null;}
+        if(!mazeCurrent(scene)||!kuEnabled()||android.os.SystemClock.elapsedRealtime()<kuPause)throw new java.io.InterruptedIOException();
+        String key;
+        try{key=pkRead(true);}catch(Exception unavailable){kuMessage="Кинопоиск Unofficial · введите ключ заново";throw unavailable;}
+        try{
+            if(info==null){
+                org.json.JSONArray docs=normalizeKu(pkSearch(q.name,key,scene,true));
+                org.json.JSONObject match=pkSelect(q,docs);
+                info=new org.json.JSONObject();
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_KU_SEARCH name="+q.name+" kind="+q.kind+" results="+docs.length()+" matched="+(match!=null));
+                if(match!=null){
+                    info.put("id",match.optInt("id"));
+                    for(String field:new String[]{"poster","backdrop"}){
+                        org.json.JSONObject image=match.optJSONObject(field);
+                        if(image==null)continue;
+                        String url=pkImage(image.optString("url")),small=pkImage(image.optString("previewUrl"));
+                        info.put(field,url).put(field+"Small",small);
+                        if(url.isEmpty()&&!image.optString("url").isEmpty())android.util.Log.w("RuFilmTV-DIAG","GALLERY_KU_REJECT_URL field="+field);
+                    }
+                }
+                if(mazeCurrent(scene))mazeSave(file,info.toString().getBytes("UTF-8"));
+            }
+            int id=info.optInt("id");
+            if(id>0&&!tall&&!info.optBoolean("wideChecked")){
+                // Search responses may omit coverUrl. Resolve the matched ID before
+                // requesting the image gallery; do not use an unrelated film.
+                if(info.optString("backdrop").isEmpty()){
+                    org.json.JSONObject detail=kuJson(String.valueOf(id),key,scene);
+                    info.put("backdrop",pkImage(detail.optString("coverUrl")));
+                }
+                // Try a small bounded set of actual landscape candidates.
+                org.json.JSONArray images=kuJson(id+"/images?type=COVER&page=1",key,scene).optJSONArray("items");
+                int count=0;
+                if(images!=null)for(int i=0;i<images.length()&&count<3;i++){
+                    org.json.JSONObject image=images.optJSONObject(i);
+                    if(image==null)continue;
+                    String link=pkImage(image.optString("imageUrl"));
+                    if(link.isEmpty()||link.equals(info.optString("backdrop")))continue;
+                    info.put("wide"+count++,link);
+                }
+                if(count==0&&info.optString("backdrop").isEmpty()){
+                    images=kuJson(id+"/images?type=WALLPAPER&page=1",key,scene).optJSONArray("items");
+                    if(images!=null)for(int i=0;i<images.length()&&count<3;i++){
+                        org.json.JSONObject image=images.optJSONObject(i);
+                        if(image==null)continue;
+                        String link=pkImage(image.optString("imageUrl"));
+                        if(!link.isEmpty())info.put("wide"+count++,link);
+                    }
+                }
+                info.put("wideChecked",true);
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY_KU_WIDE id="+id+" cover="+!info.optString("backdrop").isEmpty()+" alternatives="+count);
+                if(mazeCurrent(scene))mazeSave(file,info.toString().getBytes("UTF-8"));
+            }
+            kuMessage="";
+            return info;
+        }catch(PkFailure failure){
+            kuMessage=failure.getMessage();
+            long pause=failure.code==401?3600000:failure.code==403?900000:failure.code==429?60000:15000;
+            kuPause=android.os.SystemClock.elapsedRealtime()+pause;
+            android.util.Log.w("RuFilmTV-DIAG","GALLERY_KU_HTTP status="+failure.code);
+            if(info!=null&&info.optInt("id")>0)return info;
+            throw failure;
+        }catch(Exception failure){
+            android.util.Log.w("RuFilmTV-DIAG","GALLERY_KU_LOOKUP_ERROR "+failure.getClass().getSimpleName());
+            if(info!=null&&info.optInt("id")>0)return info;
+            throw failure;
+        }
     }
