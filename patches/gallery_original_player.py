@@ -854,6 +854,7 @@ methods=r'''
         final boolean rutube="rutube.ru".equalsIgnoreCase(original.getHost())||"www.rutube.ru".equalsIgnoreCase(original.getHost());
         final boolean firstChannel=isGalleryOriginalTvPage(source)||isGalleryFirstChannelPage(source)||galleryFirstChannelEmbed(source);
         final boolean ntv=isGalleryNtvPage(source);
+        final boolean youtube=galleryYoutubeEmbed(source);
         final boolean direct=rutube||firstChannel||ntv;
         final long firstDeadline=android.os.SystemClock.uptimeMillis()+90000L;
         final boolean[] firstEmbedVisible={false};
@@ -897,7 +898,7 @@ methods=r'''
         android.webkit.WebSettings settings=player.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        if(!direct&&web!=null)settings.setUserAgentString(web.getSettings().getUserAgentString());
+        if(!direct&&!youtube&&web!=null)settings.setUserAgentString(web.getSettings().getUserAgentString());
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -908,13 +909,22 @@ methods=r'''
             settings.setCacheMode(web.getSettings().getCacheMode());
             if(android.os.Build.VERSION.SDK_INT>=21){
                 android.webkit.CookieManager cm=android.webkit.CookieManager.getInstance();
-                cm.setAcceptThirdPartyCookies(player,cm.acceptThirdPartyCookies(web));
+                cm.setAcceptThirdPartyCookies(player,youtube||cm.acceptThirdPartyCookies(web));
             }
         }
         android.util.Log.i("RuFilmTV-DIAG","GALLERY_AD_FILTER_ENABLED "+isAdFilteringEnabled());
+        if(youtube)android.util.Log.i("RuFilmTV-DIAG","GALLERY_YOUTUBE_UNFILTERED_DEFAULT_UA");
         player.setWebViewClient(new android.webkit.WebViewClient(){
+            @Override public void onReceivedHttpError(WebView v,android.webkit.WebResourceRequest req,android.webkit.WebResourceResponse response){
+                if(youtube&&req!=null&&response!=null)android.util.Log.w("RuFilmTV-DIAG","GALLERY_YOUTUBE_HTTP "+response.getStatusCode()+" "+req.getUrl().getHost()+req.getUrl().getPath());
+                super.onReceivedHttpError(v,req,response);
+            }
+            @Override public void onReceivedError(WebView v,android.webkit.WebResourceRequest req,android.webkit.WebResourceError error){
+                if(youtube&&req!=null&&error!=null)android.util.Log.w("RuFilmTV-DIAG","GALLERY_YOUTUBE_NETWORK "+error.getErrorCode()+" "+req.getUrl().getHost()+req.getUrl().getPath());
+                super.onReceivedError(v,req,error);
+            }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v,android.webkit.WebResourceRequest request){
-                if(request==null||request.isForMainFrame()||!isAdFilteringEnabled()||(direct&&!ntv))return super.shouldInterceptRequest(v,request);
+                if(youtube||request==null||request.isForMainFrame()||!isAdFilteringEnabled()||(direct&&!ntv))return super.shouldInterceptRequest(v,request);
                 Uri u=request.getUrl();
                 String requestUrl=u.toString();
                 // NTV is a direct player, but its subresources still pass through the ad filter.
