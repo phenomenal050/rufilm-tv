@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preserve loopback-only cleartext; add a verified public TLS root only for ren.tv and the two verified 5TV hosts."""
+"""Preserve loopback-only cleartext; add a verified public TLS root only for explicitly scoped official REN, 5TV and U-TV hosts."""
 from pathlib import Path
 import hashlib
 import ssl
@@ -47,6 +47,8 @@ resource.write_text("""<?xml version="1.0" encoding="utf-8"?>
         <domain includeSubdomains="false">ren.tv</domain>
         <domain includeSubdomains="false">www.5-tv.ru</domain>
         <domain includeSubdomains="false">media-cdn.5-tv.ru</domain>
+        <domain includeSubdomains="false">www.u-tv.ru</domain>
+        <domain includeSubdomains="false">media.u-tv.ru</domain>
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/globalsign_root_r46" />
@@ -64,7 +66,7 @@ config = ET.parse(resource).getroot()
 scoped = config.findall("domain-config")
 assert len(scoped) == 2
 assert scoped[0].attrib == {"cleartextTrafficPermitted": "false"}
-assert [(x.text, x.attrib) for x in scoped[0].findall("domain")] == [("ren.tv", {"includeSubdomains": "false"}), ("www.5-tv.ru", {"includeSubdomains": "false"}), ("media-cdn.5-tv.ru", {"includeSubdomains": "false"})]
+assert [(x.text, x.attrib) for x in scoped[0].findall("domain")] == [("ren.tv", {"includeSubdomains": "false"}), ("www.5-tv.ru", {"includeSubdomains": "false"}), ("media-cdn.5-tv.ru", {"includeSubdomains": "false"}), ("www.u-tv.ru", {"includeSubdomains": "false"}), ("media.u-tv.ru", {"includeSubdomains": "false"})]
 assert [x.get("src") for x in scoped[0].findall("trust-anchors/certificates")] == ["system", "@raw/globalsign_root_r46"]
 assert config.find("base-config").attrib == {"cleartextTrafficPermitted": "false"}
 assert scoped[1].attrib == {"cleartextTrafficPermitted": "true"}
@@ -72,4 +74,4 @@ assert [(x.text, x.attrib) for x in scoped[1].findall("domain")] == [("localhost
 assert scoped[1].find("trust-anchors") is None
 assert len(config.findall(".//trust-anchors")) == 1
 assert 'android:networkSecurityConfig="@xml/rufilm_network_security_config"' in manifest.read_text(encoding="utf-8")
-print("Network security: verified R46 root for ren.tv, www.5-tv.ru and media-cdn.5-tv.ru only; cleartext remains loopback only.")
+print("Network security: verified R46 root for scoped REN, 5TV and U-TV hosts only; cleartext remains loopback only.")
