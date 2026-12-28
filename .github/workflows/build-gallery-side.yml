@@ -254,6 +254,7 @@ jobs:
           python3 patches/gallery119_site_first.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery120_lampac_strict.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery121_official_episodes.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/gallery122_five_channel.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           cp rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Check public TVmaze artwork availability
         continue-on-error: true
