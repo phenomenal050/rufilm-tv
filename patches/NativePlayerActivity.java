@@ -145,6 +145,10 @@ public class NativePlayerActivity extends Activity {
     private android.widget.TextView vkQualityStatus;
     private String vkQualityInventory = "";
     private boolean vkQualityUpdatePosted;
+    private boolean vkPreflightChosen;
+    private QualityOption vkPreflightTrack;
+    private AlertDialog vkPreflightDialog;
+    private boolean vkPreflightWaiting(){return vkAudioHandoff&&!vkPreflightChosen;}
     private String vkQualityWaitState = "";
     private Button volumeButton;
     private android.widget.SeekBar volumeSeekBar;
@@ -474,7 +478,7 @@ public class NativePlayerActivity extends Activity {
         back.setOnClickListener(v -> { if (player != null) player.seekTo(Math.max(0L, player.getCurrentPosition()-10000L)); showAssistantControls(); });
         playPauseButton = controlText("Ⅱ", 29);
         transport.addView(playPauseButton, new android.widget.LinearLayout.LayoutParams(dp(68), dp(54)));
-        playPauseButton.setOnClickListener(v -> { if (player != null) { if (player.isPlaying()) player.pause(); else player.play(); } showAssistantControls(); });
+        playPauseButton.setOnClickListener(v -> { if (player != null && !vkPreflightWaiting() && (vkPreflightTrack==null||startPositionApplied)) { if (player.isPlaying()) player.pause(); else player.play(); } showAssistantControls(); });
         android.widget.TextView forward = controlText("10↷", 17);
         transport.addView(forward, new android.widget.LinearLayout.LayoutParams(dp(58), dp(54)));
         forward.setOnClickListener(v -> { if (player != null) player.seekTo(Math.min(player.getDuration(), player.getCurrentPosition()+10000L)); showAssistantControls(); });
@@ -656,26 +660,7 @@ public class NativePlayerActivity extends Activity {
                 if (vkAudioHandoff && playbackState == Player.STATE_READY)
                     logPreparedMediaTracks(player.getCurrentTracks(), "ready");
                 if (playbackState == Player.STATE_READY) scheduleVkQualityPreference();
-                if (playbackState == Player.STATE_READY && !startPositionApplied) {
-                    if (!vkValidationToken.isEmpty() && !validateVkPreparedTracks()) return;
-                    startPositionApplied = true;
-                    if (!vkValidationToken.isEmpty()) {
-                        confirmVkPlayback();
-                        scheduleVkStartupWatchdog();
-                    }
-                    long duration = player.getDuration();
-                    if (!vkValidationToken.isEmpty())
-                        android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DURATION_MS="+duration+
-                            " seekable="+player.isCurrentMediaItemSeekable());
-                    long target = requestedStartPositionMs;
-                    if (target > 0L && (duration == C.TIME_UNSET || duration <= 0L || target < duration)) {
-                        player.seekTo(target);
-                        android.util.Log.i("RuFilmTV", "Native player seek applied: " + target + " ms");
-                    }
-                    player.play();
-                    if (okAudioHandoff || vkAudioHandoff) logOkAudioOutput("ready");
-                    scheduleVkQualityPreference();
-                }
+                if (playbackState == Player.STATE_READY) maybeStartPreparedPlayback();
             }
             @Override public void onPlaybackSuppressionReasonChanged(int reason) {
                 if (okAudioHandoff || vkAudioHandoff) logOkAudioOutput("suppression-changed");
@@ -773,6 +758,7 @@ public class NativePlayerActivity extends Activity {
                     if (supportedVkQualityOptions(tracks).isEmpty()) vkActualVideoHeight = 0;
                     scheduleVkQualityPreference();
                     updateVkQualityStatus();
+                    assistantHandler.post(() -> maybeStartPreparedPlayback());
                 }
                 int audioTracks = 0, selectedAudioTracks = 0, supportedAudioTracks = 0;
                 for (androidx.media3.common.Tracks.Group group : tracks.getGroups()) {
@@ -802,11 +788,117 @@ public class NativePlayerActivity extends Activity {
                     " volume=" + (player == null ? -1f : player.getVolume()));
             }
         });
-        if (!vkValidationToken.isEmpty()) player.setPlayWhenReady(false);
+        if (vkAudioHandoff) player.setPlayWhenReady(false);
         player.prepare();
         if (!renPublicMp4 && !firstChannelPublic && !rutubePublic) syncHandler.postDelayed(syncRunnable, 1200L);
         assistantHandler.post(updateTimeline);
         scheduleAssistantHide();
+    }
+
+    // Gallery 132: prepare the existing source paused; select supported video tracks before play.
+    private void maybeStartPreparedPlayback(){
+        if(player==null||playerReleased||isFinishing()||isDestroyed()||startPositionApplied||
+                vkFailureDialogShown||vkTrackValidationFailed)return;
+        if(vkPreflightWaiting()){
+            if(vkPreflightDialog!=null)return;
+            ArrayList<QualityOption> options=new ArrayList<>();
+            for(androidx.media3.common.Tracks.Group group:player.getCurrentTracks().getGroups()){
+                if(group.getType()!=C.TRACK_TYPE_VIDEO)continue;
+                for(int i=0;i<group.length;i++){
+                    Format f=group.getTrackFormat(i);
+                    if(group.isTrackSupported(i))options.add(new QualityOption(group.getMediaTrackGroup(),i,f.height));
+                }
+            }
+            Collections.sort(options,(a,b)->Integer.compare(b.height,a.height));
+            if(!options.isEmpty()){
+                showVkPreflightDialog(options);
+                return;
+            }
+            if(player.getPlaybackState()!=Player.STATE_READY)return;
+            android.util.Log.w("RuFilmTV-DIAG","GALLERY132_VK_PREFLIGHT_NO_SUPPORTED_VIDEO");
+            vkPreflightChosen=true;
+            if(vkValidationToken.isEmpty()){
+                showVkPlaybackFailure("VK: совместимая видеодорожка не обнаружена");
+                return;
+            }
+        }
+        if(player.getPlaybackState()!=Player.STATE_READY)return;
+        if(vkPreflightTrack!=null&&!vkPreflightTrackSelected())return;
+        if (!vkValidationToken.isEmpty() && !validateVkPreparedTracks()) return;
+        startPositionApplied = true;
+        if (!vkValidationToken.isEmpty()) {
+            confirmVkPlayback();
+            scheduleVkStartupWatchdog();
+        }
+        long duration = player.getDuration();
+        if (!vkValidationToken.isEmpty())
+            android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DURATION_MS="+duration+
+                " seekable="+player.isCurrentMediaItemSeekable());
+        long target = requestedStartPositionMs;
+        if (target > 0L && (duration == C.TIME_UNSET || duration <= 0L || target < duration)) {
+            player.seekTo(target);
+            android.util.Log.i("RuFilmTV", "Native player seek applied: " + target + " ms");
+        }
+        player.play();
+        if (okAudioHandoff || vkAudioHandoff) logOkAudioOutput("ready");
+        scheduleVkQualityPreference();
+    }
+
+    private boolean vkPreflightTrackSelected(){
+        if(player==null||vkPreflightTrack==null)return false;
+        for(androidx.media3.common.Tracks.Group g:player.getCurrentTracks().getGroups()){
+            if(g.getType()==C.TRACK_TYPE_VIDEO&&g.getMediaTrackGroup().equals(vkPreflightTrack.group)&&
+                    vkPreflightTrack.trackIndex<g.length)
+                return g.isTrackSelected(vkPreflightTrack.trackIndex);
+        }
+        return false;
+    }
+
+    private void showVkPreflightDialog(ArrayList<QualityOption> options){
+        if(vkPreflightDialog!=null||!vkPreflightWaiting()||player==null||playerReleased)return;
+        ArrayList<String> labels=new ArrayList<>();
+        labels.add("Авто");
+        for(QualityOption option:options){
+            Format f=option.group.getFormat(option.trackIndex);
+            String dimensions=f.width>0&&f.height>0?f.width+"×"+f.height:"Разрешение не указано";
+            String codec=f.codecs!=null?f.codecs:(f.sampleMimeType!=null?f.sampleMimeType:"кодек не указан");
+            labels.add(dimensions+" · "+codec+(f.bitrate>0?" · "+(f.bitrate/1000)+" кбит/с":""));
+        }
+        player.pause();
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY132_VK_PREFLIGHT_MENU supported="+options.size());
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setTitle("VK: качество перед воспроизведением")
+            .setItems(labels.toArray(new String[0]),(d,which)->{
+                if(player==null||playerReleased||isFinishing())return;
+                vkPreflightTrack=which==0?null:options.get(which-1);
+                vkQualityPreference=which==0?VK_QUALITY_AUTO:Math.max(0,vkPreflightTrack.height);
+                vkPreflightChosen=true;
+                androidx.media3.common.TrackSelectionParameters.Builder builder=player.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_VIDEO).setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,false);
+                if(vkPreflightTrack!=null)builder.setOverrideForType(new TrackSelectionOverride(
+                    vkPreflightTrack.group,Collections.singletonList(vkPreflightTrack.trackIndex)));
+                player.setTrackSelectionParameters(builder.build());
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY132_VK_PREFLIGHT_SELECTED option="+which+
+                    " height="+vkQualityPreference);
+                assistantHandler.post(()->maybeStartPreparedPlayback());
+                final QualityOption expected=vkPreflightTrack;
+                if(expected!=null)assistantHandler.postDelayed(()->{
+                    if(playerReleased||player==null||isFinishing()||startPositionApplied||
+                            vkPreflightTrack!=expected||vkPreflightTrackSelected())return;
+                    android.util.Log.w("RuFilmTV-DIAG","GALLERY132_VK_PREFLIGHT_SELECTION_FAILED");
+                    showVkPlaybackFailure("VK: выбранная видеодорожка не активировалась");
+                },10000L);
+            })
+            .setNegativeButton("К сериям",(d,which)->finish())
+            .setOnCancelListener(d->finish()).create();
+        vkPreflightDialog=dialog;
+        remoteDialogVisible=true;
+        dialog.setOnDismissListener(d->{
+            vkPreflightDialog=null;remoteDialogVisible=false;
+            if(vkPreflightChosen&&!playerReleased&&!isFinishing())assistantHandler.post(()->maybeStartPreparedPlayback());
+            if(controlsVisible)scheduleAssistantHide();
+        });
+        dialog.show();
     }
 
     // Diagnostic only: inspect Media3-provided formats without logging URLs, headers or tokens.
@@ -947,6 +1039,7 @@ public class NativePlayerActivity extends Activity {
         vkAlternativeAttempts++;
         vkTriedPairs.add(nextVideo+"\n"+nextAudio);
         vkCurrentVideo = nextVideo; vkCurrentAudio = nextAudio;
+        vkPreflightTrack=null; // a replacement source has different track groups
         currentMediaUrl = nextVideo;
         long resumeAt = startPositionApplied ? player.getCurrentPosition() : requestedStartPositionMs;
         player.stop();
@@ -1228,7 +1321,7 @@ public class NativePlayerActivity extends Activity {
     // callbacks have completed. Coalesce callbacks on the application looper.
     // This operates on the current Media3 tracks only, not on media acquisition.
     private void scheduleVkQualityPreference() {
-        if (player == null || playerReleased || !vkAudioHandoff || vkQualityUpdatePosted) return;
+        if (player == null || playerReleased || !vkAudioHandoff || vkQualityUpdatePosted || vkPreflightWaiting() || vkPreflightTrack!=null) return;
         final ExoPlayer currentPlayer = player;
         vkQualityUpdatePosted = true;
         assistantHandler.post(() -> {
@@ -1280,6 +1373,7 @@ public class NativePlayerActivity extends Activity {
 
     private void showVkQualityDialog() {
         if (player == null || playerReleased) return;
+        if(vkPreflightWaiting()){maybeStartPreparedPlayback();return;}
         ArrayList<QualityOption> options = supportedVkQualityOptions(player.getCurrentTracks());
         if (options.isEmpty()) {
             Toast.makeText(this,"Список качества ещё загружается",Toast.LENGTH_SHORT).show();
@@ -1311,6 +1405,7 @@ public class NativePlayerActivity extends Activity {
         AlertDialog dialog = new AlertDialog.Builder(this)
             .setTitle(title)
             .setSingleChoiceItems(labels.toArray(new String[0]), checked, (d,which) -> {
+                vkPreflightTrack=null;
                 vkQualityPreference = values.get(which);
                 getSharedPreferences("rf_video_quality", MODE_PRIVATE).edit()
                     .putInt("vk_height",vkQualityPreference).apply();
@@ -1490,7 +1585,7 @@ public class NativePlayerActivity extends Activity {
     }
 
     private void remoteTogglePlayback() {
-        if (player == null) return;
+        if (player == null || vkPreflightWaiting() || (vkPreflightTrack!=null&&!startPositionApplied)) return;
         if (player.isPlaying()) player.pause(); else player.play();
         showAssistantControls();
     }
@@ -1549,7 +1644,7 @@ public class NativePlayerActivity extends Activity {
             case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
                 remoteSeekBy(10000L); showAssistantControls(); return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY:
-                player.play(); showAssistantControls(); return true;
+                if(!vkPreflightWaiting()&&(vkPreflightTrack==null||startPositionApplied))player.play(); showAssistantControls(); return true;
             case KeyEvent.KEYCODE_MEDIA_PAUSE:
                 player.pause(); showAssistantControls(); return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
@@ -1612,6 +1707,7 @@ public class NativePlayerActivity extends Activity {
     private void releasePlayer() {
         if (playerReleased) return;
         playerReleased = true;
+        if(vkPreflightDialog!=null){vkPreflightDialog.dismiss();vkPreflightDialog=null;}
         if (renPublicMp4 && !renConnectedReported)
             MainActivity.reportNativeRenButtonState(renSelectionToken,false);
         if (diagnosticSession != null) { diagnosticSession.close(); diagnosticSession = null; }
