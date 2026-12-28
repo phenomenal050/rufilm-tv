@@ -33,6 +33,15 @@ final class GalleryArtworkNames {
         // equality of the complete normalized title or a provider-supplied alias.
         return title.equals(c)?1000:0;
     }
+    // Short query for candidate retrieval only; never for title scoring.
+    static String subtitleSearch(String cleaned){
+        String name=cleaned==null?"":cleaned.trim();
+        String full=normalize(name);
+        if(full.indexOf(' ')<0)return "";
+        String[] parts=name.split("\\.\\s+|\\s*:\\s*|\\s+[–—-]\\s+",2);
+        String base=parts.length==2?normalize(parts[0]):full.substring(0,full.indexOf(' '));
+        return base.length()>=4&&base.matches("[\\p{L} ]+")&&!base.equals(full)?base:"";
+    }
     static String[] searchTerms(String cleaned,boolean episodic){
         String name=cleaned==null?"":cleaned.trim();
         LinkedHashSet<String> terms=new LinkedHashSet<>();

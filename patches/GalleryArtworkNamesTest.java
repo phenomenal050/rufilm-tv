@@ -42,6 +42,15 @@ public final class GalleryArtworkNamesTest {
         clean("Три кота 5 серия","Три кота");
         clean("Дерзкая S01E02","Дерзкая");
         clean("Один за всех 1, 2 серия","Один за всех");
+        clean("Изгой. Рубеж 3 сезон 1 серия","Изгой. Рубеж");
+        clean("Изгой Боль 3 сезон все серии 2026","Изгой Боль");
+        if(!"изгой".equals(GalleryArtworkNames.subtitleSearch("Изгой. Рубеж")))throw new AssertionError("subtitle with dot");
+        if(!"изгой".equals(GalleryArtworkNames.subtitleSearch("Изгой Боль")))throw new AssertionError("subtitle without dot");
+        if(!"".equals(GalleryArtworkNames.subtitleSearch("Изгой")))throw new AssertionError("no subtitle");
+        if(!"".equals(GalleryArtworkNames.subtitleSearch("5 минут тишины")))throw new AssertionError("no numeric prefix");
+        if(GalleryArtworkNames.searchTitleScore("Изгой Рубеж","Изгой. Рубеж",true)!=1000)throw new AssertionError("punctuation exact");
+        if(GalleryArtworkNames.searchTitleScore("Изгой. Рубеж","Изгой",true)!=0)throw new AssertionError("base is not identity");
+        if(GalleryArtworkNames.searchTitleScore("Изгой. Рубеж","Изгой. Боль",true)!=0)throw new AssertionError("other installment");
         if(GalleryArtworkNames.searchTitleScore("Один за всех","Один",true)!=0)throw new AssertionError("unrelated series");
         if(GalleryArtworkNames.searchTitleScore("Один за всех","Один за",true)!=0)throw new AssertionError("multiword prefix");
         if(GalleryArtworkNames.searchTitleScore("Один","Один за всех",true)!=0)throw new AssertionError("reverse prefix");
