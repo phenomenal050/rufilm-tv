@@ -29,13 +29,9 @@ final class GalleryArtworkNames {
     static int searchTitleScore(String heading,String candidate,boolean episodic){
         String title=normalize(heading), c=normalize(candidate);
         if(title.isEmpty()||c.isEmpty())return 0;
-        if(title.equals(c))return 1000;
-        if(!title.startsWith(c+" "))return 0;
-        String tail=title.substring(c.length()+1);
-        if(!episodic&&tail.matches("\\d+(?: \\d+)*"))return 0;
-        // Full-word prefixes, including a single word; never a fragment of a word.
-        if(c.length()>=3)return 100+Math.min(150,c.length());
-        return 0;
+        // Search terms may be abbreviated, but accepting artwork requires
+        // equality of the complete normalized title or a provider-supplied alias.
+        return title.equals(c)?1000:0;
     }
     static String[] searchTerms(String cleaned,boolean episodic){
         String name=cleaned==null?"":cleaned.trim();

@@ -41,7 +41,14 @@ public final class GalleryArtworkNamesTest {
         clean("Брат 2","Брат 2");
         clean("Три кота 5 серия","Три кота");
         clean("Дерзкая S01E02","Дерзкая");
-        if(GalleryArtworkNames.searchTitleScore("Дерзкая дополнительная подпись","Дерзкая",true)<=0)throw new AssertionError("one word prefix");
+        clean("Один за всех 1, 2 серия","Один за всех");
+        if(GalleryArtworkNames.searchTitleScore("Один за всех","Один",true)!=0)throw new AssertionError("unrelated series");
+        if(GalleryArtworkNames.searchTitleScore("Один за всех","Один за",true)!=0)throw new AssertionError("multiword prefix");
+        if(GalleryArtworkNames.searchTitleScore("Один","Один за всех",true)!=0)throw new AssertionError("reverse prefix");
+        if(GalleryArtworkNames.searchTitleScore(GalleryArtworkNames.searchTitle("Один за всех 1 серия"),"Один за всех",true)!=1000)throw new AssertionError("episode exact match");
+        if(GalleryArtworkNames.searchTitleScore("Следопыт","Следопыт",true)!=1000)throw new AssertionError("exact single word");
+        if(GalleryArtworkNames.searchTitleScore("Брат 2","Брат",true)!=0)throw new AssertionError("numbered sequel");
+        if(GalleryArtworkNames.searchTitleScore("Дерзкая дополнительная подпись","Дерзкая",true)!=0)throw new AssertionError("prefix is not identity");
         if(GalleryArtworkNames.searchTitleScore("Дерзкая","Дерз",true)!=0)throw new AssertionError("partial word");
         if(GalleryArtworkNames.searchTitleScore("Брат 2","Брат",false)!=0)throw new AssertionError("numbered movie");
         if(GalleryArtworkNames.searchTitleScore("Великолепная пятерка","Великолепная пятерка",true)<=GalleryArtworkNames.searchTitleScore("Великолепная пятерка","Великолепная",true))throw new AssertionError("exact priority");
