@@ -18,7 +18,7 @@ once('        int style=galleryStyle,pad=2*u,paper=galleryPaper(style);','      
 once('return galleryStyle==1||galleryStyle==6||galleryStyle==8;','return galleryStyle==1||galleryStyle==6||galleryStyle==8||galleryStyle==10;')
 once('            case 8:edge=key==KeyEvent.KEYCODE_DPAD_RIGHT','            case 10:edge=key==KeyEvent.KEYCODE_DPAD_LEFT && position%4==0;break;\n            case 8:edge=key==KeyEvent.KEYCODE_DPAD_RIGHT')
 once('            case 8:return 12;','            case 10:case 8:return 12;')
-once('Typeface.create(galleryStyle==8?"serif":"sans-serif-medium",Typeface.BOLD)','Typeface.create((galleryStyle==8||galleryStyle==10)?"serif":"sans-serif-medium",Typeface.BOLD)')
+# Gallery66 already normalizes both Cassette variants to the shared Onest font.
 once('    private static int themeCardTitlePixels(int style,float scale,int availableWidth,int availableHeight,boolean vertical){',
      '    private static int themeCardTitlePixels(int style,float scale,int availableWidth,int availableHeight,boolean vertical){\n        if(style==10)style=8;')
 once('    private static int themeHeroTitlePixels(int style,float scale,int room){',
