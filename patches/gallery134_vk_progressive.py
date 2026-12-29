@@ -10,6 +10,14 @@ def once(a,b):
         raise SystemExit("Gallery134 anchor missing/ambiguous: "+a[:120]+" count="+str(s.count(a)))
     s=s.replace(a,b,1)
 
+# Delay only the split-source offer, allowing an independently validated full file to win.
+once('        if (System.currentTimeMillis() > mxPlayIntentUntil || mxOfferTriggered) return;\n        synchronized (mediaCaptureLock) {',
+'''        if (System.currentTimeMillis() > mxPlayIntentUntil || mxOfferTriggered) return;
+        synchronized (mediaCaptureLock) {
+            if("VK".equalsIgnoreCase(nativeSelectedProvider)&&capturedOkId!=null&&
+                capturedOkVideoUrl!=null&&capturedOkAudioUrl!=null&&nativeVkMetadataUrl.isEmpty()&&
+                gallery135WaitForFullFile())return;''')
+
 # Existing chunk recognizer intentionally requires bytes. A complete MP4 is not a chunk.
 once('        if (!(playlist || directVideo || okChunk) || (isAdRequest(url) && !isRuFilmMediaRequest(url))) return;',
 '''        if(vkRequest && gallery134IsFullMp4Shape(url)){
@@ -19,7 +27,35 @@ once('        if (!(playlist || directVideo || okChunk) || (isAdRequest(url) && 
         if (!(playlist || directVideo || okChunk) || (isAdRequest(url) && !isRuFilmMediaRequest(url))) return;''')
 
 anchor='    private boolean isNativeVkPublicMediaUrl(String value) {'
-methods=r'''    private boolean gallery134IsFullMp4Shape(String value){
+methods=r'''    // Guarded by mediaCaptureLock. Each isolated selection has its own bounded grace period.
+    private String gallery135Selection="";
+    private long gallery135GraceUntil=0L;
+    private long gallery135ProbeUntil=0L;
+    private int gallery135Pending=0;
+    private void gallery135ResetIfNeeded(String token){
+        if(!token.equals(gallery135Selection)){
+            gallery135Selection=token;
+            gallery135GraceUntil=0L;
+            gallery135ProbeUntil=0L;
+            gallery135Pending=0;
+        }
+    }
+    private boolean gallery135WaitForFullFile(){
+        final String token=nativeVkSelectionToken;
+        if(token.isEmpty()||!nativeVkFrameIsolated)return false;
+        gallery135ResetIfNeeded(token);
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(gallery135GraceUntil==0L){
+            gallery135GraceUntil=now+4000L;
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY135_VK_FULL_FILE_GRACE");
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+                if(token.equals(nativeVkSelectionToken))maybeOfferMxPlayer(0L);
+            },4100L);
+        }
+        return now<gallery135GraceUntil||(gallery135Pending>0&&now<gallery135ProbeUntil);
+    }
+
+    private boolean gallery134IsFullMp4Shape(String value){
         if(value==null||value.isEmpty())return false;
         try{
             Uri u=Uri.parse(value);
@@ -56,18 +92,33 @@ methods=r'''    private boolean gallery134IsFullMp4Shape(String value){
                 !nativeVkPublicChecks.add(url))return;
         }
         final long generation=mediaCaptureGeneration;
+        synchronized(mediaCaptureLock){
+            if(!selection.equals(nativeVkSelectionToken))return;
+            gallery135ResetIfNeeded(selection);
+            gallery135Pending++;
+            if(gallery135ProbeUntil==0L)gallery135ProbeUntil=android.os.SystemClock.elapsedRealtime()+12000L;
+        }
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+            if(selection.equals(nativeVkSelectionToken))maybeOfferMxPlayer(0L);
+        },12100L);
         android.util.Log.i("RuFilmTV-DIAG","GALLERY134_VK_FULL_MP4_CANDIDATE type=4");
         new Thread(()->{
-            if(!gallery134ValidateFullMp4(url))return;
+            final boolean valid=gallery134ValidateFullMp4(url);
             runOnUiThread(()->{
+                synchronized(mediaCaptureLock){
+                    if(selection.equals(gallery135Selection)&&gallery135Pending>0)gallery135Pending--;
+                }
+                if(!valid){
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY135_VK_FULL_FILE_NOT_VALIDATED");
+                    if(selection.equals(nativeVkSelectionToken))maybeOfferMxPlayer(0L);
+                    return;
+                }
                 if(web==null||isFinishing()||isDestroyed()||nativePlayerLaunching||
                     nativeVkHandoffStarted||!nativeVkConnectionOpen()||!nativeVkFrameIsolated||
                     !selection.equals(nativeVkSelectionToken)||generation!=mediaCaptureGeneration||
                     !"VK".equalsIgnoreCase(nativeSelectedProvider)||
                     !java.util.Objects.equals(page,web.getUrl())||!nativeVkMetadataUrl.isEmpty())return;
-                synchronized(mediaCaptureLock){
-                    if(capturedOkVideoUrl!=null&&capturedOkAudioUrl!=null)return;
-                }
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY135_VK_PUBLIC_FULL_FILE_PREFERRED");
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY134_VK_FULL_MP4_READY");
                 publishNativeVkSource(new NativeVkSource(url,"video/mp4"),embed,page,null);
             });

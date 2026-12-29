@@ -837,8 +837,17 @@ public class NativePlayerActivity extends Activity {
             }
             if(!vkValidationToken.isEmpty()&&!validateVkPreparedTracks())return;
             Collections.sort(options,(a,b)->Integer.compare(b.height,a.height));
-            showVkPreflightDialog(options);
-            return;
+            if(options.size()==1){
+                // Exactly one supported video choice: preserve the selected audio and start normally.
+                vkPreflightChosen=true;
+                vkPreflightPreviousChoice="";
+                vkPreflightTrack=null;
+                vkQualityPreference=VK_QUALITY_AUTO;
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY135_VK_SINGLE_QUALITY_AUTO height="+options.get(0).height);
+            }else{
+                showVkPreflightDialog(options);
+                return;
+            }
         }
         if(vkPreflightTrack!=null&&!vkPreflightTrackSelected())return;
         if (!vkValidationToken.isEmpty() && !validateVkPreparedTracks()) return;
