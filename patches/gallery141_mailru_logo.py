@@ -38,7 +38,7 @@ ET.ElementTree(vector).write(drawable / "gallery141_mailru_logo.xml",
 
 anchor = '    private void sidebarProviderIcon(Button b,String provider){\n        if("U-TV".equals(provider)){'
 replacement = '''    private void sidebarProviderIcon(Button b,String provider){
-        if("Mail.ru".equalsIgnoreCase(provider)){
+        if("Mail.ru".equalsIgnoreCase(provider)||"Мой Мир".equals(provider)){
             try{
                 android.graphics.drawable.Drawable icon=getDrawable(R.drawable.gallery141_mailru_logo);
                 if(icon!=null){
