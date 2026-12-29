@@ -63,16 +63,19 @@ once('''                "application/dash+xml".equals(candidate.mime) &&
                 Uri.parse(candidate.url).getFragment()==null &&
                 ("application/dash+xml".equals(candidate.mime) ||
                     ("video/mp4".equals(candidate.mime)&&validateNativeVkPublicMp4(candidate.url))) ? candidate : null;''')
-once('        final String okLaunchSelection, vkLaunchSelection, vkLaunchPage;','        final String okLaunchSelection, vkLaunchSelection, vkLaunchPage;\n        final boolean vkPublicMp4;')
+once('        final String okLaunchSelection, vkLaunchSelection, vkLaunchPage;','        final String okLaunchSelection, vkLaunchSelection, vkLaunchPage;\n        final boolean vkPublicMp4, vkPublicDash;')
 once('            vkLaunchPage = nativeVkSelectionPage;','''            vkLaunchPage = nativeVkSelectionPage;
             vkPublicMp4=!vkLaunchSelection.isEmpty()&&audioUrl==null&&
-                "video/mp4".equals(mimeType)&&url.equals(nativeVkMetadataUrl);''')
+                "video/mp4".equals(mimeType)&&url.equals(nativeVkMetadataUrl);
+            vkPublicDash=!vkLaunchSelection.isEmpty()&&audioUrl==null&&
+                "application/dash+xml".equals(mimeType)&&url.equals(nativeVkMetadataUrl);''')
 once('                if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);','''                if(vkPublicMp4)intent.putExtra(NativePlayerActivity.EXTRA_VK_PUBLIC_MP4,true);
+                if(vkPublicDash)intent.putExtra(NativePlayerActivity.EXTRA_VK_PUBLIC_DASH,true);
                 if (audioUrl != null) intent.putExtra(NativePlayerActivity.EXTRA_AUDIO_URL, audioUrl);''')
 main.write_text(s)
 # Local playback was not requested; restore the prior network-only interface.
 s=native.read_text()
-once('    public static final String EXTRA_LOCAL_VIDEO = "rf_local_video";','    public static final String EXTRA_VK_PUBLIC_MP4 = "rf_vk_public_mp4";')
+once('    public static final String EXTRA_LOCAL_VIDEO = "rf_local_video";','    public static final String EXTRA_VK_PUBLIC_MP4 = "rf_vk_public_mp4";\n    public static final String EXTRA_VK_PUBLIC_DASH = "rf_vk_public_dash";')
 once('''        final boolean localVideo=getIntent().getBooleanExtra(EXTRA_LOCAL_VIDEO,false);
         final Uri localUri=localVideo?getIntent().getData():null;
         if(localVideo&&(localUri==null||!"content".equals(localUri.getScheme()))){
@@ -80,17 +83,29 @@ once('''        final boolean localVideo=getIntent().getBooleanExtra(EXTRA_LOCAL
             finish();return;
         }
         String rawUrl = localVideo?localUri.toString():getIntent().getStringExtra(EXTRA_URL);''','''        final boolean vkPublicMp4=getIntent().getBooleanExtra(EXTRA_VK_PUBLIC_MP4,false);
+        final boolean vkPublicDash=getIntent().getBooleanExtra(EXTRA_VK_PUBLIC_DASH,false);
         String rawUrl = getIntent().getStringExtra(EXTRA_URL);''')
 once('if (rawUrl == null || (!localVideo&&!(rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))))','if (rawUrl == null || !(rawUrl.startsWith("http://") || rawUrl.startsWith("https://")))')
-once('if (!localVideo && !renPublicMp4','if (!vkPublicMp4 && !renPublicMp4')
-once('if (!renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic && supplied instanceof Map)','if (!vkPublicMp4 && !renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic && supplied instanceof Map)')
-once('if (referer != null && !referer.trim().isEmpty()) {','if (!vkPublicMp4 && referer != null && !referer.trim().isEmpty()) {')
-once('.setAllowCrossProtocolRedirects(!renPublicMp4', '.setAllowCrossProtocolRedirects(!vkPublicMp4 && !renPublicMp4')
+once('if (!localVideo && !renPublicMp4','if (!vkPublicDash && !vkPublicMp4 && !renPublicMp4')
+once('if (!renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic && supplied instanceof Map)','if (!vkPublicDash && !vkPublicMp4 && !renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic && supplied instanceof Map)')
+once('if (referer != null && !referer.trim().isEmpty()) {','if (!vkPublicDash && !vkPublicMp4 && referer != null && !referer.trim().isEmpty()) {')
+once('.setAllowCrossProtocolRedirects(!renPublicMp4', '.setAllowCrossProtocolRedirects(!vkPublicDash && !vkPublicMp4 && !renPublicMp4')
 a=s.index('        if(localVideo){')
 b=s.index('}else if (audioRawUrl',a)
 s=s[:a]+'        if (audioRawUrl'+s[b+len('}else if (audioRawUrl'):]
 once('android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_SOURCE local=false");','android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_SOURCE vkPublic="+vkPublicMp4);')
 once('if(localVideo)android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_FIRST_FRAME local=true");','if(vkPublicMp4)android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_FIRST_FRAME");')
 once('if(localVideo)android.util.Log.e("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_ERROR code="+error.errorCode);','if(vkPublicMp4)android.util.Log.e("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_ERROR code="+error.errorCode);')
+# Validated public DASH uses the standard Media3 DASH source without a proxy
+# or browser credentials. Keep the existing MP4 and split branches intact.
+once('        currentUserAgent = effectiveUa;', '''        if(vkPublicDash){headers.clear();effectiveUa="RuFilmTV/4.3.151";}
+        currentUserAgent = effectiveUa;''')
+once('            if("video/mp4".equalsIgnoreCase(explicitMime)&&!adaptiveManifest){','''            if(vkPublicDash){
+                MediaItem dashItem=new MediaItem.Builder().setUri(Uri.parse(rawUrl))
+                    .setMimeType(MimeTypes.APPLICATION_MPD).build();
+                player.setMediaSource(new androidx.media3.exoplayer.dash.DashMediaSource.Factory(
+                    new DefaultDataSource.Factory(this,httpFactory)).createMediaSource(dashItem));
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY137_VK_NATIVE_DASH");
+            }else if("video/mp4".equalsIgnoreCase(explicitMime)&&!adaptiveManifest){''')
 assert "localVideo" not in s
 native.write_text(s)
