@@ -130,6 +130,12 @@ public class NativePlayerActivity extends Activity {
     private String vkCurrentVideo, vkCurrentAudio;
     private DefaultDataSource.Factory vkDataSourceFactory;
     private int vkAlternativeAttempts = 0;
+    // Gallery136: remember only the actual formats reported by prepared Media3 children.
+    private final java.util.HashMap<String,Integer> vk136Roles = new java.util.HashMap<>();
+    private final java.util.HashMap<String,Integer> vk136Heights = new java.util.HashMap<>();
+    private String vk136BestVideo, vk136BestAudio;
+    private int vk136BestHeight=0;
+    private boolean vk136QualityProbe=false, vk136InventoryFinished=false;
     private boolean vkAudioAdvancing;
     private boolean vkAudioRecoveryAttempted;
     private boolean vkAudioRecoveryScheduled;
@@ -702,6 +708,10 @@ public class NativePlayerActivity extends Activity {
                     }
                     cause = cause.getCause();
                 }
+                if(vk136QualityProbe&&vk136BestVideo!=null&&vk136BestAudio!=null){
+                    assistantHandler.post(()->restoreVk136Best("probe-error"));
+                    return;
+                }
                 Throwable root = error;
                 while (root.getCause() != null) root = root.getCause();
                 android.util.Log.e("RuFilmTV-DIAG", "Media3 playback failed code=" + error.errorCode +
@@ -830,13 +840,16 @@ public class NativePlayerActivity extends Activity {
             }
             android.util.Log.i("RuFilmTV-DIAG","GALLERY133_VK_PREFLIGHT_PAIR audio="+audioSupported+
                 " video="+videoSupported+" qualities="+options.size());
+            rememberVk136PreparedChildren();
             if(!audioSupported||!videoSupported){
+                if(vk136QualityProbe && restoreVk136Best("missing-track"))return;
                 if(!vkValidationToken.isEmpty())queueVkSourceRecovery("preflight-missing-track",!audioSupported);
                 else showVkPlaybackFailure("VK: не найдены совместимые дорожки видео и звука");
                 return;
             }
             if(!vkValidationToken.isEmpty()&&!validateVkPreparedTracks())return;
             Collections.sort(options,(a,b)->Integer.compare(b.height,a.height));
+            if(maybeCompareVk136Quality(options))return;
             if(options.size()==1){
                 // Exactly one supported video choice: preserve the selected audio and start normally.
                 vkPreflightChosen=true;
@@ -1049,23 +1062,136 @@ public class NativePlayerActivity extends Activity {
         });
     }
 
+    // MergingMediaPeriod prefixes each merged TrackGroup id with its child index.
+    // Inspect extracted formats, not URL type parameters; unknown groups remain unknown.
+    private void rememberVk136PreparedChildren(){
+        if(player==null||vkCurrentVideo==null||vkCurrentAudio==null||
+                player.getPlaybackState()!=Player.STATE_READY)return;
+        int[] roles={0,0},heights={0,0};
+        boolean[] seen={false,false};
+        for(androidx.media3.common.Tracks.Group g:player.getCurrentTracks().getGroups()){
+            String id=g.getMediaTrackGroup().id;
+            int child=id.startsWith("0:")?0:id.startsWith("1:")?1:-1;
+            if(child<0)continue;
+            seen[child]=true;
+            for(int i=0;i<g.length;i++){
+                if(!g.isTrackSupported(i))continue;
+                if(g.getType()==C.TRACK_TYPE_VIDEO){
+                    roles[child]|=1;
+                    heights[child]=Math.max(heights[child],g.getTrackFormat(i).height);
+                }else if(g.getType()==C.TRACK_TYPE_AUDIO)roles[child]|=2;
+            }
+        }
+        String[] urls={vkCurrentVideo,vkCurrentAudio};
+        for(int i=0;i<2;i++)if(seen[i]){
+            vk136Roles.put(urls[i],roles[i]);
+            vk136Heights.put(urls[i],heights[i]);
+        }
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY136_VK_CHILD_FORMATS child0="+roles[0]+
+            " height0="+heights[0]+" child1="+roles[1]+" height1="+heights[1]);
+    }
+
+    private java.util.ArrayList<String> vk136Candidates(){
+        java.util.LinkedHashSet<String> all=new java.util.LinkedHashSet<>();
+        // Both original candidate lists can contain either track type.
+        all.addAll(vkAudioVariants);
+        all.addAll(vkVideoVariants);
+        if(vkCurrentVideo!=null)all.add(vkCurrentVideo);
+        if(vkCurrentAudio!=null)all.add(vkCurrentAudio);
+        java.util.ArrayList<String> out=new java.util.ArrayList<>();
+        for(String u:all)if(u!=null&&u.startsWith("https://"))out.add(u);
+        return out;
+    }
+
+    private boolean vk136HasRole(String u,int role){
+        Integer mask=vk136Roles.get(u);
+        return mask!=null&&(mask&role)!=0;
+    }
+
+    private boolean maybeCompareVk136Quality(ArrayList<QualityOption> options){
+        if(vk136InventoryFinished||vkCurrentVideo==null||vkCurrentAudio==null||
+            vkDataSourceFactory==null||options.isEmpty())return false;
+        int height=Math.max(0,options.get(0).height);
+        if(vk136BestVideo==null||height>vk136BestHeight){
+            vk136BestVideo=vkCurrentVideo;
+            vk136BestAudio=vkCurrentAudio;
+            vk136BestHeight=height;
+        }
+        // Compare at most the existing two alternative attempts, only before playback.
+        if(height<700&&vkAlternativeAttempts<2){
+            String knownAudio=vk136HasRole(vkCurrentAudio,2)?vkCurrentAudio:
+                vk136HasRole(vkCurrentVideo,2)?vkCurrentVideo:null;
+            if(knownAudio!=null){
+                java.util.ArrayList<String> candidates=vk136Candidates();
+                for(String v:candidates){
+                    if(v.equals(knownAudio)||vkTriedPairs.contains(v+"\n"+knownAudio))continue;
+                    Integer role=vk136Roles.get(v);
+                    Integer knownHeight=vk136Heights.get(v);
+                    if(role!=null&&((role&1)==0||knownHeight==null||knownHeight<=vk136BestHeight))continue;
+                    vk136QualityProbe=true;
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY136_VK_COMPARE_QUALITY bestHeight="+vk136BestHeight);
+                    return applyVk136Pair(v,knownAudio,"quality-compare",true);
+                }
+            }
+        }
+        vk136QualityProbe=false;
+        if(height<vk136BestHeight)return restoreVk136Best("lower-quality");
+        vk136InventoryFinished=true;
+        return false;
+    }
+
+    private boolean restoreVk136Best(String reason){
+        if(vk136BestVideo==null||vk136BestAudio==null||playerReleased||player==null||
+            isFinishing()||isDestroyed())return false;
+        vk136QualityProbe=false;
+        vk136InventoryFinished=true;
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY136_VK_RESTORE_BEST height="+vk136BestHeight+" reason="+reason);
+        return applyVk136Pair(vk136BestVideo,vk136BestAudio,"restore-validated",false);
+    }
+
     private boolean tryVkAlternativePair(String reason, boolean preferAudio) {
         if (vkDataSourceFactory == null || vkCurrentVideo == null || vkCurrentAudio == null ||
                 vkAlternativeAttempts >= 2) return false;
+        rememberVk136PreparedChildren();
         String nextVideo = null, nextAudio = null;
-        for (int pass=0; pass<2 && nextVideo==null; pass++) {
-            boolean audioFirst = pass==0 ? preferAudio : !preferAudio;
-            ArrayList<String> candidates = audioFirst ? vkAudioVariants : vkVideoVariants;
-            for (String alternative : candidates) {
-                if (alternative == null || !alternative.startsWith("https://")) continue;
-                String v = audioFirst ? vkCurrentVideo : alternative;
-                String a = audioFirst ? alternative : vkCurrentAudio;
-                if (v.equals(a) || vkTriedPairs.contains(v+"\n"+a)) continue;
-                nextVideo = v; nextAudio = a; break;
+        // Keep a child already proven to contain the needed complementary track.
+        String keep=preferAudio?
+            (vk136HasRole(vkCurrentVideo,1)?vkCurrentVideo:vk136HasRole(vkCurrentAudio,1)?vkCurrentAudio:null):
+            (vk136HasRole(vkCurrentAudio,2)?vkCurrentAudio:vk136HasRole(vkCurrentVideo,2)?vkCurrentVideo:null);
+        if(keep!=null){
+            java.util.ArrayList<String> candidates=vk136Candidates();
+            int role=preferAudio?2:1;
+            // Known correct role first, then an untested already-supplied candidate.
+            for(int pass=0;pass<2&&nextVideo==null;pass++){
+                for(String u:candidates){
+                    Integer mask=vk136Roles.get(u);
+                    if(u.equals(keep)||(pass==0?(mask==null||(mask&role)==0):mask!=null))continue;
+                    String v=preferAudio?keep:u,a=preferAudio?u:keep;
+                    if(vkTriedPairs.contains(v+"\n"+a)||vkTriedPairs.contains(a+"\n"+v))continue;
+                    nextVideo=v;nextAudio=a;break;
+                }
             }
         }
-        if (nextVideo == null) return false;
-        vkAlternativeAttempts++;
+        // Legacy bounded fallback when the Media3 child identifiers are unavailable.
+        if(nextVideo==null&&keep==null){
+            for(int pass=0;pass<2&&nextVideo==null;pass++){
+                boolean audioFirst=pass==0?preferAudio:!preferAudio;
+                ArrayList<String> candidates=audioFirst?vkAudioVariants:vkVideoVariants;
+                for(String alternative:candidates){
+                    if(alternative==null||!alternative.startsWith("https://"))continue;
+                    String v=audioFirst?vkCurrentVideo:alternative,a=audioFirst?alternative:vkCurrentAudio;
+                    if(v.equals(a)||vkTriedPairs.contains(v+"\n"+a))continue;
+                    nextVideo=v;nextAudio=a;break;
+                }
+            }
+        }
+        if(nextVideo==null)return false;
+        return applyVk136Pair(nextVideo,nextAudio,reason,true);
+    }
+
+    private boolean applyVk136Pair(String nextVideo,String nextAudio,String reason,boolean countAttempt){
+        if(player==null||playerReleased||vkDataSourceFactory==null||nextVideo==null||nextAudio==null)return false;
+        if(countAttempt)vkAlternativeAttempts++;
         vkTriedPairs.add(nextVideo+"\n"+nextAudio);
         vkCurrentVideo = nextVideo; vkCurrentAudio = nextAudio;
         if(vkPreflightChosen){
