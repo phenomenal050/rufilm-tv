@@ -82,7 +82,8 @@ native=once(native, '        currentMediaUrl = rawUrl;', '''        mailPublicDa
 # Public DASH mode must not copy credentials, extra audio URLs, or use existing proxies.
 native=native.replace('(renPublicMp4||peerTubePublic||firstChannelPublic||rutubePublic)', '(mailPublicDash||renPublicMp4||peerTubePublic||firstChannelPublic||rutubePublic)')
 native=native.replace('!renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic', '!mailPublicDash && !renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic')
-native=once(native, 'String playbackUrl = (mailPublicDash||renPublicMp4||peerTubePublic||firstChannelPublic||rutubePublic) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);', 'String playbackUrl = (mailPublicDash||renPublicMp4||peerTubePublic||firstChannelPublic||rutubePublic) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);')
+# Keep the Mail.ru direct source and the independently validated VK progressive MP4.
+native=once(native, 'String playbackUrl = (mailPublicDash||renPublicMp4||peerTubePublic||firstChannelPublic||rutubePublic) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);', 'String playbackUrl = (mailPublicDash||vkPublicMp4||renPublicMp4||peerTubePublic||firstChannelPublic||rutubePublic) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);')
 native=once(native, 'String explicitMime = getIntent().getStringExtra(EXTRA_MIME_TYPE);', 'String explicitMime = mailPublicDash ? MimeTypes.APPLICATION_MPD : getIntent().getStringExtra(EXTRA_MIME_TYPE);')
 
 main_path.write_text(main)

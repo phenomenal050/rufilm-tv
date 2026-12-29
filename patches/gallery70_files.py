@@ -96,9 +96,6 @@ s=s[:a]+'        if (audioRawUrl'+s[b+len('}else if (audioRawUrl'):]
 once('android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_SOURCE local=false");','android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_SOURCE vkPublic="+vkPublicMp4);')
 once('if(localVideo)android.util.Log.i("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_FIRST_FRAME local=true");','if(vkPublicMp4)android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_FIRST_FRAME");')
 once('if(localVideo)android.util.Log.e("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_ERROR code="+error.errorCode);','if(vkPublicMp4)android.util.Log.e("RuFilmTV-DIAG","NATIVE_VK_PUBLIC_MP4_ERROR code="+error.errorCode);')
-# Keep independently validated MP4 on the standard progressive data source.
-once('String playbackUrl = (renPublicMp4||peerTubePublic||firstChannelPublic||rutubePublic) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);',
-     'String playbackUrl = (vkPublicMp4||renPublicMp4||peerTubePublic||firstChannelPublic||rutubePublic) ? rawUrl : createPlaybackUrl(rawUrl, headers, adaptiveManifest && !vkManifest);')
 # Validated public DASH uses the standard Media3 DASH source without a proxy
 # or browser credentials. Keep the existing MP4 and split branches intact.
 once('        currentUserAgent = effectiveUa;', '''        if(vkPublicDash||vkPublicMp4){headers.clear();effectiveUa="RuFilmTV/4.3.151";}
