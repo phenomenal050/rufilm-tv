@@ -277,6 +277,14 @@ public class NativePlayerActivity extends Activity {
             finish(); return;
         }
 
+        boolean vkPublicFullMp4=false;
+        if(!vkValidationToken.isEmpty()&&"video/mp4".equalsIgnoreCase(getIntent().getStringExtra(EXTRA_MIME_TYPE))){
+            Uri u=Uri.parse(rawUrl);
+            String host=u.getHost()==null?"":u.getHost().toLowerCase(Locale.ROOT);
+            vkPublicFullMp4="https".equalsIgnoreCase(u.getScheme())&&
+                host.matches("vkvd[0-9]+[.]okcdn[.]ru")&&"/".equals(u.getPath())&&
+                "4".equals(u.getQueryParameter("type"))&&u.getQueryParameter("bytes")==null&&u.getQueryParameter("range")==null;
+        }
         Map<String, String> headers = new HashMap<>();
         try {
             Object supplied = getIntent().getSerializableExtra(EXTRA_HEADERS);
@@ -293,12 +301,17 @@ public class NativePlayerActivity extends Activity {
                 } catch (Exception ignored) { }
             }
         }
-        if (!localVideo && !renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic) try {
+        if (!vkPublicFullMp4 && !localVideo && !renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic) try {
             String cookie = CookieManager.getInstance().getCookie(rawUrl);
             if ((headers.get("Cookie") == null || headers.get("Cookie").isEmpty()) && cookie != null && !cookie.isEmpty())
                 headers.put("Cookie", cookie);
         } catch (Exception ignored) { }
 
+        if(vkPublicFullMp4){
+            // Public validation did not need the embedded player's credentials or headers.
+            headers.clear();
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY134_VK_FULL_MP4_MEDIA3 direct=true");
+        }
         String effectiveUa = userAgent == null || userAgent.isEmpty()
             ? android.webkit.WebSettings.getDefaultUserAgent(this)
             : userAgent;
@@ -308,7 +321,7 @@ public class NativePlayerActivity extends Activity {
         currentHeaders.put("User-Agent", effectiveUa);
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
             .setUserAgent(effectiveUa)
-            .setAllowCrossProtocolRedirects(!renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic)
+            .setAllowCrossProtocolRedirects(!vkPublicFullMp4 && !renPublicMp4 && !peerTubePublic && !firstChannelPublic && !rutubePublic)
             .setConnectTimeoutMs(20000)
             .setReadTimeoutMs(45000)
             .setDefaultRequestProperties(headers);

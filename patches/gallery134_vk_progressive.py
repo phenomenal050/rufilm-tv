@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Gallery 134: isolated VK full-file MP4 detection and independent public validation."""
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])
+s=p.read_text(encoding="utf-8")
+def once(a,b):
+    global s
+    if s.count(a)!=1:
+        raise SystemExit("Gallery134 anchor missing/ambiguous: "+a[:120]+" count="+str(s.count(a)))
+    s=s.replace(a,b,1)
+
+# Existing chunk recognizer intentionally requires bytes. A complete MP4 is not a chunk.
+once('        if (!(playlist || directVideo || okChunk) || (isAdRequest(url) && !isRuFilmMediaRequest(url))) return;',
+'''        if(vkRequest && gallery134IsFullMp4Shape(url)){
+            considerGallery134FullMp4(url,requestReferer);
+            return;
+        }
+        if (!(playlist || directVideo || okChunk) || (isAdRequest(url) && !isRuFilmMediaRequest(url))) return;''')
+
+anchor='    private boolean isNativeVkPublicMediaUrl(String value) {'
+methods=r'''    private boolean gallery134IsFullMp4Shape(String value){
+        if(value==null||value.isEmpty())return false;
+        try{
+            Uri u=Uri.parse(value);
+            String h=u.getHost()==null?"":u.getHost().toLowerCase(java.util.Locale.ROOT);
+            return "https".equalsIgnoreCase(u.getScheme())&&u.getUserInfo()==null&&
+                (u.getPort()==-1||u.getPort()==443)&&h.matches("vkvd[0-9]+[.]okcdn[.]ru")&&
+                "/".equals(u.getPath())&&u.getFragment()==null&&
+                "4".equals(u.getQueryParameter("type"))&&u.getQueryParameter("bytes")==null&&
+                u.getQueryParameter("range")==null&&u.getQueryParameter("id")!=null;
+        }catch(Exception ignored){return false;}
+    }
+
+    // Only consider a complete file advertised during an explicitly selected, isolated
+    // embed session. Never construct a new URL or reuse a URL from a diagnostic file.
+    private void considerGallery134FullMp4(String url,String referer){
+        final String selection=nativeVkSelectionToken,embed=nativeVkSelectedEmbed,page=nativeVkSelectionPage;
+        if(!nativeVkConnectionOpen()||selection.isEmpty()||nativeVkHandoffStarted||!nativeVkFrameIsolated||
+                !java.util.Objects.equals(page,cachedWebViewUrl)||!isNativeVkEmbed(embed)||referer==null||
+                System.currentTimeMillis()>mxPlayIntentUntil||!isNativeVkPublicMediaUrl(url))return;
+        try{
+            Uri a=Uri.parse(embed),b=Uri.parse(referer);
+            if(!"https".equalsIgnoreCase(b.getScheme())||b.getUserInfo()!=null||
+                (b.getPort()!=-1&&b.getPort()!=443)||!java.util.Objects.equals(a.getHost(),b.getHost()))return;
+            String path=b.getPath();
+            boolean originOnly=(path==null||path.isEmpty()||"/".equals(path))&&
+                b.getEncodedQuery()==null&&b.getFragment()==null;
+            boolean fullMatch=isNativeVkEmbed(referer)&&
+                java.util.Objects.equals(a.getQueryParameter("oid"),b.getQueryParameter("oid"))&&
+                java.util.Objects.equals(a.getQueryParameter("id"),b.getQueryParameter("id"));
+            if(!originOnly&&!fullMatch)return;
+        }catch(Exception ignored){return;}
+        synchronized(nativeVkPublicChecks){
+            if(!selection.equals(nativeVkSelectionToken)||nativeVkPublicChecks.size()>=3||
+                !nativeVkPublicChecks.add(url))return;
+        }
+        final long generation=mediaCaptureGeneration;
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY134_VK_FULL_MP4_CANDIDATE type=4");
+        new Thread(()->{
+            if(!gallery134ValidateFullMp4(url))return;
+            runOnUiThread(()->{
+                if(web==null||isFinishing()||isDestroyed()||nativePlayerLaunching||
+                    nativeVkHandoffStarted||!nativeVkConnectionOpen()||!nativeVkFrameIsolated||
+                    !selection.equals(nativeVkSelectionToken)||generation!=mediaCaptureGeneration||
+                    !"VK".equalsIgnoreCase(nativeSelectedProvider)||
+                    !java.util.Objects.equals(page,web.getUrl())||!nativeVkMetadataUrl.isEmpty())return;
+                synchronized(mediaCaptureLock){
+                    if(capturedOkVideoUrl!=null&&capturedOkAudioUrl!=null)return;
+                }
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY134_VK_FULL_MP4_READY");
+                publishNativeVkSource(new NativeVkSource(url,"video/mp4"),embed,page,null);
+            });
+        },"RuFilmTV-VKFullMp4").start();
+    }
+
+    // Independent public check: no cookies, authorization, copied browser headers,
+    // URL rewrites or redirects. Accept only a genuine, bounded MP4 byte-range.
+    private boolean gallery134ValidateFullMp4(String url){
+        javax.net.ssl.HttpsURLConnection c=null;
+        try{
+            if(!gallery134IsFullMp4Shape(url))return false;
+            c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setRequestProperty("Accept","video/mp4");
+            c.setRequestProperty("Accept-Encoding","identity");
+            c.setRequestProperty("Range","bytes=0-4095");
+            int code=c.getResponseCode();
+            String type=c.getContentType(),cache=c.getHeaderField("Cache-Control"),
+                range=c.getHeaderField("Content-Range");
+            String policy=cache==null?"":cache.toLowerCase(java.util.Locale.ROOT);
+            boolean publicResponse=java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public")&&
+                !policy.contains("private")&&!policy.contains("no-store")&&c.getHeaderField("Set-Cookie")==null;
+            boolean mp4=type!=null&&"video/mp4".equalsIgnoreCase(type.split(";",2)[0].trim());
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY134_VK_FULL_MP4_RESPONSE status="+code+
+                " mp4="+mp4+" public="+publicResponse+" rangePresent="+(range!=null));
+            if(code!=206||!mp4||!publicResponse||range==null)return false;
+            java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^bytes 0-([0-9]+)/([0-9]+)$").matcher(range.trim());
+            if(!m.matches())return false;
+            long end=Long.parseLong(m.group(1)),total=Long.parseLong(m.group(2));
+            if(end<11||end>4095||total<=end)return false;
+            byte[] prefix=new byte[12];
+            int offset=0;
+            try(java.io.InputStream in=c.getInputStream()){
+                while(offset<prefix.length){
+                    int n=in.read(prefix,offset,prefix.length-offset);
+                    if(n<=0)return false;
+                    offset+=n;
+                }
+            }
+            boolean ftyp=prefix[4]=='f'&&prefix[5]=='t'&&prefix[6]=='y'&&prefix[7]=='p';
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY134_VK_FULL_MP4_VALIDATED ftyp="+ftyp+" totalBytes="+total);
+            return ftyp;
+        }catch(Exception e){
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY134_VK_FULL_MP4_REJECT "+e.getClass().getSimpleName());
+            return false;
+        }finally{if(c!=null)c.disconnect();}
+    }
+
+'''
+once(anchor,methods+anchor)
+p.write_text(s,encoding="utf-8")
+print("Gallery134: validated public full-file VK MP4 path added.")
