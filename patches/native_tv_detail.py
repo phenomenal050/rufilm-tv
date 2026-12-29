@@ -1192,7 +1192,7 @@ methods = r'''
             org.xmlpull.v1.XmlPullParser p = android.util.Xml.newPullParser();
             p.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
             p.setInput(new java.io.StringReader(xml));
-            boolean root = false, video = false, audio = false;
+            boolean root = false, video = false, audio = false, segmentBase=false;
             String adaptation = "";
             int nodes=0;
             for (int e=p.getEventType(); e!=org.xmlpull.v1.XmlPullParser.END_DOCUMENT; e=p.next()) {
@@ -1207,6 +1207,7 @@ methods = r'''
                         android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DASH_REJECT reason=protected");
                         return false;
                     }
+                    if("SegmentBase".equals(name))segmentBase=true;
                     if ("AdaptationSet".equals(name)) {
                         adaptation = "";
                         String m=p.getAttributeValue(null,"mimeType"), t=p.getAttributeValue(null,"contentType");
@@ -1226,6 +1227,7 @@ methods = r'''
                 } else if (e==org.xmlpull.v1.XmlPullParser.END_TAG && "AdaptationSet".equals(p.getName())) adaptation="";
             }
             android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_VALIDATION video=" + video + " audio=" + audio);
+            if(observedAnonymous)android.util.Log.i("RuFilmTV-DIAG","GALLERY139_VK_DASH_STRUCTURE segmentBase="+segmentBase);
             return root && video && audio;
         } catch (Exception e) {
             android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_REJECT " + e.getClass().getSimpleName());
@@ -1415,6 +1417,15 @@ methods = r'''
             Uri u=request.getUrl();
             String path=u.getPath();
             boolean extension=path!=null&&path.toLowerCase(java.util.Locale.ROOT).endsWith(".mpd");
+            // Observed on VK's extensionless manifest endpoint. A URL shape
+            // is not proof of MIME or access: validate the actual HTTP response.
+            String host=u.getHost()==null?"":u.getHost().toLowerCase(java.util.Locale.ROOT);
+            final boolean queryDash="https".equalsIgnoreCase(u.getScheme())&&
+                u.getUserInfo()==null&&(u.getPort()==-1||u.getPort()==443)&&
+                host.matches("vkvd[0-9]+[.]okcdn[.]ru")&&"/".equals(path)&&
+                "1".equals(u.getQueryParameter("type"))&&u.getQueryParameter("id")!=null&&
+                u.getQueryParameter("bytes")==null&&u.getQueryParameter("range")==null&&
+                u.getFragment()==null;
             boolean advertised=false,credentials=false;
             String ref=null;
             java.util.Map<String,String> headers=request.getRequestHeaders();
@@ -1427,12 +1438,12 @@ methods = r'''
                 if(("Cookie".equalsIgnoreCase(key)||"Authorization".equalsIgnoreCase(key)||
                     "Proxy-Authorization".equalsIgnoreCase(key))&&value!=null&&!value.isEmpty())credentials=true;
             }
-            if(!extension&&!advertised)return false;
+            if(!extension&&!advertised&&!queryDash)return false;
             String url=u.toString();
             // Preserve the previous compatible request path. This branch is for
             // DASH candidates previously rejected before the native player opened.
             if(isNativeVkSourceCandidate(url,ref))return false;
-            if(credentials||!isNativeVkPublicMediaUrl(url)||u.getEncodedQuery()!=null||
+            if(credentials||!isNativeVkPublicMediaUrl(url)||(!queryDash&&u.getEncodedQuery()!=null)||
                 u.getFragment()!=null||(u.getPort()!=-1&&u.getPort()!=443)||
                 (isAdRequest(url)&&!isRuFilmMediaRequest(url))){
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY137_VK_DASH_SKIP reason=not-eligible");
@@ -1464,22 +1475,46 @@ methods = r'''
             }
             android.util.Log.i("RuFilmTV-DIAG","GALLERY137_VK_DASH_CHECK_START extension="+extension+
                 " advertised="+advertised+" originOnly="+originOnly);
+            if(queryDash){
+                synchronized(mediaCaptureLock){
+                    if(!token.equals(nativeVkSelectionToken))return true;
+                    gallery135ResetIfNeeded(token);
+                    gallery135Pending++;
+                    if(gallery135ProbeUntil==0L)
+                        gallery135ProbeUntil=android.os.SystemClock.elapsedRealtime()+12000L;
+                }
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+                    if(token.equals(nativeVkSelectionToken))maybeOfferMxPlayer(0L);
+                },12100L);
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY139_VK_QUERY_DASH_CANDIDATE");
+            }
             new Thread(()->{
                 // Fresh observed URL, unchanged, with no credentials or cookie jar.
                 // Validate MIME, XML, video+audio and reject protected manifests.
                 boolean valid=validateNativeVkDash(url,null,true);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY138_DASH_VALIDATION_RESULT valid="+valid);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY137_VK_DASH_CHECK_RESULT valid="+valid);
-                if(!valid)return;
+                if(queryDash)android.util.Log.i("RuFilmTV-DIAG","GALLERY139_VK_QUERY_DASH_VALIDATED valid="+valid);
+                if(!valid&&!queryDash)return;
                 runOnUiThread(()->{
+                    if(queryDash){
+                        synchronized(mediaCaptureLock){
+                            if(token.equals(gallery135Selection)&&gallery135Pending>0)gallery135Pending--;
+                        }
+                        if(!valid){
+                            if(token.equals(nativeVkSelectionToken))maybeOfferMxPlayer(0L);
+                            return;
+                        }
+                    }
                     if(web==null||isFinishing()||isDestroyed()||nativePlayerLaunching||
                         nativeVkHandoffStarted||!nativeVkConnectionOpen()||
                         !token.equals(nativeVkSelectionToken)||generation!=mediaCaptureGeneration||
                         !nativeVkFrameIsolated||!"VK".equalsIgnoreCase(nativeSelectedProvider)||
                         !java.util.Objects.equals(page,web.getUrl())||!nativeVkMetadataUrl.isEmpty())return;
                     synchronized(mediaCaptureLock){
-                        if(capturedOkVideoUrl!=null&&capturedOkAudioUrl!=null)return;
+                        if(!queryDash&&capturedOkVideoUrl!=null&&capturedOkAudioUrl!=null)return;
                     }
+                    if(queryDash)android.util.Log.i("RuFilmTV-DIAG","GALLERY139_VK_QUERY_DASH_READY");
                     android.util.Log.i("RuFilmTV-DIAG","GALLERY137_VK_DASH_PUBLIC_READY");
                     publishNativeVkSource(new NativeVkSource(url,"application/dash+xml"),embed,page,null);
                 });
