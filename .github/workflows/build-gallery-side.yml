@@ -6,7 +6,7 @@ name: Build Gallery 82 personal artwork
 on:
   workflow_dispatch:
   push:
-    branches: ['experiment/gallery82-artwork-private', 'experiment/gallery88-ntv-frame', 'experiment/gallery89-ntv-adfit', 'experiment/gallery89-ntv-adfit-v2', 'experiment/gallery89-ntv-adfit-v3-cursor', 'experiment/gallery89-ntv-adfit-v4-state-fix', 'experiment/gallery89-youtube-in-frame', 'experiment/gallery141-mailru']
+    branches: ['experiment/gallery82-artwork-private', 'experiment/gallery88-ntv-frame', 'experiment/gallery89-ntv-adfit', 'experiment/gallery89-ntv-adfit-v2', 'experiment/gallery89-ntv-adfit-v3-cursor', 'experiment/gallery89-ntv-adfit-v4-state-fix', 'experiment/gallery89-youtube-in-frame', 'experiment/gallery141-mailru', 'experiment/gallery142-performance']
 
 permissions:
   contents: write
@@ -264,6 +264,7 @@ jobs:
           python3 patches/gallery141_mailru_logo.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery134_vk_progressive.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           python3 patches/gallery141_mailru_test.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
+          python3 patches/gallery142_performance.py rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java
           cp rufilm-tv-2.9/app/src/main/java/tv/rufilm/app/MainActivity.java "$RUNNER_TEMP/RuFilmTV-patched-MainActivity.java"
       - name: Check public TVmaze artwork availability
         continue-on-error: true
@@ -348,7 +349,7 @@ jobs:
           fi
           test "$(gh api "repos/$REPO/releases/tags/$TAG" | jq -r --arg name "$NAME" '.assets[] | select(.name==$name) | .digest')" = "$DIGEST"
       - name: Publish verified APK to public Gallery test channel
-        if: github.ref == 'refs/heads/experiment/gallery89-youtube-in-frame' || github.ref == 'refs/heads/experiment/gallery141-mailru'
+        if: github.ref == 'refs/heads/experiment/gallery89-youtube-in-frame' || github.ref == 'refs/heads/experiment/gallery141-mailru' || github.ref == 'refs/heads/experiment/gallery142-performance'
         env:
           GH_TOKEN: ${{ secrets.GALLERY_UPDATES_TOKEN }}
         run: |
