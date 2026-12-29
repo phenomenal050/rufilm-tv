@@ -130,9 +130,11 @@ methods=r'''    // Guarded by mediaCaptureLock. Each isolated selection has its 
     private boolean gallery134ValidateFullMp4(String url){
         javax.net.ssl.HttpsURLConnection c=null;
         try{
-            if(!gallery134IsFullMp4Shape(url))return false;
+            if(!gallery134IsFullMp4Shape(url)||java.net.CookieHandler.getDefault()!=null)return false;
             c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
             c.setInstanceFollowRedirects(false);
+            c.setUseCaches(false);
+            c.setRequestProperty("User-Agent","RuFilmTV/4.3.151");
             c.setConnectTimeout(8000);
             c.setReadTimeout(8000);
             c.setRequestProperty("Accept","video/mp4");
@@ -147,7 +149,12 @@ methods=r'''    // Guarded by mediaCaptureLock. Each isolated selection has its 
             boolean mp4=type!=null&&"video/mp4".equalsIgnoreCase(type.split(";",2)[0].trim());
             android.util.Log.i("RuFilmTV-DIAG","GALLERY134_VK_FULL_MP4_RESPONSE status="+code+
                 " mp4="+mp4+" public="+publicResponse+" rangePresent="+(range!=null));
-            if(code!=206||!mp4||!publicResponse||range==null)return false;
+            // Cache policy describes caching, not whether the anonymous request succeeded.
+            // Require a successful bounded response and no authentication challenge.
+            if(code!=206||!mp4||range==null||
+                c.getHeaderField("WWW-Authenticate")!=null||
+                c.getHeaderField("Proxy-Authenticate")!=null)return false;
+            android.util.Log.i("RuFilmTV-DIAG","GALLERY145_MP4_ANONYMOUS_RANGE accepted=true cachePublic="+publicResponse);
             java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^bytes 0-([0-9]+)/([0-9]+)$").matcher(range.trim());
             if(!m.matches())return false;
             long end=Long.parseLong(m.group(1)),total=Long.parseLong(m.group(2));
