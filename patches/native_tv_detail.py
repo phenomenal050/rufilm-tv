@@ -1125,10 +1125,21 @@ methods = r'''
     // Validate a provider-published manifest without replaying browser credentials,
     // signed fragments from a HAR, or modifying the provider's manifest.
     private boolean validateNativeVkDash(String url, String userAgent) {
+        return validateNativeVkDash(url,userAgent,false);
+    }
+
+    // Cache directives describe storage, not authorization. For a fresh,
+    // explicitly observed request, verify the actual anonymous response.
+    private boolean validateNativeVkDash(String url, String userAgent, boolean observedAnonymous) {
         javax.net.ssl.HttpsURLConnection c = null;
         try {
             if (!isNativeVkPublicMediaUrl(url)) return false;
+            if(observedAnonymous && java.net.CookieHandler.getDefault()!=null){
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY138_DASH_REJECT reason=global-cookie-handler");
+                return false;
+            }
             c = (javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
+            if(observedAnonymous)c.setUseCaches(false);
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(12000);
@@ -1143,10 +1154,19 @@ methods = r'''
             android.util.Log.i("RuFilmTV-DIAG", "NATIVE_VK_DASH_RESPONSE status="+code+
                 " mime="+mimeClass+" cachePresent="+(cache!=null)+
                 " setsCookie="+(c.getHeaderField("Set-Cookie")!=null));
-            // Only independently public manifests; private/session-bound responses
-            // and responses setting authentication cookies are not accepted.
+            // Never persist or replay response cookies. An anonymous HTTP 200
+            // is not an authorization failure simply because caching is private.
             String policy = cache == null ? "" : cache.toLowerCase(java.util.Locale.ROOT);
-            if (!java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public") ||
+            if(observedAnonymous){
+                if(code!=200||c.getHeaderField("WWW-Authenticate")!=null||
+                    c.getHeaderField("Proxy-Authenticate")!=null){
+                    android.util.Log.i("RuFilmTV-DIAG","GALLERY138_DASH_REJECT reason=http-or-auth status="+code);
+                    return false;
+                }
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY138_DASH_ANONYMOUS_RESPONSE status=200"+
+                    " privateCache="+policy.contains("private")+
+                    " setsCookie="+(c.getHeaderField("Set-Cookie")!=null));
+            }else if (!java.util.Arrays.asList(policy.replace(" ","").split(",")).contains("public") ||
                     policy.contains("private") || policy.contains("no-store") ||
                     c.getHeaderField("Set-Cookie") != null) {
                 android.util.Log.i("RuFilmTV-DIAG","NATIVE_VK_DASH_REJECT reason=non-public-response status="+code);
@@ -1445,9 +1465,10 @@ methods = r'''
             android.util.Log.i("RuFilmTV-DIAG","GALLERY137_VK_DASH_CHECK_START extension="+extension+
                 " advertised="+advertised+" originOnly="+originOnly);
             new Thread(()->{
-                // Existing validator requires an independently public response, exact DASH MIME,
-                // valid XML, video+audio, no DRM and no authentication cookies.
-                boolean valid=validateNativeVkDash(url,null);
+                // Fresh observed URL, unchanged, with no credentials or cookie jar.
+                // Validate MIME, XML, video+audio and reject protected manifests.
+                boolean valid=validateNativeVkDash(url,null,true);
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY138_DASH_VALIDATION_RESULT valid="+valid);
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY137_VK_DASH_CHECK_RESULT valid="+valid);
                 if(!valid)return;
                 runOnUiThread(()->{

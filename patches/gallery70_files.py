@@ -101,11 +101,17 @@ once('if(localVideo)android.util.Log.e("RuFilmTV-DIAG","GALLERY_PROGRESSIVE_ERRO
 once('        currentUserAgent = effectiveUa;', '''        if(vkPublicDash){headers.clear();effectiveUa="RuFilmTV/4.3.151";}
         currentUserAgent = effectiveUa;''')
 once('            if("video/mp4".equalsIgnoreCase(explicitMime)&&!adaptiveManifest){','''            if(vkPublicDash){
+                if(java.net.CookieHandler.getDefault()!=null){
+                    android.util.Log.w("RuFilmTV-DIAG","GALLERY138_DASH_REJECT reason=global-cookie-handler");
+                    showVkPlaybackFailure("VK: независимое DASH-воспроизведение недоступно.");
+                    return;
+                }
                 MediaItem dashItem=new MediaItem.Builder().setUri(Uri.parse(rawUrl))
                     .setMimeType(MimeTypes.APPLICATION_MPD).build();
                 player.setMediaSource(new androidx.media3.exoplayer.dash.DashMediaSource.Factory(
                     new DefaultDataSource.Factory(this,httpFactory)).createMediaSource(dashItem));
                 android.util.Log.i("RuFilmTV-DIAG","GALLERY137_VK_NATIVE_DASH");
+                android.util.Log.i("RuFilmTV-DIAG","GALLERY138_DASH_NATIVE_START anonymous=true");
             }else if("video/mp4".equalsIgnoreCase(explicitMime)&&!adaptiveManifest){''')
 assert "localVideo" not in s
 native.write_text(s)
