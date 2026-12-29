@@ -26,15 +26,17 @@ once('    private static int themeHeroTitlePixels(int style,float scale,int room
 # Keep the same source widgets and existing source/episode callbacks.
 # The provider strip follows the player; where no original player is shown
 # it naturally precedes the episode buttons, just as before.
-once('''        sourceParams.topMargin=0;
-        sourceParams.bottomMargin=dp(12);
-        cinema.addView(sourceScroll,sourceParams);
-        cinema.addView(galleryOriginalHolder,playerParams);''','''        sourceParams.topMargin=dp(8);
+# Gallery101 moved the provider strip outside the player column.
+# Move it back, after the holder, and remove its height from the right panel budget.
+once('''        page.addView(sourceScroll,sourceParams);
+        cinema.addView(galleryOriginalHolder,playerParams);''','''        cinema.addView(galleryOriginalHolder,playerParams);
+        sourceParams.topMargin=dp(8);
         sourceParams.bottomMargin=dp(4);
-        cinema.addView(galleryOriginalHolder,playerParams);
         cinema.addView(sourceScroll,sourceParams);''')
+once('int fixed=page.getPaddingTop()+page.getPaddingBottom()+sourceScroll.getHeight()+sourceParams.bottomMargin',
+     'int fixed=page.getPaddingTop()+page.getPaddingBottom()')
 once('        page.setPadding(dp(16),dp(10),dp(16),dp(18));','        page.setPadding(dp(16),dp(3),dp(16),dp(10));')
-once('        details.setPadding(dp(12),dp(12),dp(12),dp(12));','        details.setPadding(dp(12),0,dp(12),dp(8));')
+# Gallery101 already removed all padding from the right-hand column.
 # Reuse actual existing connection status, never display a fabricated ONLINE.
 once('    private void fitDetailArtwork(ImageView poster,FrameLayout frame){','''    private java.lang.ref.WeakReference<TextView> gallery143Status=new java.lang.ref.WeakReference<>(null);
     private boolean gallery143StatusWatching;
