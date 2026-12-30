@@ -5,7 +5,7 @@ def once(a,b):
  global s
  assert s.count(a)==1,("Gallery151 anchor",a[:120],s.count(a))
  s=s.replace(a,b,1)
-once('    private static int galleryPageSize(int style){','    private static int galleryPageSize(int style){\n        if(style>=11)return 14;')
+once('    private static int galleryPageSize(int style){','    private static int galleryPageSize(int style){\n        if(style==12)return 15;\n        if(style==11)return 14;')
 once('    private int galleryTint(int style){','''    private int galleryTint(int style){
         int custom=prefs.getInt("gallery_color151_"+style,0);
         if(custom!=0)return custom;''')
