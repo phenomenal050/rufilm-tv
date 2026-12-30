@@ -25,12 +25,12 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
         final int generation=nativeCatalogGeneration;
         monoRequest151=generation;
         // Fetch each category from the same origin in the existing WebView session.
-        String js="(async function(){let out=[];for(let path of ['/serials/','/tv-show/','/films/','/cartoon/']){let items=[];try{let response=await fetch(path,{credentials:'same-origin'});let doc=new DOMParser().parseFromString(await response.text(),'text/html');let seen=new Set();for(let a of doc.querySelectorAll('a[href]')){let u=new URL(a.getAttribute('href'),location.origin);if(u.origin!==location.origin||!u.pathname.startsWith(path)||!u.pathname.endsWith('.html')||seen.has(u.href))continue;let node=a,img=null,title='';for(let n=0;n<5&&node;n++,node=node.parentElement){let links=node.querySelectorAll('a[href]');if(n>0&&Array.from(links).filter(x=>{try{return new URL(x.getAttribute('href'),location.origin).pathname.startsWith(path)&&new URL(x.getAttribute('href'),location.origin).pathname.endsWith('.html')}catch(e){return false}}).length>3)break;img=img||node.querySelector('img');let head=node.querySelector('h1,h2,h3,h4,.title,.name,[class*=title]');title=title||(head?head.textContent.trim():'')||(a.getAttribute('title')||'');if(img&&title)break;}if(!img)continue;title=title||img.getAttribute('alt')||a.textContent.trim();let src=img.getAttribute('data-original')||img.getAttribute('data-lazy-src')||img.getAttribute('data-src')||img.getAttribute('src');if(!title||!src||src.startsWith('data:'))continue;seen.add(u.href);items.push({title:title,url:u.href,image:new URL(src,location.origin).href,meta:''});if(items.length>=12)break;}}catch(e){}out.push(items);}window.__rfMono151=JSON.stringify(out);})()";
+        String js="(async function(){let out=await Promise.all( ['/serials/','/tv-show/','/films/','/cartoon/'].map(async path=>{let best=[];for(let attempt=0;attempt<3;attempt++){let items=[];try{let response=await fetch(path,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw Error('HTTP');let doc=new DOMParser().parseFromString(await response.text(),'text/html');let seen=new Set();for(let a of doc.querySelectorAll('a[href]')){let u=new URL(a.getAttribute('href'),location.origin);if(u.origin!==location.origin||!u.pathname.startsWith(path)||!u.pathname.endsWith('.html')||seen.has(u.href))continue;let node=a,img=null,title='';for(let n=0;n<5&&node;n++,node=node.parentElement){let links=node.querySelectorAll('a[href]');if(n>0&&Array.from(links).filter(x=>{try{return new URL(x.getAttribute('href'),location.origin).pathname.startsWith(path)&&new URL(x.getAttribute('href'),location.origin).pathname.endsWith('.html')}catch(e){return false}}).length>3)break;img=img||node.querySelector('img');let head=node.querySelector('h1,h2,h3,h4,.title,.name,[class*=title]');title=title||(head?head.textContent.trim():'')||(a.getAttribute('title')||'');if(img&&title)break;}if(!img)continue;title=title||img.getAttribute('alt')||a.textContent.trim();let src=img.getAttribute('data-original')||img.getAttribute('data-lazy-src')||img.getAttribute('data-src')||img.getAttribute('src');if(!title||!src||src.startsWith('data:'))continue;seen.add(u.href);items.push({title:title,url:u.href,image:new URL(src,location.origin).href,meta:''});if(items.length>=12)break;}}catch(e){}if(items.length>best.length)best=items;if(best.length>=12)break;await new Promise(r=>setTimeout(r,700*(attempt+1)));}return best;}));window.__rfMono151=JSON.stringify(out);})()";
         web.evaluateJavascript("window.__rfMono151=null;"+js,null);
         monoPoll151(generation,0);
     }
     private void monoPoll151(int generation,int attempt){
-        if(attempt>=60||generation!=nativeCatalogGeneration||!mono150()||!galleryHome||web==null)return;
+        if(attempt>=180||generation!=nativeCatalogGeneration||!mono150()||!galleryHome||web==null)return;
         galleryClock.postDelayed(()->{
             if(generation!=nativeCatalogGeneration||!mono150()||!galleryHome)return;
             web.evaluateJavascript("window.__rfMono151||null",raw->{
@@ -39,7 +39,7 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
                     Object decoded=new org.json.JSONTokener(raw).nextValue();
                     if(decoded instanceof String){
                         org.json.JSONArray data=new org.json.JSONArray((String)decoded);
-                        for(int i=0;i<4;i++)monoRows151[i]=data.optJSONArray(i);
+                        for(int i=0;i<4;i++){org.json.JSONArray fresh=data.optJSONArray(i);if(fresh!=null&&(monoRows151[i]==null||fresh.length()>=monoRows151[i].length()))monoRows151[i]=fresh;android.util.Log.i("RuFilmTV-DIAG","MONO152 category="+monoKinds151[i]+" count="+(fresh==null?0:fresh.length()));}
                         if(showcase.isShown())queueShowcase();
                         return;
                     }
@@ -72,22 +72,20 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
         int pad=Math.max(dp(12),w/36),gap=Math.max(dp(5),w/100),heading=Math.max(dp(24),h/22);
         int available=w-2*pad;
         if(!galleryHome){
-            int width=Math.min((available-5*gap)/6,(int)((h-heading-3*gap)/2f*(galleryStyle==11?2f/3f:16f/9f)));
+            int width=Math.min((available-6*gap)/7,(int)((h-3*gap)/2f*(galleryStyle==11?2f/3f:16f/9f)));
             width=Math.max(1,width);
             int height=Math.round(width*(galleryStyle==11?1.5f:9f/16f));
-            LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);grid.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);grid.setGravity(Gravity.CENTER_HORIZONTAL|Gravity.CENTER_VERTICAL);
             showcase.addView(grid,new FrameLayout.LayoutParams(-1,-1));
-            TextView title=sceneText(pageTitle.getText().toString(),Math.max(dp(16),w/65),Color.WHITE,true,1);
-            title.setPadding(pad,0,pad,0);grid.addView(title,new LinearLayout.LayoutParams(-1,heading));
             shelfCards=new View[galleryData.length()];
             for(int r=0;r<2;r++){
                 LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_HORIZONTAL);
                 grid.addView(row,new LinearLayout.LayoutParams(-1,height+gap));
-                for(int c=0;c<6;c++){
-                    int i=r*6+c;org.json.JSONObject item=galleryData.optJSONObject(i);if(item==null)continue;
+                for(int c=0;c<7;c++){
+                    int i=r*7+c;org.json.JSONObject item=galleryData.optJSONObject(i);if(item==null)continue;
                     FrameLayout card=monoCard151(item,i);shelfCards[i]=card;
                     final int pos=i;
-                    card.setOnKeyListener((v,key,event)->catalogPageKey(v,key,event,pos,6,Math.min(12,galleryData.length()))||moveToGalleryMenu(pos,key,event));
+                    card.setOnKeyListener((v,key,event)->catalogPageKey(v,key,event,pos,7,Math.min(14,galleryData.length()))||moveToGalleryMenu(pos,key,event));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width,height);if(c>0)lp.leftMargin=gap;row.addView(card,lp);
                 }
             }
