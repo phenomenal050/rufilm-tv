@@ -57,6 +57,7 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
         card.setPadding(0,0,0,0);card.setBackground(null);
         art.setBackground(shape(0xff171717,7));art.setClipToOutline(true);
         mazeCover(art,image,name,url,meta,galleryStyle==11);
+        for(int j=0;j<art.getChildCount();j++){View child=art.getChildAt(j);if(child instanceof TextView){TextView label=(TextView)child;label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,label.getTextSize()+getResources().getDisplayMetrics().scaledDensity);}}
         GradientDrawable border=shape(Color.TRANSPARENT,7);border.setStroke(Math.max(2,dp(2)),accent);
         card.setOnFocusChangeListener((v,on)->{
             card.setForeground(on?border:null);
@@ -64,28 +65,30 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
             lastSceneCard=card;galleryPosition=position;cancelPreview();
             chosenPoster=image;previewPath=coverPath(url);wideWanted=previewPath;showBackdrop(image);
             requestPersonalBackdrop(name,url,meta,null);
-            if(galleryStyle==11)requestPreviewWide(name,url,meta);
+            requestPreviewWide(name,url,meta);
         });
         return card;
     }
     private void buildMono150(int w,int h){
         int pad=Math.max(dp(12),w/36),gap=Math.max(dp(5),w/100),heading=Math.max(dp(24),h/22);
         int available=w-2*pad;
+        final int columns=galleryStyle==12?5:7, rows=galleryStyle==12?3:2;
+        final int cardWidth=Math.max(1,Math.min((available-(columns-1)*gap)/columns,(int)((h-(rows+1)*gap)/(float)rows*(galleryStyle==11?2f/3f:16f/9f))));
         if(!galleryHome){
-            int width=Math.min((available-6*gap)/7,(int)((h-3*gap)/2f*(galleryStyle==11?2f/3f:16f/9f)));
+            int width=cardWidth;
             width=Math.max(1,width);
             int height=Math.round(width*(galleryStyle==11?1.5f:9f/16f));
             LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);grid.setGravity(Gravity.CENTER_HORIZONTAL|Gravity.CENTER_VERTICAL);
             showcase.addView(grid,new FrameLayout.LayoutParams(-1,-1));
             shelfCards=new View[galleryData.length()];
-            for(int r=0;r<2;r++){
+            for(int r=0;r<rows;r++){
                 LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_HORIZONTAL);
                 grid.addView(row,new LinearLayout.LayoutParams(-1,height+gap));
-                for(int c=0;c<7;c++){
-                    int i=r*7+c;org.json.JSONObject item=galleryData.optJSONObject(i);if(item==null)continue;
+                for(int c=0;c<columns;c++){
+                    int i=r*columns+c;org.json.JSONObject item=galleryData.optJSONObject(i);if(item==null)continue;
                     FrameLayout card=monoCard151(item,i);shelfCards[i]=card;
                     final int pos=i;
-                    card.setOnKeyListener((v,key,event)->catalogPageKey(v,key,event,pos,7,Math.min(14,galleryData.length()))||moveToGalleryMenu(pos,key,event));
+                    card.setOnKeyListener((v,key,event)->catalogPageKey(v,key,event,pos,columns,Math.min(rows*columns,galleryData.length()))||moveToGalleryMenu(pos,key,event));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width,height);if(c>0)lp.leftMargin=gap;row.addView(card,lp);
                 }
             }
@@ -94,10 +97,10 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
             return;
         }
         monoFetch151();
-        int columns=7;
-        int width=Math.max(1,(available-(columns-1)*gap)/columns);
+        int width=galleryStyle==12?cardWidth:Math.max(1,(available-(columns-1)*gap)/columns);
         int height=Math.round(width*(galleryStyle==11?1.5f:9f/16f));
-        monoSectionHeight151=Math.max(h/2+1,height+heading+2*gap);
+        monoSectionHeight151=galleryStyle==12?height+heading+2*gap:Math.max(h/2+1,height+heading+2*gap);
+        final int visibleSections=galleryStyle==12?Math.max(1,h/monoSectionHeight151):2;
         monoVertical151=new ScrollView(this){
             @Override public boolean requestChildRectangleOnScreen(View child,android.graphics.Rect rect,boolean immediate){return false;}
         };
@@ -143,8 +146,9 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
                     if(on){
                         int start=Math.max(0,Math.min(col,Math.max(0,count-columns)));
                         int current=scroll.getScrollX()/(width+gap);
-                        if(col<current||col>=current+columns)scroll.scrollTo(start*(width+gap),0);
-                        int top=Math.min(section,2)*monoSectionHeight151;
+                        if(col<current)scroll.scrollTo(col*(width+gap),0);
+                        else if(col>=current+columns)scroll.scrollTo(Math.max(0,col-columns+1)*(width+gap),0);
+                        int top=Math.min(section,Math.max(0,4-visibleSections))*monoSectionHeight151;
                         int currentY=monoVertical151.getScrollY();
                         if(section*monoSectionHeight151<currentY||(section+1)*monoSectionHeight151>currentY+showcase.getHeight())monoVertical151.scrollTo(0,top);
                     }
@@ -174,6 +178,7 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
         View target=shelfCards[wanted];
         if(target==null)for(View card:shelfCards)if(card!=null){target=card;break;}
         if(target!=null){final View focus=target;focus.post(()->{if(focus.isShown())focus.requestFocus();});}
+        if(galleryStyle==12){int tail=Math.max(0,h-visibleSections*monoSectionHeight151);monoStack151.addView(new View(this),new LinearLayout.LayoutParams(-1,tail));}
         if(sidebarPagination!=null)sidebarPagination.setVisibility(View.GONE);
     }
     private void buildShowcase(){''')
