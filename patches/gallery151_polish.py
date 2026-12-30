@@ -5,7 +5,7 @@ def once(a,b):
  global s
  assert s.count(a)==1,("Gallery151 anchor",a[:120],s.count(a))
  s=s.replace(a,b,1)
-once('    private static int galleryPageSize(int style){','    private static int galleryPageSize(int style){\n        if(style>=11)return 12;')
+once('    private static int galleryPageSize(int style){','    private static int galleryPageSize(int style){\n        if(style>=11)return 14;')
 once('    private int galleryTint(int style){','''    private int galleryTint(int style){
         int custom=prefs.getInt("gallery_color151_"+style,0);
         if(custom!=0)return custom;''')
@@ -33,4 +33,16 @@ once('        if(galleryStyle!=4){syncStyleColors();return;}','        if(galler
 once('    private void galleryRefreshNativeStyle(){','    private void galleryRefreshNativeStyle(){\n        int custom151=prefs.getInt("gallery_color151_"+galleryStyle,0);\n        if(custom151!=0)accent=custom151;')
 once('int h=Math.round(2.3f*unit);','int h=Math.round((mono150()?1.65f:2.3f)*unit);')
 once('int radius=galleryStyle==5||galleryStyle==9?h/2:Math.max(2,h*controlRadius()/40);','int radius=mono150()?h/3:galleryStyle==5||galleryStyle==9?h/2:Math.max(2,h*controlRadius()/40);')
+# Filter at the collector, before virtual page sizing and deduplication.
+once('function append(state,data){data.items.forEach(function(x){if(!state.seen[x.url])','function append(state,data){data.items.forEach(function(x){var category=new URL(key).pathname.split(\'/\')[1];if(category===\'all-video\')category=\'films\';if(['+"'serials','tv-show','films','cartoon','trailers'"+'].indexOf(category)>=0&&new URL(x.url).pathname.split(\'/\')[1]!==category)return;if(!state.seen[x.url])')
+# The existing layout uses centered text; remove the persistent outlines for monochrome.
+once('            b.setBackground(states);\n            lp.height=h;', '''            if(mono150()){
+                b.setBackground(softNavStates(accent,Math.max(2,h/3),false));
+                b.setActivated(current);
+                b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,h*.53f);
+                b.setGravity(Gravity.CENTER);
+                b.setIncludeFontPadding(false);
+                b.setPadding(0,0,0,0);
+            }else b.setBackground(states);
+            lp.height=h;''')
 p.write_text(s,encoding="utf-8")
