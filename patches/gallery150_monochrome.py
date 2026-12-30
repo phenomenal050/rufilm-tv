@@ -12,91 +12,171 @@ once('    private int galleryPaper(int style){','    private int galleryPaper(in
 once('    private int galleryTint(int style){','    private int galleryTint(int style){\n        if(style>=11)return 0xffe4e4e4;')
 once('        if(style==10)style=8;','        if(style==10)style=8;') if False else None
 once('    private void buildShowcase(){','''    private boolean mono150(){return galleryStyle==11||galleryStyle==12;}
+    private final org.json.JSONArray[] monoRows151=new org.json.JSONArray[4];
+    private final String[] monoKinds151={"/serials/","/tv-show/","/films/","/cartoon/"};
+    private final String[] monoNames151={"Сериалы","ТВ-передачи","Фильмы","Мультфильмы"};
+    private final int[] monoRoutes151={2,4,1,3};
+    private int monoRequest151=-1;
+    private ScrollView monoVertical151;
+    private LinearLayout monoStack151;
+    private int monoSectionHeight151;
+    private void monoFetch151(){
+        if(web==null||monoRequest151==nativeCatalogGeneration)return;
+        final int generation=nativeCatalogGeneration;
+        monoRequest151=generation;
+        // Fetch each category from the same origin in the existing WebView session.
+        String js="(async function(){let out=[];for(let path of ['/serials/','/tv-show/','/films/','/cartoon/']){let items=[];try{let response=await fetch(path,{credentials:'same-origin'});let doc=new DOMParser().parseFromString(await response.text(),'text/html');let seen=new Set();for(let a of doc.querySelectorAll('a[href]')){let u=new URL(a.getAttribute('href'),location.origin);if(u.origin!==location.origin||!u.pathname.startsWith(path)||!u.pathname.endsWith('.html')||seen.has(u.href))continue;let node=a,img=null,title='';for(let n=0;n<5&&node;n++,node=node.parentElement){let links=node.querySelectorAll('a[href]');if(n>0&&Array.from(links).filter(x=>{try{return new URL(x.getAttribute('href'),location.origin).pathname.startsWith(path)&&new URL(x.getAttribute('href'),location.origin).pathname.endsWith('.html')}catch(e){return false}}).length>3)break;img=img||node.querySelector('img');let head=node.querySelector('h1,h2,h3,h4,.title,.name,[class*=title]');title=title||(head?head.textContent.trim():'')||(a.getAttribute('title')||'');if(img&&title)break;}if(!img)continue;title=title||img.getAttribute('alt')||a.textContent.trim();let src=img.getAttribute('data-original')||img.getAttribute('data-lazy-src')||img.getAttribute('data-src')||img.getAttribute('src');if(!title||!src||src.startsWith('data:'))continue;seen.add(u.href);items.push({title:title,url:u.href,image:new URL(src,location.origin).href,meta:''});if(items.length>=12)break;}}catch(e){}out.push(items);}window.__rfMono151=JSON.stringify(out);})()";
+        web.evaluateJavascript("window.__rfMono151=null;"+js,null);
+        monoPoll151(generation,0);
+    }
+    private void monoPoll151(int generation,int attempt){
+        if(attempt>=60||generation!=nativeCatalogGeneration||!mono150()||!galleryHome||web==null)return;
+        galleryClock.postDelayed(()->{
+            if(generation!=nativeCatalogGeneration||!mono150()||!galleryHome)return;
+            web.evaluateJavascript("window.__rfMono151||null",raw->{
+                if(generation!=nativeCatalogGeneration||!mono150()||!galleryHome)return;
+                try{
+                    Object decoded=new org.json.JSONTokener(raw).nextValue();
+                    if(decoded instanceof String){
+                        org.json.JSONArray data=new org.json.JSONArray((String)decoded);
+                        for(int i=0;i<4;i++)monoRows151[i]=data.optJSONArray(i);
+                        if(showcase.isShown())queueShowcase();
+                        return;
+                    }
+                }catch(Exception ignored){}
+                monoPoll151(generation,attempt+1);
+            });
+        },250);
+    }
+    private FrameLayout monoCard151(org.json.JSONObject item,int position){
+        String url=item.optString("url"),name=item.optString("title"),meta=item.optString("meta");
+        FrameLayout card=galleryCard(name,url,item.optString("image"),meta,galleryDataGeneration,false);
+        galleryCards.remove(card);
+        FrameLayout art=(FrameLayout)card.getChildAt(0);
+        ImageView image=(ImageView)art.getChildAt(0);
+        card.setPadding(0,0,0,0);card.setBackground(null);
+        art.setBackground(shape(0xff171717,7));art.setClipToOutline(true);
+        mazeCover(art,image,name,url,meta,galleryStyle==11);
+        GradientDrawable border=shape(Color.TRANSPARENT,7);border.setStroke(Math.max(2,dp(2)),accent);
+        card.setOnFocusChangeListener((v,on)->{
+            card.setForeground(on?border:null);
+            if(!on)return;
+            lastSceneCard=card;galleryPosition=position;cancelPreview();
+            chosenPoster=image;previewPath=coverPath(url);wideWanted=previewPath;showBackdrop(image);
+            requestPersonalBackdrop(name,url,meta,null);
+            if(galleryStyle==11)requestPreviewWide(name,url,meta);
+        });
+        return card;
+    }
     private void buildMono150(int w,int h){
-        ScrollView vertical=new ScrollView(this);
-        vertical.setVerticalScrollBarEnabled(false);
-        vertical.setFocusable(false);
-        vertical.setClipToPadding(false);
-        LinearLayout stack=new LinearLayout(this);
-        stack.setOrientation(LinearLayout.VERTICAL);
-        stack.setClipChildren(false);stack.setClipToPadding(false);
-        int pad=Math.max(dp(12),w/36),gap=Math.max(dp(5),w/100);
-        int width=Math.max(1,(w-2*pad-6*gap)/7);
-        int height=galleryStyle==11?Math.round(width*1.5f):Math.round(width*9f/16f);
-        stack.setPadding(pad,gap,pad,gap);
-        vertical.addView(stack,new ScrollView.LayoutParams(-1,-2));
-        showcase.addView(vertical,new FrameLayout.LayoutParams(-1,-1));
-        shelfCards=new View[galleryData.length()];
-        String[] kinds={"/serials/","/tv-show/","/films/","/cartoon/"};
-        String[] names={"Сериалы","ТВ-передачи","Фильмы","Мультфильмы"};
-        int[] routes={2,4,1,3};
-        int rows=galleryHome?4:1;
-        View first=null;
-        for(int k=0;k<rows;k++){
-            final int route=routes[k];
-            LinearLayout header=new LinearLayout(this);
-            header.setGravity(Gravity.CENTER_VERTICAL);
-            TextView title=sceneText(galleryHome?names[k]:pageTitle.getText().toString(),Math.max(dp(16),w/65),Color.WHITE,true,1);
-            header.addView(title,new LinearLayout.LayoutParams(0,dp(34),1));
-            if(galleryHome){
-                TextView all=sceneText("Смотреть все",Math.max(dp(11),w/100),0xffdddddd,false,1);
-                all.setFocusable(true);all.setClickable(true);
-                all.setOnClickListener(v->navigate(route));
-                all.setOnFocusChangeListener((v,on)->v.setBackground(on?shape(0xff444444,6):null));
-                header.addView(all,new LinearLayout.LayoutParams(-2,dp(34)));
+        int pad=Math.max(dp(12),w/36),gap=Math.max(dp(5),w/100),heading=Math.max(dp(24),h/22);
+        int available=w-2*pad;
+        if(!galleryHome){
+            int width=Math.min((available-5*gap)/6,(int)((h-heading-3*gap)/2f*(galleryStyle==11?2f/3f:16f/9f)));
+            width=Math.max(1,width);
+            int height=Math.round(width*(galleryStyle==11?1.5f:9f/16f));
+            LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);grid.setGravity(Gravity.CENTER_HORIZONTAL);
+            showcase.addView(grid,new FrameLayout.LayoutParams(-1,-1));
+            TextView title=sceneText(pageTitle.getText().toString(),Math.max(dp(16),w/65),Color.WHITE,true,1);
+            title.setPadding(pad,0,pad,0);grid.addView(title,new LinearLayout.LayoutParams(-1,heading));
+            shelfCards=new View[galleryData.length()];
+            for(int r=0;r<2;r++){
+                LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_HORIZONTAL);
+                grid.addView(row,new LinearLayout.LayoutParams(-1,height+gap));
+                for(int c=0;c<6;c++){
+                    int i=r*6+c;org.json.JSONObject item=galleryData.optJSONObject(i);if(item==null)continue;
+                    FrameLayout card=monoCard151(item,i);shelfCards[i]=card;
+                    final int pos=i;
+                    card.setOnKeyListener((v,key,event)->catalogPageKey(v,key,event,pos,6,Math.min(12,galleryData.length()))||moveToGalleryMenu(pos,key,event));
+                    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width,height);if(c>0)lp.leftMargin=gap;row.addView(card,lp);
+                }
             }
-            stack.addView(header,new LinearLayout.LayoutParams(-1,-2));
-            HorizontalScrollView scroll=new HorizontalScrollView(this);
+            int pos=Math.max(0,Math.min(galleryPosition,shelfCards.length-1));
+            if(shelfCards.length>0&&shelfCards[pos]!=null)shelfCards[pos].post(()->shelfCards[pos].requestFocus());
+            return;
+        }
+        monoFetch151();
+        int columns=7;
+        int width=Math.max(1,(available-(columns-1)*gap)/columns);
+        int height=Math.round(width*(galleryStyle==11?1.5f:9f/16f));
+        monoSectionHeight151=Math.max(h/2+1,height+heading+2*gap);
+        monoVertical151=new ScrollView(this){
+            @Override public boolean requestChildRectangleOnScreen(View child,android.graphics.Rect rect,boolean immediate){return false;}
+        };
+        monoVertical151.setVerticalScrollBarEnabled(false);monoVertical151.setFocusable(false);
+        monoStack151=new LinearLayout(this);monoStack151.setOrientation(LinearLayout.VERTICAL);
+        monoVertical151.addView(monoStack151,new ScrollView.LayoutParams(-1,-2));
+        showcase.addView(monoVertical151,new FrameLayout.LayoutParams(-1,-1));
+        shelfCards=new View[48];
+        for(int k=0;k<4;k++){
+            final int section=k,route=monoRoutes151[k];
+            LinearLayout block=new LinearLayout(this);block.setOrientation(LinearLayout.VERTICAL);block.setPadding(pad,gap,pad,0);
+            monoStack151.addView(block,new LinearLayout.LayoutParams(-1,monoSectionHeight151));
+            LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+            TextView title=sceneText(monoNames151[k],Math.max(dp(16),w/65),Color.WHITE,true,1);
+            header.addView(title,new LinearLayout.LayoutParams(0,heading,1));
+            TextView all=sceneText("Смотреть все",Math.max(dp(11),w/100),0xffdddddd,false,1);
+            all.setFocusable(true);all.setOnClickListener(v->navigate(route));
+            all.setOnFocusChangeListener((v,on)->v.setBackground(on?shape(0xff444444,6):null));
+            header.addView(all,new LinearLayout.LayoutParams(-2,heading));block.addView(header);
+            HorizontalScrollView scroll=new HorizontalScrollView(this){
+                @Override public boolean requestChildRectangleOnScreen(View child,android.graphics.Rect rect,boolean immediate){return false;}
+            };
             scroll.setHorizontalScrollBarEnabled(false);scroll.setFocusable(false);
-            scroll.setClipToPadding(false);
-            LinearLayout row=new LinearLayout(this);row.setClipChildren(false);
+            LinearLayout row=new LinearLayout(this);
             scroll.addView(row,new FrameLayout.LayoutParams(-2,-2));
-            stack.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
-            int count=0;
-            for(int i=0;i<galleryData.length();i++){
-                org.json.JSONObject item=galleryData.optJSONObject(i);
-                if(item==null)continue;
-                String url=item.optString("url"),path=Uri.parse(url).getPath();
-                if(galleryHome&&(path==null||!path.startsWith(kinds[k])))continue;
-                if(galleryHome&&count>=12)break;
-                String name=item.optString("title"),meta=item.optString("meta");
-                FrameLayout card=galleryCard(name,url,item.optString("image"),meta,galleryDataGeneration,false);
-                galleryCards.remove(card);
-                FrameLayout art=(FrameLayout)card.getChildAt(0);
-                ImageView image=(ImageView)art.getChildAt(0);
-                card.setPadding(0,0,0,0);
-                card.setBackground(null);
-                art.setBackground(shape(0xff171717,7));
-                art.setClipToOutline(true);
-                mazeCover(art,image,name,url,meta,galleryStyle==11);
-                GradientDrawable border=shape(Color.TRANSPARENT,7);
-                border.setStroke(Math.max(2,dp(2)),Color.WHITE);
-                final int position=i;
+            block.addView(scroll,new LinearLayout.LayoutParams(columns*width+(columns-1)*gap,height));
+            org.json.JSONArray items=monoRows151[k];
+            if(items==null){
+                items=new org.json.JSONArray();
+                for(int i=0;i<galleryData.length();i++){
+                    org.json.JSONObject item=galleryData.optJSONObject(i);
+                    if(item!=null&&item.optString("url").contains(monoKinds151[k]))items.put(item);
+                }
+            }
+            int count=Math.min(12,items.length());
+            for(int c=0;c<count;c++){
+                org.json.JSONObject item=items.optJSONObject(c);if(item==null)continue;
+                final int col=c,pos=k*12+c;
+                FrameLayout card=monoCard151(item,pos);shelfCards[pos]=card;
+                View.OnFocusChangeListener old=card.getOnFocusChangeListener();
                 card.setOnFocusChangeListener((v,on)->{
-                    card.setForeground(on?border:null);
-                    if(!on)return;
-                    lastSceneCard=card;galleryPosition=position;
-                    cancelPreview();
-                    chosenPoster=image;previewPath=coverPath(url);wideWanted=previewPath;
-                    showBackdrop(image);
-                    requestPersonalBackdrop(name,url,meta,null);
-                    if(galleryStyle==11)requestPreviewWide(name,url,meta);
+                    old.onFocusChange(v,on);
+                    if(on){
+                        int start=Math.max(0,Math.min(col,Math.max(0,count-columns)));
+                        int current=scroll.getScrollX()/(width+gap);
+                        if(col<current||col>=current+columns)scroll.scrollTo(start*(width+gap),0);
+                        int top=Math.min(section,2)*monoSectionHeight151;
+                        int currentY=monoVertical151.getScrollY();
+                        if(section*monoSectionHeight151<currentY||(section+1)*monoSectionHeight151>currentY+showcase.getHeight())monoVertical151.scrollTo(0,top);
+                    }
                 });
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width,height);
-                lp.rightMargin=gap;lp.bottomMargin=gap;
-                row.addView(card,lp);
-                shelfCards[i]=card;
-                if(first==null||i==galleryPosition)first=card;
-                count++;
+                card.setOnKeyListener((v,key,event)->{
+                    if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+                    int next=key==KeyEvent.KEYCODE_DPAD_RIGHT?pos+1:key==KeyEvent.KEYCODE_DPAD_LEFT?pos-1:key==KeyEvent.KEYCODE_DPAD_DOWN?pos+12:key==KeyEvent.KEYCODE_DPAD_UP?pos-12:-1;
+                    if(key==KeyEvent.KEYCODE_DPAD_RIGHT&&col==count-1)return all.requestFocus();
+                    if(key==KeyEvent.KEYCODE_DPAD_LEFT&&col==0)return true;
+                    if(next>=0&&next<shelfCards.length&&shelfCards[next]!=null)return shelfCards[next].requestFocus();
+                    if(key==KeyEvent.KEYCODE_DPAD_UP&&section==0&&menuItems!=null)return menuItems[0].requestFocus();
+                    if(key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_DPAD_UP){
+                        int target=section+(key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1);
+                        if(target>=0&&target<4&&shelfCards[target*12]!=null)return shelfCards[target*12].requestFocus();
+                        return true;
+                    }
+                    return false;
+                });
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width,height);if(c>0)lp.leftMargin=gap;row.addView(card,lp);
             }
             if(count==0){
                 TextView empty=sceneText("Открыть каталог",dp(14),0xffbdbdbd,false,1);
-                empty.setFocusable(true);empty.setOnClickListener(v->navigate(route));
-                row.addView(empty,new LinearLayout.LayoutParams(width,height));
+                empty.setFocusable(true);empty.setOnClickListener(v->navigate(route));row.addView(empty,new LinearLayout.LayoutParams(width,height));
             }
         }
-        if(first!=null){final View target=first;target.post(()->{if(target.isShown())target.requestFocus();});}
-        if(sidebarPagination!=null&&galleryHome)sidebarPagination.setVisibility(View.GONE);
+        int wanted=Math.max(0,Math.min(47,galleryPosition));
+        View target=shelfCards[wanted];
+        if(target==null)for(View card:shelfCards)if(card!=null){target=card;break;}
+        if(target!=null){final View focus=target;focus.post(()->{if(focus.isShown())focus.requestFocus();});}
+        if(sidebarPagination!=null)sidebarPagination.setVisibility(View.GONE);
     }
     private void buildShowcase(){''')
 once('        final boolean journal=galleryStyle==3,vertical=galleryStyle==2,grid=galleryStyle==1;', '        if(mono150()){buildMono150(w,h);return;}\n        final boolean journal=galleryStyle==3,vertical=galleryStyle==2,grid=galleryStyle==1;')
