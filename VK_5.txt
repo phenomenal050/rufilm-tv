@@ -1,0 +1,274 @@
+﻿12-11 01:44:02.351 12066 12139 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/web-vitals-soft-navs.75909812.js mainFrame=false
+12-11 01:44:02.352 12066 12139 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/web-vitals-soft-navs.75909812.js legacy-api
+12-11 01:44:02.556 12066 12147 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/web-vitals-soft-navs.75909812.js mainFrame=false
+12-11 01:44:02.557 12066 12147 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/web-vitals-soft-navs.75909812.js legacy-api
+12-11 01:44:02.601 12066 12147 I RuFilmVK: REQ POST login.vk.ru/ mainFrame=false
+12-11 01:44:02.601 12066 12147 I RuFilmVK: REQ GET login.vk.ru/ legacy-api
+12-11 01:44:03.048 12066 12066 I RuFilmTV: Page finished: https://rufilmtv.tv/tv-show/vecher-s-solovyovym-10-12-2026-smotret-onlajn.html
+12-11 01:44:03.053 12066 12143 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbed mainFrame=false
+12-11 01:44:03.054 12066 12143 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbed legacy-api
+12-11 01:44:03.357 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/650.c4c10126.js mainFrame=false
+12-11 01:44:03.357 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/650.c4c10126.js legacy-api
+12-11 01:44:03.364 12066 12143 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/css/VideoPlayer.d73ee968.css mainFrame=false
+12-11 01:44:03.365 12066 12143 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/css/VideoPlayer.d73ee968.css legacy-api
+12-11 01:44:03.373 12066 12143 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/VideoPlayer.3df2b5f7.js mainFrame=false
+12-11 01:44:03.374 12066 12143 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/VideoPlayer.3df2b5f7.js legacy-api
+12-11 01:44:03.690 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/120.b4207b38.js mainFrame=false
+12-11 01:44:03.691 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/120.b4207b38.js legacy-api
+12-11 01:44:03.832 12066 12139 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbedOptions mainFrame=false
+12-11 01:44:03.833 12066 12139 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbedOptions legacy-api
+12-11 01:44:03.883 12066 12139 I RuFilmVK: REQ POST login.vk.ru/ mainFrame=false
+12-11 01:44:03.883 12066 12139 I RuFilmVK: REQ GET login.vk.ru/ legacy-api
+12-11 01:44:03.945 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/814.4027805f.js mainFrame=false
+12-11 01:44:03.946 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/814.4027805f.js legacy-api
+12-11 01:44:03.950 12066 12143 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/596.2e1cd2fc.js mainFrame=false
+12-11 01:44:03.951 12066 12143 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/596.2e1cd2fc.js legacy-api
+12-11 01:44:03.956 12066 12146 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/884.1944a5d9.js mainFrame=false
+12-11 01:44:03.956 12066 12148 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/719.091b097c.js mainFrame=false
+12-11 01:44:03.956 12066 12146 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/884.1944a5d9.js legacy-api
+12-11 01:44:03.957 12066 12148 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/719.091b097c.js legacy-api
+12-11 01:44:03.968 12066 12139 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/80.14a250ad.js mainFrame=false
+12-11 01:44:03.969 12066 12139 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/80.14a250ad.js legacy-api
+12-11 01:44:03.969 12066 12142 I RuFilmVK: REQ POST login.vk.ru/ mainFrame=false
+12-11 01:44:03.970 12066 12142 I RuFilmVK: REQ GET login.vk.ru/ legacy-api
+12-11 01:44:03.976 12066 12143 I RuFilmVK: REQ GET vk.ru/js/langs/vkvideo-embed/renderPlayerOverlay.cd06e9b5c7e16b41.js mainFrame=false
+12-11 01:44:03.976 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/renderPlayerOverlay.5a0f6bf6.js mainFrame=false
+12-11 01:44:03.977 12066 12143 I RuFilmVK: REQ GET vk.ru/js/langs/vkvideo-embed/renderPlayerOverlay.cd06e9b5c7e16b41.js legacy-api
+12-11 01:44:03.979 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/renderPlayerOverlay.5a0f6bf6.js legacy-api
+12-11 01:44:03.980 12066 12139 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/css/renderPlayerOverlay.c7ac4c54.css mainFrame=false
+12-11 01:44:03.981 12066 12139 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/css/renderPlayerOverlay.c7ac4c54.css legacy-api
+12-11 01:44:03.993 12066 12142 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbed mainFrame=false
+12-11 01:44:03.993 12066 12142 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbed legacy-api
+12-11 01:44:04.158 12066 12139 I RuFilmVK: REQ POST api.vkvideo.ru/method/video.getVideoDiscover mainFrame=false
+12-11 01:44:04.158 12066 12139 I RuFilmVK: REQ GET api.vkvideo.ru/method/video.getVideoDiscover legacy-api
+12-11 01:44:04.166 12066 12142 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbed mainFrame=false
+12-11 01:44:04.167 12066 12142 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbed legacy-api
+12-11 01:44:04.256 12066 12139 I RuFilmVK: REQ POST login.vk.ru/ mainFrame=false
+12-11 01:44:04.257 12066 12139 I RuFilmVK: REQ GET login.vk.ru/ legacy-api
+12-11 01:44:04.312 12066 12139 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/grip-lib.2c34e3c1.js mainFrame=false
+12-11 01:44:04.312 12066 12139 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/grip-lib.2c34e3c1.js legacy-api
+12-11 01:44:04.591 12066 12139 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbedOptions mainFrame=false
+12-11 01:44:04.594 12066 12139 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbedOptions legacy-api
+12-11 01:44:05.037 12066 12142 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=1 bytes=false sig=true id=true recognized=false
+12-11 01:44:05.037 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:05.038 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:05.079 12066 12142 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbed mainFrame=false
+12-11 01:44:05.080 12066 12142 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbed legacy-api
+12-11 01:44:05.093 12066 12142 I RuFilmVK: REQ POST login.vk.ru/ mainFrame=false
+12-11 01:44:05.094 12066 12142 I RuFilmVK: REQ GET login.vk.ru/ legacy-api
+12-11 01:44:05.142 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/ mainFrame=false
+12-11 01:44:05.282 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/ legacy-api
+12-11 01:44:05.354 12066 12066 E RuFilmVK: HTTP_ERROR stats.vk-portal.net/ status=403 reason= mainFrame=false
+12-11 01:44:05.598 12066 12139 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbedOptions mainFrame=false
+12-11 01:44:05.598 12066 12139 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbedOptions legacy-api
+12-11 01:44:05.790 12066 12139 I RuFilmVK: REQ POST api.vkvideo.ru/method/video.getVideoDiscover mainFrame=false
+12-11 01:44:05.791 12066 12139 I RuFilmVK: REQ GET api.vkvideo.ru/method/video.getVideoDiscover legacy-api
+12-11 01:44:05.838 12066 12142 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=1 bytes=false sig=true id=true recognized=false
+12-11 01:44:05.839 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:05.843 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:05.903 12066 12142 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbed mainFrame=false
+12-11 01:44:05.903 12066 12142 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbed legacy-api
+12-11 01:44:05.950 12066 12139 I RuFilmVK: REQ POST stats.vk-portal.net/web-stats/p mainFrame=false
+12-11 01:44:06.084 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/web-stats/p legacy-api
+12-11 01:44:06.098 12066 12139 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:06.119 12066 12142 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:06.226 12066 12143 I RuFilmVK: REQ POST api.vkvideo.ru/method/video.getVideoDiscover mainFrame=false
+12-11 01:44:06.227 12066 12143 I RuFilmVK: REQ GET api.vkvideo.ru/method/video.getVideoDiscover legacy-api
+12-11 01:44:06.278 12066 12139 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:06.279 12066 12139 I RuFilmTV: Captured OK audio track id=22448540486175 type=3
+12-11 01:44:06.280 12066 12139 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:06.280 12066 12139 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:06.402 12066 12142 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:06.403 12066 12142 I RuFilmTV: Captured OK audio track id=22448540486175 type=3
+12-11 01:44:06.406 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:06.406 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:06.505 12066 12139 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbedOptions mainFrame=false
+12-11 01:44:06.506 12066 12139 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbedOptions legacy-api
+12-11 01:44:06.673 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:06.673 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:06.938 12066 12139 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:06.945 12066 12142 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:07.085 12066 12139 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:07.086 12066 12139 I RuFilmTV: Captured OK audio track id=19799111437043 type=3
+12-11 01:44:07.087 12066 12139 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:07.087 12066 12139 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:07.220 12066 12142 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:07.220 12066 12142 I RuFilmTV: Captured OK audio track id=19799111437043 type=3
+12-11 01:44:07.221 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:07.221 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:07.413 12066 12142 I RuFilmVK: REQ POST api.vk.ru/method/video.getEmbedOptions mainFrame=false
+12-11 01:44:07.414 12066 12142 I RuFilmVK: REQ GET api.vk.ru/method/video.getEmbedOptions legacy-api
+12-11 01:44:07.532 12066 12142 I RuFilmVK: REQ POST api.vkvideo.ru/method/video.getVideoDiscover mainFrame=false
+12-11 01:44:07.534 12066 12142 I RuFilmVK: REQ GET api.vkvideo.ru/method/video.getVideoDiscover legacy-api
+12-11 01:44:07.546 12066 12139 I RuFilmVK: REQ GET sun9-38.vkuserphoto.ru/s/v1/ig2/vpORUWWGV5cBYdRK6LDz90MK65_eUPu1Blxz3da_PQ-MyrHrUvUFCkhMtZGWG6fqq3VBHmazrafI0IEO2AQg9RiG.jpg mainFrame=false
+12-11 01:44:07.554 12066 12142 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:07.566 12066 12143 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:07.681 12066 12146 I RuFilmVK: REQ POST api.vk.ru/method/video.incViewCounter mainFrame=false
+12-11 01:44:07.682 12066 12146 I RuFilmVK: REQ GET api.vk.ru/method/video.incViewCounter legacy-api
+12-11 01:44:07.690 12066 12146 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:07.701 12066 12147 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:07.709 12066 12139 I RuFilmVK: REQ GET sun9-38.vkuserphoto.ru/s/v1/ig2/vpORUWWGV5cBYdRK6LDz90MK65_eUPu1Blxz3da_PQ-MyrHrUvUFCkhMtZGWG6fqq3VBHmazrafI0IEO2AQg9RiG.jpg legacy-api
+12-11 01:44:07.827 12066 12148 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:07.827 12066 12148 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:07.829 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:07.836 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:07.855 12066 12147 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:07.855 12066 12147 I RuFilmTV: Captured OK audio track id=22448540486175 type=3
+12-11 01:44:07.856 12066 12147 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:07.857 12066 12147 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:07.974 12066 12139 I RuFilmVK: REQ POST api.vkvideo.ru/method/video.getVideoDiscover mainFrame=false
+12-11 01:44:07.975 12066 12139 I RuFilmVK: REQ GET api.vkvideo.ru/method/video.getVideoDiscover legacy-api
+12-11 01:44:07.989 12066 12139 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:07.998 12066 12147 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:08.024 12066 12143 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:08.025 12066 12143 I RuFilmTV: Captured OK audio track id=22448540486175 type=3
+12-11 01:44:08.025 12066 12143 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:08.026 12066 12143 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:08.147 12066 12146 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:08.147 12066 12146 I RuFilmTV: Captured OK audio track id=22448540486175 type=3
+12-11 01:44:08.148 12066 12146 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:08.148 12066 12146 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:08.214 12066 12146 I RuFilmVK: REQ POST api.vk.ru/method/video.incViewCounter mainFrame=false
+12-11 01:44:08.215 12066 12146 I RuFilmVK: REQ GET api.vk.ru/method/video.incViewCounter legacy-api
+12-11 01:44:08.229 12066 12146 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:08.245 12066 12148 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:08.302 12066 12142 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:08.304 12066 12142 I RuFilmTV: Captured OK audio track id=22448540486175 type=3
+12-11 01:44:08.305 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:08.306 12066 12142 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:08.406 12066 12143 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:08.480 12066 12139 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:08.480 12066 12139 I RuFilmTV: Captured OK audio track id=19799111437043 type=3
+12-11 01:44:08.481 12066 12139 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:08.482 12066 12139 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:08.638 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:08.641 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:08.642 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:08.648 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:08.699 12066 12139 I RuFilmVK: REQ POST api.vk.ru/method/video.incViewCounter mainFrame=false
+12-11 01:44:08.699 12066 12139 I RuFilmVK: REQ GET api.vk.ru/method/video.incViewCounter legacy-api
+12-11 01:44:08.700 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:08.700 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:08.709 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:08.710 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:08.810 12066 12066 E RuFilmVK: LOAD_ERROR vkvd684.okcdn.ru/ code=-1 description=net::ERR_FAILED mainFrame=false
+12-11 01:44:08.825 12066 12142 I RuFilmVK: REQ POST api.vk.ru/method/video.trackPlayerEvents mainFrame=false
+12-11 01:44:08.826 12066 12142 I RuFilmVK: REQ GET api.vk.ru/method/video.trackPlayerEvents legacy-api
+12-11 01:44:08.880 12066 12147 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:08.880 12066 12147 I RuFilmTV: Captured OK audio track id=19799111437043 type=3
+12-11 01:44:08.881 12066 12147 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:08.882 12066 12147 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:09.051 12066 12146 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:09.052 12066 12146 I RuFilmTV: Captured OK audio track id=19799111437043 type=3
+12-11 01:44:09.053 12066 12146 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:09.054 12066 12146 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:09.320 12066 12139 I RuFilmTV-DIAG: OK CDN request host=vk101-1.vkuser.net type=3 bytes=true sig=true id=true recognized=true
+12-11 01:44:09.333 12066 12148 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:09.333 12066 12148 I RuFilmTV: Captured OK audio track id=19799111437043 type=3
+12-11 01:44:09.335 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:09.335 12066 12148 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:09.336 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:09.336 12066 12148 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:09.361 12066 12146 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:09.363 12066 12146 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:09.882 12066 12143 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:09.886 12066 12143 I RuFilmTV: Captured OK audio track id=22448540486175 type=3
+12-11 01:44:09.889 12066 12143 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:09.892 12066 12143 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:10.258 12066 12139 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=vk101-1.vkuser.net/ refererHost=vk.ru headers[cookie=false,auth=false,origin=true,referer=true,ua=true]
+12-11 01:44:10.258 12066 12139 I RuFilmTV: Captured OK audio track id=19799111437043 type=3
+12-11 01:44:10.259 12066 12139 I RuFilmVK: REQ GET vk101-1.vkuser.net/ mainFrame=false
+12-11 01:44:10.260 12066 12139 I RuFilmVK: REQ GET vk101-1.vkuser.net/ legacy-api
+12-11 01:44:10.380 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/grip-lib.2c34e3c1.js mainFrame=false
+12-11 01:44:10.381 12066 12142 I RuFilmVK: REQ GET st.vk.ru/dist/projects/vkvideo-embed/chunks/js/grip-lib.2c34e3c1.js legacy-api
+12-11 01:44:10.901 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/ mainFrame=false
+12-11 01:44:11.121 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/ legacy-api
+12-11 01:44:11.198 12066 12066 E RuFilmVK: HTTP_ERROR stats.vk-portal.net/ status=403 reason= mainFrame=false
+12-11 01:44:11.431 12066 12139 I RuFilmVK: REQ POST stats.vk-portal.net/web-stats/p mainFrame=false
+12-11 01:44:11.578 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/web-stats/p legacy-api
+12-11 01:44:12.681 12066 12139 I RuFilmVK: REQ POST api.vk.ru/method/video.trackPlayerEvents mainFrame=false
+12-11 01:44:12.682 12066 12139 I RuFilmVK: REQ GET api.vk.ru/method/video.trackPlayerEvents legacy-api
+12-11 01:44:13.206 12066 12139 I RuFilmVK: REQ POST api.vk.ru/method/video.trackPlayerEvents mainFrame=false
+12-11 01:44:13.207 12066 12139 I RuFilmVK: REQ GET api.vk.ru/method/video.trackPlayerEvents legacy-api
+12-11 01:44:13.689 12066 12139 I RuFilmVK: REQ POST api.vk.ru/method/video.trackPlayerEvents mainFrame=false
+12-11 01:44:13.689 12066 12139 I RuFilmVK: REQ GET api.vk.ru/method/video.trackPlayerEvents legacy-api
+12-11 01:44:16.849 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/ mainFrame=false
+12-11 01:44:16.976 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/ legacy-api
+12-11 01:44:17.049 12066 12066 E RuFilmVK: HTTP_ERROR stats.vk-portal.net/ status=403 reason= mainFrame=false
+12-11 01:44:17.201 12066 12139 I RuFilmVK: REQ POST stats.vk-portal.net/web-stats/p mainFrame=false
+12-11 01:44:17.330 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/web-stats/p legacy-api
+12-11 01:44:20.426 12066 12066 D RuFilmTV: JS The resource [url] was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @0
+12-11 01:44:22.673 12066 12139 I RuFilmVK: REQ GET ms.vkvideo.ru/video_mediascope mainFrame=false
+12-11 01:44:22.674 12066 12139 I RuFilmVK: REQ GET ms.vkvideo.ru/video_mediascope legacy-api
+12-11 01:44:22.676 12066 12142 I RuFilmVK: REQ GET 33411.ms.vk.ru/ mainFrame=false
+12-11 01:44:22.679 12066 12142 I RuFilmVK: REQ GET 33411.ms.vk.ru/ legacy-api
+12-11 01:44:22.933 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:22.934 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:22.950 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:22.951 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:22.992 12066 12142 I RuFilmVK: REQ POST api.vk.ru/method/video.viewStarted mainFrame=false
+12-11 01:44:23.008 12066 12142 I RuFilmVK: REQ GET api.vk.ru/method/video.viewStarted legacy-api
+12-11 01:44:23.180 12066 12066 E RuFilmVK: LOAD_ERROR 33411.ms.vk.ru/ code=-6 description=net::ERR_CONNECTION_RESET mainFrame=false
+12-11 01:44:24.013 12066 12142 I RuFilmVK: REQ POST stats.vk-portal.net/web-stats/p mainFrame=false
+12-11 01:44:24.170 12066 12143 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:24.171 12066 12143 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:24.714 12066 12142 I RuFilmVK: REQ GET stats.vk-portal.net/web-stats/p legacy-api
+12-11 01:44:25.354 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:25.354 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:25.917 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:25.920 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:25.960 12066 12066 W RuFilmVK: JS WARNING No available adapters. source=vk.ru/video_ext.php line=0
+12-11 01:44:25.960 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:25.961 12066 12066 D RuFilmTV: JS No available adapters. @0
+12-11 01:44:25.964 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:25.981 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:25.982 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:26.014 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:26.015 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:26.295 12066 12066 I RuFilmTV: Fullscreen handoff: using generic provider capture
+12-11 01:44:26.378 12066 12066 I RuFilmTV-DIAG: Play intent armed; previous capture ageMs=16120 captured=false
+12-11 01:44:27.242 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:27.242 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:27.485 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:27.486 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:27.491 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:27.494 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:27.697 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:27.698 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:27.707 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:27.708 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:27.839 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:27.846 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:27.847 12066 12142 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:27.848 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:27.961 12066 12139 I RuFilmVK: REQ POST api.vk.ru/method/video.trackPlayerEvents mainFrame=false
+12-11 01:44:27.962 12066 12139 I RuFilmVK: REQ GET api.vk.ru/method/video.trackPlayerEvents legacy-api
+12-11 01:44:29.631 12066 12139 I RuFilmVK: REQ POST stats.vk-portal.net/web-stats/p mainFrame=false
+12-11 01:44:29.796 12066 12139 I RuFilmVK: REQ GET stats.vk-portal.net/web-stats/p legacy-api
+12-11 01:44:31.632 12066 12066 I RuFilmTV: Fullscreen handoff: using generic provider capture
+12-11 01:44:31.646 12066 12066 I RuFilmTV-DIAG: Play intent armed; previous capture ageMs=21388 captured=false
+12-11 01:44:31.841 12066 12066 I RuFilmTV: Fullscreen handoff: using generic provider capture
+12-11 01:44:31.851 12066 12066 I RuFilmTV-DIAG: Play intent armed; previous capture ageMs=21593 captured=false
+12-11 01:44:32.935 12066 12066 D RuFilmTV: JS The resource [url] was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @0
+12-11 01:44:32.968 12066 12066 I RuFilmTV: Fullscreen handoff: using generic provider capture
+12-11 01:44:32.982 12066 12066 I RuFilmTV-DIAG: Play intent armed; previous capture ageMs=22724 captured=false
+12-11 01:44:33.194 12066 12066 I RuFilmTV: Fullscreen handoff: using generic provider capture
+12-11 01:44:33.199 12066 12066 I RuFilmTV-DIAG: Play intent armed; previous capture ageMs=22941 captured=false
+12-11 01:44:36.061 12066 12066 D RuFilmTV: JS The resource [url] was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @0
+12-11 01:44:37.128 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:37.128 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:40.533 12066 12066 D RuFilmTV: JS The resource [url] was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @0
+12-11 01:44:45.652 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:45.653 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:47.505 12066 12066 I RuFilmTV: Fullscreen handoff: using generic provider capture
+12-11 01:44:47.514 12066 12066 I RuFilmTV-DIAG: Play intent armed; previous capture ageMs=37256 captured=false
+12-11 01:44:49.099 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ mainFrame=false
+12-11 01:44:49.099 12066 12139 I RuFilmVK: REQ GET vkvd684.okcdn.ru/ legacy-api
+12-11 01:44:49.202 12066 12066 D RuFilmTV: JS The resource [url] was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @0
+12-11 01:44:52.552 12066 12066 D RuFilmTV: JS The resource [url] was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @0
+12-11 01:44:52.675 12066 12139 I RuFilmVK: REQ GET ms.vkvideo.ru/video_mediascope mainFrame=false
+12-11 01:44:52.676 12066 12139 I RuFilmVK: REQ GET ms.vkvideo.ru/video_mediascope legacy-api
+12-11 01:44:52.677 12066 12142 I RuFilmVK: REQ GET 34411.ms.vk.ru/ mainFrame=false
+12-11 01:44:52.679 12066 12142 I RuFilmVK: REQ GET 34411.ms.vk.ru/ legacy-api
+12-11 01:44:52.995 12066 12066 E RuFilmVK: LOAD_ERROR 34411.ms.vk.ru/ code=-6 description=net::ERR_CONNECTION_RESET mainFrame=false
+12-11 01:44:56.060 12066 12066 D RuFilmTV: JS The resource [url] was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @0

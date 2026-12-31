@@ -1,0 +1,25 @@
+﻿12-13 03:39:23.806 I/RuFilmTV-DIAG(16638): ALLOHA_FILELIST_OK seasons=1 active=1:8 activeTranslation=82
+12-13 03:39:23.807 I/RuFilmTV-DIAG(16638): ALLOHA_PLAYER_CONTEXT tokenPresent=true refPresent=true lidPresent=true
+12-13 03:39:25.219 I/RuFilmTV-Alloha(16638): HLS manifest selected priority=2 headerQuality=2 previousQuality=0 acceptsControls=true authorizations=true decision=accepted host=4c-2f-63-r505.userplay.live
+12-13 03:39:28.484 I/RuFilmTV-StreamProxy(16638): Invalidated previous Media3 proxy session
+12-13 03:39:28.616 I/RuFilmTV-DIAG(16638): NATIVE_ALLOHA_EPISODE season=1 episode=2 result="selected:1:2"
+12-13 03:39:31.466 I/RuFilmTV-StreamProxy(16638): Prepared Alloha proxy session resources=1 templateReady=false controlsReady=false
+12-13 03:39:31.972 I/RuFilmTV-Media3HTTP(16638): RESOURCE_HEADERS_MATCH file=master.m3u8 acceptsControls=true authorizations=true
+12-13 03:39:33.506 I/RuFilmTV-StreamProxy(16638): GET 4c-2f-63-r505.userplay.live -> HTTP 403 (text/html)
+12-13 03:39:33.507 E/RuFilmTV-StreamProxy(16638): Upstream rejected request: HTTP 403 host=4c-2f-63-r505.userplay.live refererHost=quartz-as.stravers.live originHost=quartz-as.stravers.live method=GET
+12-13 03:39:33.856 I/RuFilmTV-Media3HTTP(16638): RESOURCE_HEADERS_MATCH file=master.m3u8 acceptsControls=true authorizations=true
+12-13 03:39:34.334 I/RuFilmTV-StreamProxy(16638): GET 4c-2f-63-r505.userplay.live -> HTTP 403 (text/html)
+12-13 03:39:34.335 E/RuFilmTV-StreamProxy(16638): Upstream rejected request: HTTP 403 host=4c-2f-63-r505.userplay.live refererHost=quartz-as.stravers.live originHost=quartz-as.stravers.live method=GET
+12-13 03:39:35.489 I/RuFilmTV-Media3HTTP(16638): RESOURCE_HEADERS_MATCH file=master.m3u8 acceptsControls=true authorizations=true
+12-13 03:39:35.852 I/RuFilmTV-Alloha(16638): HLS manifest selected priority=2 headerQuality=2 previousQuality=2 acceptsControls=true authorizations=true decision=accepted host=91-3f-55-r406.userplay.live
+12-13 03:39:36.013 I/RuFilmTV-StreamProxy(16638): GET 4c-2f-63-r505.userplay.live -> HTTP 403 (text/html)
+12-13 03:39:36.014 E/RuFilmTV-StreamProxy(16638): Upstream rejected request: HTTP 403 host=4c-2f-63-r505.userplay.live refererHost=quartz-as.stravers.live originHost=quartz-as.stravers.live method=GET
+12-13 03:39:38.090 I/RuFilmTV-Media3HTTP(16638): RESOURCE_HEADERS_MATCH file=master.m3u8 acceptsControls=true authorizations=true
+12-13 03:39:38.545 I/RuFilmTV-StreamProxy(16638): GET 4c-2f-63-r505.userplay.live -> HTTP 403 (text/html)
+12-13 03:39:38.545 E/RuFilmTV-StreamProxy(16638): Upstream rejected request: HTTP 403 host=4c-2f-63-r505.userplay.live refererHost=quartz-as.stravers.live originHost=quartz-as.stravers.live method=GET
+12-13 03:39:38.575 E/ExoPlayerImplInternal(16638):   androidx.media3.exoplayer.ExoPlaybackException: Source error
+12-13 03:39:38.575 E/ExoPlayerImplInternal(16638):   Caused by: androidx.media3.datasource.HttpDataSource$InvalidResponseCodeException: Response code: 403
+12-13 03:39:38.575 E/ExoPlayerImplInternal(16638):       at androidx.media3.datasource.DefaultHttpDataSource.open(DefaultHttpDataSource.java:403)
+12-13 03:39:38.836 E/RuFilmTV-DIAG(16638): Media3 HTTP 403 url=127.0.0.1 format=other responseHeaders=Content-Type=[text/html],Content-Length=[548]
+12-13 03:39:38.836 E/RuFilmTV-DIAG(16638): Media3 playback failed code=2004 errorClass=androidx.media3.datasource.HttpDataSource$InvalidResponseCodeException
+12-13 03:39:41.790 I/RuFilmTV-StreamProxy(16638): Invalidated previous Media3 proxy session

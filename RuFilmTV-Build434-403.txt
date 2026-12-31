@@ -1,0 +1,643 @@
+﻿
+  12-13 22:36:44.095   746   746 I ThermalService: CPU temperatures: [80.8]
+  12-13 22:36:44.294     0     0 I         : [87340.676388@2]  read descriptors
+  12-13 22:36:44.294     0     0 I         : [87340.676434@2]  read strings
+  12-13 22:36:44.380   423 18963 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[721,721], OUT[695,693,693] DEC
+[0->0] => DEVICE[3+0/3->0+2/14] => CLIENT[11]\n"
+> 12-13 22:36:44.764  5006  5021 I itech.airscree: Background young concurrent copying GC freed 194030(7961KB) AllocSpa
+ce objects, 0(0B) LOS objects, 34% free, 14MB/21MB, paused 269us total 245.291ms
+  12-13 22:36:45.080   423 18963 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[741,741], OUT[716,713,713] DEC
+[0->0] => DEVICE[3+0/3->0+3/14] => CLIENT[10]\n"
+  12-13 22:36:45.326     0     0 I         : [87341.710123@2]  read descriptors
+  12-13 22:36:45.326     0     0 I         : [87341.710174@2]  read strings
+  12-13 22:36:45.679   423 18963 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[757,757], OUT[734,733,733] DEC
+[0->0] => DEVICE[3+0/3->0+1/14] => CLIENT[12]\n"
+  12-13 22:36:45.699   543   646 E WifiVendorHal: getWifiLinkLayerStats_1_3_Internal(l.973) failed {.code = ERROR_UNKNO
+WN, .description = unknown error}
+  --------- beginning of system
+  12-13 22:36:45.904   543   582 I chatty  : uid=1000(system) android.bg expire 44 lines
+  12-13 22:36:46.113   746   746 I ThermalService: CPU temperatures: [82.4]
+  12-13 22:36:49.402   334 18628 W ServiceManager: Permission failure: android.permission.MODIFY_AUDIO_SETTINGS from ui
+d=10206 pid=19003
+  12-13 22:36:49.402   334 18628 D PermissionCache: checking android.permission.MODIFY_AUDIO_SETTINGS for uid=10206 => 
+denied (687 us)
+  12-13 22:36:49.402   334 18628 E ServiceUtilities: Request requires android.permission.MODIFY_AUDIO_SETTINGS
+  12-13 22:36:49.402 19003 19003 E AudioSystem-JNI: Command failed for android_media_AudioSystem_setParameters: -1
+> 12-13 22:36:49.403 19003 19003 I RuFilmTV: A/V sync HAL request: audio_delay=-275 ms; device=Google/W2
+  12-13 22:36:49.407   543   632 I InputDispatcher: Dropping event because there is no touchable window or gesture moni
+tor at (586, 240) in display 0.
+  12-13 22:36:49.416   543   632 I InputDispatcher: Dropping event because there is no touchable window or gesture moni
+tor at (586, 239) in display 0.
+  12-13 22:36:49.417   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:36:49.417   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:36:49.418   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:36:49.418   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:36:49.493   543   632 I InputDispatcher: Dropping event because there is no touchable window or gesture moni
+tor at (586, 240) in display 0.
+  12-13 22:36:49.498   543   632 I InputDispatcher: Dropping event because there is no touchable window or gesture moni
+tor at (588, 240) in display 0.
+  12-13 22:36:50.304 19003 19071 W cr_AwGoldfinchReader: Seed file does not exist or is not readable at: /data/user/0/c
+om.google.android.gms/app_module_webview/goldfinch/seed
+  12-13 22:36:50.399   543   936 D ConnectivityService: requestNetwork for uid/pid:10206/19003 NetworkRequest [ TRACK_D
+EFAULT id=636, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10206 AdministratorUids: [] RequestorUid: 10206 Req
+uestorPackageName: tv.rufilm.exp001] ]
+  12-13 22:36:50.399   543   652 D ConnectivityService: NetReassign [636 : null тЖТ 103]
+  12-13 22:36:50.400   543   680 D Ethernet: got request NetworkRequest [ TRACK_DEFAULT id=636, [ Capabilities: INTERNE
+T&NOT_RESTRICTED&TRUSTED Uid: 10206 AdministratorUids: [] RequestorUid: 10206 RequestorPackageName: tv.rufilm.exp001] ]
+ with score 60 and providerId 2
+> 12-13 22:36:50.403   543   646 D UntrustedWifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=636, [ Ca
+pabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10206 AdministratorUids: [] RequestorUid: 10206 RequestorPackageName: 
+tv.rufilm.exp001] ] with score 60 and providerId 2
+  12-13 22:36:50.404   543   646 D WifiNetworkFactory: got request NetworkRequest [ TRACK_DEFAULT id=636, [ Capabilitie
+s: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10206 AdministratorUids: [] RequestorUid: 10206 RequestorPackageName: tv.rufilm
+.exp001] ] with score 60 and providerId 2
+  12-13 22:36:50.415   543   652 D ConnectivityService: NetReassign [no changes]
+  12-13 22:36:50.542 19003 19003 I v.rufilm.exp00: Waiting for a blocking GC ClassLinker
+  12-13 22:36:50.570     0     0 I         : [87346.952931@0]  read descriptors
+  12-13 22:36:50.570     0     0 I         : [87346.952974@0]  read strings
+  12-13 22:36:50.620 24626 24626 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.safetynet.service.START 
+pkg=com.google.android.gms }
+  12-13 22:36:50.620 24626 24626 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gm
+s.safetynet.service.START pkg=com.google.android.gms }
+  12-13 22:36:50.686 19003 19003 I v.rufilm.exp00: WaitForGcToComplete blocked ClassLinker on ClassLinker for 144.624ms
+  12-13 22:36:51.754   423 18963 I VDA     : [0] "----stop output VIDIOC_STREAMOFF----\n"
+  12-13 22:36:51.754     0     0 I [87348.139957@1]  [1125]: reset mode: 1, es frames buffering: 38
+  12-13 22:36:51.754     0     0 D         : [87348.139996@1]  vdec_v4l2_reset 1
+  12-13 22:36:51.754     0     0 W         : [87348.140188@1]  vmh264 reset
+> 12-13 22:36:51.754     0     0 D [87348.140361@1]  0: h264_reset_bufmgr_v4l frame count 1 to skip 0
+> 12-13 22:36:51.755     0     0 D         : [87348.140361@1]
+  12-13 22:36:51.755     0     0 W         : [87348.140400@1]  H264 sysinfo: 1920x1088 duration=3200, pts_outside=1
+  12-13 22:36:51.759     0     0 D         : [87348.141119@1]  sync_outside=1, use_idr_framerate=0, is_used_v4l: 1
+  12-13 22:36:51.761     0     0 D [87348.141135@1]  0: AV_SCRATCH_1 = 851fe078, AV_SCRATCH_2 a022
+  12-13 22:36:51.761     0     0 D [87348.141192@1]  0: chroma_format_idc = 1 frame_mbs_only_flag 1, crop_bottom 8,  fr
+ame_height 1080,
+  12-13 22:36:51.761     0     0 D [87348.141200@1]  0: mb_height 68,crop_right 0, frame_width 1920, mb_width 120
+  12-13 22:36:51.761     0     0 D [87348.141209@1]  0: level_idc = 42 pic_size = 3133440 size = 4
+  12-13 22:36:51.761     0     0 D [87348.141215@1]  0: max_dec_frame_buffering larger than MaxDpbSize.
+  12-13 22:36:51.761     0     0 D [87348.141223@1]  0: mb height/widht/total: 44/78/1fe0 level_idc 2a max_ref_num 5
+  12-13 22:36:51.761     0     0 D [87348.141244@1]  0: vh264_set_params active_buf_spec_num 14 dec_dpb_size 7 collocat
+e_buf_num 9
+  12-13 22:36:51.761     0     0 W [87348.141253@1]  v4l: delay alloc the buffer.
+  12-13 22:36:51.761     0     0 W [87348.144349@1]  v4l: delay alloc the buffer.
+  12-13 22:36:51.761     0     0 D [87348.144406@1]  0: reset
+> 12-13 22:36:51.762  1561  1561 I ExoPlayerImpl: Release 7cc971d [AndroidXMedia3/1.11.1] [p281, W2, Google, 30] [media
+3.common, media3.exoplayer, media3.decoder, media3.datasource.okhttp, media3.datasource, media3.extractor]
+  12-13 22:36:51.773   423 18963 I VDA     : [0] "Stop[0] state 3\n"
+  12-13 22:36:51.773   423 18963 I VDA     : [0] "Stop[1] state 3\n"
+  12-13 22:36:51.773   423 18963 I VDA     : [0] "Stop[2] state 3\n"
+  12-13 22:36:51.773   423 18963 I VDA     : [0] "Stop[3] state 3\n"
+  12-13 22:36:51.773   423 18963 I VDA     : [0] "Stop[4] state 3\n"
+  12-13 22:36:51.773   423 18963 I VDA     : [0] "Stop[5] state 1\n"
+  12-13 22:36:51.773   423 18963 I VDA     : [0] "Stop[6] state 3\n"
+  12-13 22:36:51.773   423 18963 I VDA     : [0] "Stop[7] state 3\n"
+  12-13 22:36:51.901     0     0 D         : [87348.239307@0]
+  12-13 22:36:51.901     0     0 W         : [87348.239351@0]  H264 sysinfo: 1920x1088 duration=3200, pts_outside=1
+  12-13 22:36:51.901     0     0 D         : [87348.240246@0]  sync_outside=1, use_idr_framerate=0, is_used_v4l: 1
+  12-13 22:36:51.901     0     0 D [87348.240273@0]  0: AV_SCRATCH_1 = 851fe078, AV_SCRATCH_2 a022
+> 12-13 22:36:51.902     0     0 D [87348.240336@0]  0: chroma_format_idc = 1 frame_mbs_only_flag 1, crop_bottom 8,  fr
+ame_height 1080,
+> 12-13 22:36:51.902     0     0 D [87348.240343@0]  0: mb_height 68,crop_right 0, frame_width 1920, mb_width 120
+> 12-13 22:36:51.902     0     0 D [87348.240352@0]  0: level_idc = 42 pic_size = 3133440 size = 4
+> 12-13 22:36:51.902     0     0 D [87348.240358@0]  0: max_dec_frame_buffering larger than MaxDpbSize.
+> 12-13 22:36:51.902     0     0 D [87348.240366@0]  0: mb height/widht/total: 44/78/1fe0 level_idc 2a max_ref_num 5
+> 12-13 22:36:51.902     0     0 D [87348.240374@0]  0: restriction_flag=1, max_dec_frame_buffering=5, dec_dpb_size=7 n
+um_reorder_frames 2 used_reorder_dpb_size_margin 5
+> 12-13 22:36:51.902     0     0 D [87348.240386@0]  0: vh264_set_params active_buf_spec_num 14 dec_dpb_size 7 collocat
+e_buf_num 9
+> 12-13 22:36:51.902     0     0 W [87348.240395@0]  v4l: delay alloc the buffer.
+  12-13 22:36:51.902     0     0 W [87348.244706@0]  v4l: delay alloc the buffer.
+  12-13 22:36:51.902     0     0 D [87348.244771@0]  0: reset
+  12-13 22:36:51.902     0     0 I [87348.255949@0]  vframe_rate_uevent: sent uevent FRAME_RATE_HINT=0
+  12-13 22:36:51.902     0     0 D         : [87348.257765@0]  vdec_disable_DMC input->target= 0x0
+  12-13 22:36:51.902     0     0 D [87348.258091@0]  0: vh264_stop
+  12-13 22:36:51.902     0     0 D         : [87348.259806@0]  vdec_release instance 00000000de1e286e, total 1
+  12-13 22:36:51.902     0     0 D         : [87348.260291@0]  the clk_vdec_mux    clock off, ref cnt: 0
+  12-13 22:36:51.902     0     0 D         : [87348.260346@0]  the pwrc-vdec       power off
+  12-13 22:37:00.060     0     0 I         : [87356.442244@3]  read strings
+  12-13 22:37:00.068  5006  5021 I itech.airscree: Background concurrent copying GC freed 348670(11MB) AllocSpace objec
+ts, 0(0B) LOS objects, 49% free, 11MB/22MB, paused 383us total 904.037ms
+  12-13 22:37:00.129 19056 19114 E chromium: [ERROR:cc/tiles/tile_manager.cc:918] WARNING: tile memory limits exceeded,
+ some content may not draw
+  12-13 22:37:00.130 19056 19114 E chromium: [ERROR:cc/tiles/tile_manager.cc:918] WARNING: tile memory limits exceeded,
+ some content may not draw
+> 12-13 22:37:00.154 19003 19030 I OpenGLRenderer: Davey! duration=1051ms; Flags=0, IntendedVsync=87355484012306, Vsync
+=87355967828963, OldestInputEvent=87355599332000, NewestInputEvent=87355733326000, HandleInputStart=87355971075195, Ani
+mationStart=87355983502528, PerformTraversalsStart=87355983762403, DrawStart=87356085068861, SyncQueued=87356156515820,
+ SyncStart=87356157088611, IssueDrawCommandsStart=87356157988320, SwapBuffers=87356532799112, FrameCompleted=8735653564
+9570, DequeueBufferDuration=455500, QueueBufferDuration=1144084, GpuCompleted=4025375956725564231, 
+  12-13 22:37:00.265   746   746 I ThermalService: CPU temperatures: [81.50001]
+  12-13 22:37:00.284 24626 24626 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.measurement.START pkg=
+com.google.android.gms }
+  12-13 22:37:00.413   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:00.413   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:00.413   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:00.414   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:00.425 19003 19003 I RuFilmMouse: ACTIVITY_GENERIC action=7 tool=3 source=0x2002 buttons=0x0 xy=863,153 r
+aw=863,153 view=1920x927 device=-1
+  12-13 22:37:00.521   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:04.673 19003 19003 I RuFilmTV-DIAG: NATIVE_FRAME_SCAN start attached=true
+  12-13 22:37:04.705 19003 19003 I RuFilmTV: Episode selector scan returned 40 chars
+  12-13 22:37:04.706 19003 19003 I RuFilmTV-DIAG: No accessible season/episode selectors; blockedFrames=0
+  12-13 22:37:04.760 19003 19003 I RuFilmTV-DIAG: NATIVE_FRAME_TIMING attempt=0 jsMs=87 resultChars=601
+> 12-13 22:37:04.760 19003 19003 I RuFilmTV-DIAG: NATIVE_FRAME_SCAN_RESULT "{\"frames\":[{\"index\":0,\"provider\":\"╨Т
+╨╜╨╡╤И╨╜╨╕╨╣ ╨┐╨╗╨╡╨╡╤А\",\"src\":\"https://quartz-as.stravers.live?token_movie=f641c046a767330f5fa275ca6eafc1&token=1e
+ddc1b778ab33c7754f31916cfa56\",\"title\":\"\",\"episodeCaption\":\"\",\"host\":\"quartz-as.stravers.live\",\"alloha\":t
+rue,\"season\":3,\"episode\":1,\"episodeCount\":8,\"seasons\":[{\"season\":1,\"url\":\"https://rufilmtv.tv/serials/rada
+-vse-serii-2026-smotret-onlajn.html#\",\"episodeCount\":0}],\"seasonLoading\":true,\"apiRequestNeeded\":true,\"kpId\":\
+"\",\"seriesTitle\":\"╨а╨░╨┤╨░ ╨▓╤Б╨╡ ╤Б╨╡╤А╨╕╨╕ 2026\",\"seriesYear\":2026,\"hasEpisodeParam\":false}]}"
+  12-13 22:37:04.799   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:04.799   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:04.800   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:04.800   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:04.848 19003 19003 I RuFilmMouse: ACTIVITY_GENERIC action=7 tool=3 source=0x2002 buttons=0x0 xy=1750,309 
+raw=1750,309 view=1920x927 device=-1
+  12-13 22:37:04.903   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:04.903   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:04.903   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:05.392   296   523 I sub_mixing_factory: [usecase_change_validate_l_sm:1159] cur dev masks:0x1, delete ou
+t usecase:PCM_NORMAL
+  12-13 22:37:05.392   296   523 I sub_mixing_factory: [usecase_change_validate_l_sm:1169] standby unmask usecase PCM_N
+ORMAL
+  12-13 22:37:05.392   296   523 I amlAudioMixer: [delete_mixer_input_port:190] input port ID:0, type:PCM_SYSTEM, cur m
+ask:0x1
+  12-13 22:37:05.393 19003 19003 I RuFilmMouse: ACTIVITY_GENERIC action=7 tool=3 source=0x2002 buttons=0x0 xy=1721,387 
+raw=1721,387 view=1920x927 device=-1
+> 12-13 22:37:05.403   543   992 I system_server: oneway function results will be dropped but finished with status OK a
+nd parcel size 4
+> 12-13 22:37:05.528 19003 19171 I RuFilmTV-DIAG: ALLOHA_FILELIST_OK seasons=1 active=1:8 activeTranslation=82
+> 12-13 22:37:05.528 19003 19171 I RuFilmTV-DIAG: ALLOHA_PLAYER_CONTEXT tokenPresent=true refPresent=true lidPresent=tr
+ue
+  12-13 22:37:05.539 19003 19003 I RuFilmTV-DIAG: NATIVE_FRAME_SCAN start attached=true
+  12-13 22:37:05.579 19003 19003 I RuFilmTV-DIAG: NATIVE_FRAME_TIMING attempt=0 jsMs=40 resultChars=1470
+> 12-13 22:37:05.579 19003 19003 I RuFilmTV-DIAG: NATIVE_FRAME_SCAN_RESULT "{\"frames\":[{\"index\":0,\"provider\":\"╨Т
+╨╜╨╡╤И╨╜╨╕╨╣ ╨┐╨╗╨╡╨╡╤А\",\"src\":\"https://quartz-as.stravers.live?token_movie=f641c046a767330f5fa275ca6eafc1&token=1e
+ddc1b778ab33c7754f31916cfa56\",\"title\":\"\",\"episodeCaption\":\"\",\"host\":\"quartz-as.stravers.live\",\"alloha\":t
+rue,\"season\":3,\"episode\":1,\"episodeCount\":8,\"seasons\":[{\"season\":1,\"episodeCount\":8,\"episodeNumbers\":[1,2
+,3,4,5,6,7,8],\"episodes\":[{\"episode\":1,\"id\":1474091,\"translation\":\"╨Э╨╡ ╤В╤А╨╡╨▒╤Г╨╡╤В╤Б╤П\",\"translationId\"
+:82,\"translationKey\":\"t82\"},{\"episode\":2,\"id\":1476912,\"translation\":\"╨Э╨╡ ╤В╤А╨╡╨▒╤Г╨╡╤В╤Б╤П\",\"translation
+Id\":82,\"translationKey\":\"t82\"},{\"episode\":3,\"id\":1487897,\"translation\":\"╨Э╨╡ ╤В╤А╨╡╨▒╤Г╨╡╤В╤Б╤П\",\"transla
+tionId\":82,\"translationKey\":\"t82\"},{\"episode\":4,\"id\":1488477,\"translation\":\"╨Э╨╡ ╤В╤А╨╡╨▒╤Г╨╡╤В╤Б╤П\",\"tra
+nslationId\":82,\"translationKey\":\"t82\"},{\"episode\":5,\"id\":1509612,\"translation\":\"╨Э╨╡ ╤В╤А╨╡╨▒╤Г╨╡╤В╤Б╤П\",\
+"translationId\":82,\"translationKey\":\"t82\"},{\"episode\":6,\"id\":1509617,\"translation\":\"╨Э╨╡ ╤В╤А╨╡╨▒╤Г╨╡╤В╤Б╤П
+\",\"translationId\":82,\"translationKey\":\"t82\"},{\"episode\":7,\"id\":1509622,\"translation\":\"╨Э╨╡ ╤В╤А╨╡╨▒╤Г╨╡╤В
+╤Б╤П\",\"translationId\":82,\"translationKey\":\"t82\"},{\"episode\":8,\"id\":1512067,\"translation\":\"╨Э╨╡ ╤В╤А╨╡╨▒╤Г
+╨╡╤В╤Б╤П\",\"translationId\":82,\"translationKey\":\"t82\"}]}],\"seasonLoading\":false,\"apiRequestNeeded\":false,\"kpI
+d\":\"\",\"seriesTitle\":\"╨а╨░╨┤╨░ ╨▓╤Б╨╡ ╤Б╨╡╤А╨╕╨╕ 2026\",\"seriesYear\":2026,\"hasEpisodeParam\":false}]}"
+  12-13 22:37:05.595 19003 19003 I RuFilmTV-DIAG: NATIVE_PROVIDER_GRID_SIZE available=967 cell=129 row=966
+  12-13 22:37:05.658 19003 19003 I RuFilmTV-DIAG: NATIVE_FRAME_CHOOSER frames=1
+  12-13 22:37:05.659 19003 19003 I RuFilmTV-DIAG: NATIVE_FRAME_TIMING renderMs=80
+  12-13 22:37:05.808   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:05.808   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:05.809   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:05.809   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:05.827 19003 19003 I RuFilmMouse: ACTIVITY_GENERIC action=7 tool=3 source=0x2002 buttons=0x0 xy=1721,392 
+raw=1721,392 view=1920x927 device=-1
+  12-13 22:37:11.318   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:11.324   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:11.324   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:11.423 19003 19003 I RuFilmTV-DIAG: Native source capture provider=
+> 12-13 22:37:11.436 19003 19060 I RuFilmTV-Alloha: HLS resource captured file=master.m3u8 acceptsControls=false author
+izations=false
+> 12-13 22:37:11.436 19003 19060 I RuFilmTV-Alloha: HLS manifest selected changed=true priority=2 host=4c-2f-63-r505.us
+erplay.live refererHost=quartz-as.stravers.live cookie=false
+  12-13 22:37:11.445 19056 19114 E chromium: [ERROR:cc/tiles/tile_manager.cc:918] WARNING: tile memory limits exceeded,
+ some content may not draw
+  12-13 22:37:11.446 19056 19114 E chromium: [ERROR:cc/tiles/tile_manager.cc:918] WARNING: tile memory limits exceeded,
+ some content may not draw
+  12-13 22:37:11.456   543  1592 I system_server: oneway function results will be dropped but finished with status OK a
+nd parcel size 4
+> 12-13 22:37:11.467 19003 19003 I RuFilmTV-StreamProxy: Invalidated previous Media3 proxy session
+  12-13 22:37:11.467 19003 19003 I RuFilmTV-DIAG: Cleared previous stream before selected film source; page=https://ruf
+ilmtv.tv/serials/rada-vse-serii-2026-smotret-onlajn.html
+> 12-13 22:37:11.467 19003 19003 I RuFilmTV-DIAG: Native source capture provider=AllohaTV
+  12-13 22:37:11.471 19003 19003 I RuFilmTV-DIAG: Play intent armed; previous capture ageMs=-1 captured=false
+  12-13 22:37:11.486   352  1235 E BufferQueueProducer: [tv.rufilm.exp001/tv.rufilm.app.BrandLauncher05#1](id:160000002
+0b,api:0,p:-1,c:352) disconnect: not connected (req=1)
+  12-13 22:37:11.487 19003 19030 W libEGL  : EGLNativeWindowType 0xba974408 disconnect failed
+  12-13 22:37:11.499   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:11.499   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:11.500   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:11.500   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:11.508 19003 19003 W RuFilmVK: JS ERROR Access to image at 'android-webview-video-poster:default_video_po
+ster/4974929559121014606' from origin '[url]' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header 
+is present on the requested resource. source=quartz-as.stravers.live/ line=0
+  12-13 22:37:11.563 19003 19003 I RuFilmMouse: ACTIVITY_GENERIC action=9 tool=3 source=0x2002 buttons=0x0 xy=641,292 r
+aw=641,292 view=1920x927 device=-1
+  12-13 22:37:11.579 19003 19003 I RuFilmMouse: ACTIVITY_GENERIC action=7 tool=3 source=0x2002 buttons=0x0 xy=641,292 r
+aw=641,292 view=1920x927 device=-1
+  12-13 22:37:11.683     0     0 I         : [87368.064802@2]  read descriptors
+  12-13 22:37:11.683     0     0 I         : [87368.064853@2]  read strings
+> 12-13 22:37:11.689 19003 19003 I RuFilmTV-DIAG: NATIVE_ALLOHA_EPISODE season=1 episode=1 result="selected:1:1"
+  12-13 22:37:11.692 19003 19003 D CompatibilityChangeReporter: Compat change id reported: 147798919; UID 10206; state:
+ DISABLED
+  12-13 22:37:11.741   543   989 I system_server: oneway function results will be dropped but finished with status OK a
+nd parcel size 4
+  12-13 22:37:11.741   334   439 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+  12-13 22:37:11.763   311   311 D memtrack_aml: debugfs path
+  12-13 22:37:11.912   543   582 I chatty  : uid=1000(system) android.bg identical 1 line
+  12-13 22:37:11.916   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:11.917   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:12.042 19056 19114 E chromium: [ERROR:cc/tiles/tile_manager.cc:918] WARNING: tile memory limits exceeded,
+ some content may not draw
+  12-13 22:37:14.258   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:14.258   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:14.397 19056 19114 E chromium: [ERROR:cc/tiles/tile_manager.cc:918] WARNING: tile memory limits exceeded,
+ some content may not draw
+  12-13 22:37:14.398 19056 19114 E chromium: [ERROR:cc/tiles/tile_manager.cc:918] WARNING: tile memory limits exceeded,
+ some content may not draw
+> 12-13 22:37:14.403 19003 19003 W RuFilmVK: JS ERROR Access to image at 'android-webview-video-poster:default_video_po
+ster/4974929559121014606' from origin '[url]' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header 
+is present on the requested resource. source=quartz-as.stravers.live/ line=0
+  12-13 22:37:14.404 19003 19003 D RuFilmTV: JS Access to image at 'android-webview-video-poster:default_video_poster/4
+974929559121014606' from origin '[url]' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is pre
+sent on the requested resource. @0
+  12-13 22:37:14.406   746   746 I ThermalService: CPU temperatures: [81.8]
+> 12-13 22:37:14.440 19003 19052 I RuFilmTV-Alloha: HLS resource captured file=master.m3u8 acceptsControls=false author
+izations=false
+> 12-13 22:37:14.440 19003 19052 I RuFilmTV-Alloha: HLS manifest selected changed=true priority=2 host=97-65-e1-r502.us
+erplay.live refererHost=quartz-as.stravers.live cookie=false
+  12-13 22:37:14.441 19056 19114 E chromium: [ERROR:cc/tiles/tile_manager.cc:918] WARNING: tile memory limits exceeded,
+ some content may not draw
+  12-13 22:37:14.441 19056 19114 E chromium: [ERROR:cc/tiles/tile_manager.cc:918] WARNING: tile memory limits exceeded,
+ some content may not draw
+  12-13 22:37:14.543   296   523 D sub_mixing_factory: [out_standby_subMixingPCM:1313] out_stream(0xf45e7000) usecase: 
+PCM_NORMAL
+  12-13 22:37:14.543   296   523 I sub_mixing_factory: [usecase_change_validate_l_sm:1159] cur dev masks:0x1, delete ou
+t usecase:PCM_NORMAL
+  12-13 22:37:14.543   296   523 I sub_mixing_factory: [usecase_change_validate_l_sm:1169] standby unmask usecase PCM_N
+ORMAL
+  12-13 22:37:14.543   296   523 I amlAudioMixer: [delete_mixer_input_port:190] input port ID:0, type:PCM_SYSTEM, cur m
+ask:0x1
+  12-13 22:37:14.555   543   992 I system_server: oneway function results will be dropped but finished with status OK a
+nd parcel size 4
+  12-13 22:37:14.862     0     0 I         : [87371.244562@3]  read descriptors
+  12-13 22:37:14.862     0     0 I         : [87371.244609@3]  read strings
+  12-13 22:37:15.031   543   582 E ThermalHalWrapper: Couldn't get temperatures because of HAL error: Failed to read th
+ermal sensors.
+> 12-13 22:37:15.079 19003 19052 I RuFilmTV-DIAG: Media capture source=WEBVIEW_REQUEST url=97-65-e1-r502.userplay.live/
+1/UMlOMQu5_L27f2WEa0RWhaa5uJSiQiiGOrhOum7_egGJev-Yc82DvVsiiAnqOI_FvSrAC6Wv4UNMYFozoIjlopQPs-TPKvu6z5owIlTc6ts0Q6tZrKk_h
+zgWvZ-ro_2QptsX8AnpLTeJuINuf05y-fX4DyFRr-48FC3aQQWimJ0LbbAIsgDWw5xUkRNmY2SI1a-gtkyKQBbCcbe4yWvFnhVburAe3nRnr3AN6UPCQcnn
+4c5mE9OwQvlCHt-fmasgxyP73TggpssM9rGL5Mv_4qXLNpyldQH-TiBM-HHiobpOjaJ1jQlaAXAbFd3edk_P_T1PnYwAtV7oVdnQ6j-WmkShkmm_k6KweOd
+LrgzNhwSqrnzVC8YvGOev3KUNEYG9DkRSrZy3sS50DpmOpTE-EOoAcFn14-fvUeLahQpOj0880lP8vrt8cuy5KQelZT9JBd0-fSA0nT4k36itu1g2TadUuH
+y7SZLTyh4IQCixudMB40tRvcc66ZfzmIWitB_1zA4LEpN4_mF-_JgD0ZFY93pQlOs_LqHzHF9uJxN16OimSdoGw0gydIEnCVSrRkF5BjRwW2TSkAPzt1sYG
+sVbK2FA2-h99myV5ksLpgPBltmx-1lZkKdr7kPoyRBYhFWUfDGfIu1er2MsLq3Ufc8_6KG4cnjDl7rfuQ_2HNPQAEtVt-1uh84apDhx0gW9-M3Agbh1-Fwl
+uxcIN_iMvpxeG4cori5gF9n0mIht3tL2Y3jAzqYz-3u8kNrWH96GCxt-zzDxnzzR22hUSTUXTjm2fCMXZ-c9lu6f79RZappwMjAkmS5mpmJzuPjn46Y3jlt
+DFvi9maF-y6lFiekftQSJ_XU0F12ROf8cfwdmjIOiM4bBOYnqWKmxDVCfD_mMclOQ-QsqO2_jWHllvSWJoR6HOn06RNDrvTFlDimQqkYSxtHjJA1_1OtlVR
+sRb9de78h5iIB0VO5ErPVfDJGTXKFoFBXZCuB7_XHiHsVylOe8Xp-3w_JAY29ywz1TdYoGl_809Fy3lBercRhEPVW7m4gAwzLJePiT4WCkEEG7tL9zS1FNR
+m3XW0e9Is6gZGn5x6MJL7NgVQmZRJDxo-e8W7-qeh1EKs39k8xJa9W4IMpPskUKvTdRhmEymLX59Vu_CqR3plXyzn3FdxsqQ00EnUwJfvgOyLzPLWZGgod5
+q5aqohj_ZsoCu6vFszMGc8SgCEw8lCY2UspyhnI9jNI0rD4_pAmp-yCJrMb8-HvRyt_Nplt0SLGN5dnKo_nxGmZH11ioK4Npz-uwEJW_6A6EldaNVG3qdNc
+b9NwwtGnbM2c9rU_m20BGbpWqA7Zhh0wcIDfrA1_6MhboS873HTZVor05aobABxkGNPbi0joveh-8fITvs7Sd_KtVgwInf8I9Q2KhBpi0h6-CJtEqFc4bX3
+M6DrK5CAqMDlvYg9Q-lmGDHPasZc3xRmTJzrr5eAZi8ADwZb5XN4mPH_mSkgXnrt3NfYe01N4KjGeLQ_p5aQg2gBivjOEVqR-bU2adhJ3u3WwSCP4LNzeyx
+Q-AoTZkLWmmTi_9NX-obHlJS5HZVW_hgYHZt1jmEnJNg_JzyP61T7gpElNxXzyeDyROODmeHYe4-USPiQmTspQ6DmMh2jDNwmHxgNX-BHYk8ItlPWoKDI9_
+Yg-hdiqhGhZSxmPgsR4H4Gd2PG4Wnd7l4FRderFiJbd0px6Y1tPFFQqK1U-4aygEu7e7vWfihzDf0JhKBWyatZZARe86TM1A41iJSWgZ22wZYH67h0c2JGJ
+yvoWrS5ti19Gpd6DKAh_9utD83Xo_AAVUtwv7oV-_mJ77D1lB74yJF0jtMzpxxIu8oT5LNzYIHSLsfTcoMuKIpIAo3M7m2KRiTSHiak7g333fj90hCTJagH
+REdpWUoMFPklK7U7cs2bGZaoyiI7l2eomzuUNB6G0i7UGsJfke-BTJbhM9YZCB9ewRU_ssefbffYKLyUASG1TkoBvHwD5bFgWQ2-O379WsBVd6tmIPgtGXS
+HqbCYQ_aaX1-6FHxNmQxsqnvyRWgYtZH02p3udRmPkqbrQq5nxw3LCOuDrXOe5_aT-TsNRo-3uR07GQOjRcGI5KnNuyIbx5eSIb_dcYRiFTTrrYhMAXy3uF
+LSm2UDDDy-7JMMLHZ0Tylw1g/master.m3u8 refererHost=quartz-as.stravers.live headers[cookie=false,auth=false,origin=true,re
+ferer=true,ua=true]
+  12-13 22:37:15.080 19003 19052 I RuFilmTV: Captured MX candidate priority=3 type=playlist host=97-65-e1-r502.userplay
+.live
+> 12-13 22:37:15.093 19003 19052 I RuFilmTV-Alloha: HLS resource captured file=master.m3u8 acceptsControls=true authori
+zations=true
+> 12-13 22:37:15.095 19003 19052 I RuFilmTV-Alloha: HLS manifest selected changed=false priority=2 host=97-65-e1-r502.u
+serplay.live refererHost=quartz-as.stravers.live cookie=false
+  12-13 22:37:15.106 19003 19003 I RuFilmTV: VK fullscreen handoff snapshot: positionMs=0 frame=-1 playing=false score=
+-1
+  12-13 22:37:15.120 19003 19095 I RuFilmTV: Original player stop acknowledged; media=0, frame=https://rufilmtv.tv/seri
+als/rada-vse-serii-2026-smotret-onlajn.html
+  12-13 22:37:15.235   543   577 W WindowManager: Unable to start animation, surface is null or no children.
+  12-13 22:37:15.358   543   543 I Binder:543_D: type=1400 audit(0.0:16457): avc: denied { call } for scontext=u:r:syst
+em_server:s0 tcontext=u:r:zygote:s0 tclass=binder permissive=1
+> 12-13 22:37:15.361   543   992 I ActivityTaskManager: START u0 {cmp=tv.rufilm.exp001/tv.rufilm.app.NativePlayerActivi
+ty (has extras)} from uid 10206
+  12-13 22:37:15.388 19003 19055 W System.err: java.io.IOException: Pipe closed
+  12-13 22:37:15.392 19003 19055 W System.err: 	at java.io.PipedInputStream.checkStateForReceive(PipedInputStream.java:
+263)
+  12-13 22:37:15.393 19003 19055 W System.err: 	at java.io.PipedInputStream.awaitSpace(PipedInputStream.java:271)
+  12-13 22:37:15.393 19003 19055 W System.err: 	at java.io.PipedInputStream.receive(PipedInputStream.java:234)
+  12-13 22:37:15.393 19003 19055 W System.err: 	at java.io.PipedOutputStream.write(PipedOutputStream.java:149)
+  12-13 22:37:15.393 19003 19055 W System.err: 	at android.graphics.Bitmap.nativeCompress(Native Method)
+  12-13 22:37:15.393 19003 19055 W System.err: 	at android.graphics.Bitmap.compress(Bitmap.java:1440)
+  12-13 22:37:15.393 19003 19055 W System.err: 	at WV.l80.run(chromium-SystemWebViewGoogle.aab-stable-819503500:15)
+  12-13 22:37:15.407   543   989 W ActivityTaskManager: Tried to set launchTime (0) < mLastActivityLaunchTime (87344622
+)
+  12-13 22:37:15.430 19003 19003 I v.rufilm.exp001: type=1400 audit(0.0:16458): avc: denied { search } for name="/" dev
+="dm-1" ino=2 scontext=u:r:untrusted_app_27:s0:c206,c256,c512,c768 tcontext=u:object_r:unlabeled:s0 tclass=dir permissi
+ve=1 trawcon="u:object_r:product_file:s0" app=tv.rufilm.exp001
+  12-13 22:37:15.430 19003 19003 I v.rufilm.exp001: type=1400 audit(0.0:16459): avc: denied { getattr } for path="/prod
+uct/overlay/ATVOverlay.apk" dev="dm-1" ino=154 scontext=u:r:untrusted_app_27:s0:c206,c256,c512,c768 tcontext=u:object_r
+:unlabeled:s0 tclass=file permissive=1 trawcon="u:object_r:product_file:s0" app=tv.rufilm.exp001
+  12-13 22:37:15.444   543   992 I ActivityManager: Killing 17694:app.revanced.android.gms/u0a94 (adj 985): empty #17
+> 12-13 22:37:15.550 19003 19003 I RuFilmTV-Media3HTTP: RESOURCE_HEADERS_RECEIVED count=0 masterFallback=false
+  12-13 22:37:15.573   399   399 I Zygote  : Process 17694 exited due to signal 9 (Killed)
+  12-13 22:37:15.619   543   585 I libprocessgroup: Successfully killed process cgroup uid 10094 pid 17694 in 167ms
+> 12-13 22:37:15.808 19003 19003 I ExoPlayerImpl: Init 631cdfc [AndroidXMedia3/1.11.1] [p281, W2, Google, 30]
+  12-13 22:37:15.892   543   646 E WifiVendorHal: getWifiLinkLayerStats_1_3_Internal(l.973) failed {.code = ERROR_UNKNO
+WN, .description = unknown error}
+  12-13 22:37:15.914     0     0 I         : [87372.296414@3]  read descriptors
+  12-13 22:37:15.914     0     0 I         : [87372.296459@3]  read strings
+  12-13 22:37:16.072   543   582 E ThermalHalWrapper: Couldn't get temperatures because of HAL error: Failed to read th
+ermal sensors.
+  12-13 22:37:16.423   746   746 I ThermalService: CPU temperatures: [81.700005]
+> 12-13 22:37:16.702 19003 19003 I RuFilmTV-DIAG: Media3 route=DIRECT_BETA30 source=97-65-e1-r502.userplay.live format=
+HLS refererHost=quartz-as.stravers.live originHost=quartz-as.stravers.live
+> 12-13 22:37:16.702 19003 19003 I RuFilmTV-DIAG: NATIVE_ALLOHA_ROUTE=DIRECT_NON_ADAPTIVE
+  12-13 22:37:16.747 19003 19003 I RuFilmTV: Native handoff requested start position: 0 ms
+> 12-13 22:37:16.839 19003 19201 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=master.m3u8 captured=0
+  12-13 22:37:16.862  5006  5021 I itech.airscree: Background young concurrent copying GC freed 194022(7936KB) AllocSpa
+ce objects, 0(0B) LOS objects, 32% free, 14MB/21MB, paused 341us total 478.409ms
+  12-13 22:37:16.978     0     0 I         : [87373.361030@3]  read descriptors
+  12-13 22:37:16.979     0     0 I         : [87373.361076@3]  read strings
+  12-13 22:37:17.113   543   582 I chatty  : uid=1000(system) android.bg identical 1 line
+> 12-13 22:37:17.209   543   582 I ActivityTaskManager: Displayed tv.rufilm.exp001/tv.rufilm.app.NativePlayerActivity: 
++1s843ms
+  12-13 22:37:17.222   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:17.222   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:17.294  5006  5380 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.registry.LocalItems$4
+  12-13 22:37:17.364  5006  5385 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.async.ReceivingNotification
+  12-13 22:37:17.387  5006  5385 I chatty  : uid=10143(com.ionitech.airscreen) cling-3 identical 4 lines
+  12-13 22:37:17.401  5006  5385 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.async.ReceivingNotification
+  12-13 22:37:17.479  5006  5395 I pnpServiceConfiguration: Thread pool rejected execution of class org.eclipse.jetty.i
+o.nio.SelectorManager$SelectSet$1
+  12-13 22:37:17.491  5006  5385 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.async.ReceivingNotification
+  12-13 22:37:17.505  5006  5385 I chatty  : uid=10143(com.ionitech.airscreen) cling-3 identical 4 lines
+  12-13 22:37:17.507  5006  5385 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.async.ReceivingNotification
+  12-13 22:37:17.652   352  1235 E BufferQueueProducer: [tv.rufilm.exp001/tv.rufilm.app.BrandLauncher05#0](id:160000002
+0a,api:0,p:-1,c:352) disconnect: not connected (req=1)
+  12-13 22:37:17.652 19003 19030 W libEGL  : EGLNativeWindowType 0xde806c08 disconnect failed
+> 12-13 22:37:17.749 19003 19208 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=index-f1-v1-a1.m3u8 captured=0
+  12-13 22:37:17.957 19003 19003 I RuFilmTV: Sync original VK player at 0 ms; nativeActive=true
+  12-13 22:37:18.047     0     0 I         : [87374.429520@3]  read descriptors
+  12-13 22:37:18.047     0     0 I         : [87374.429563@3]  read strings
+  12-13 22:37:18.215   543   582 E ThermalHalWrapper: Couldn't get temperatures because of HAL error: Failed to read th
+ermal sensors.
+  12-13 22:37:18.426   543  1410 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+  12-13 22:37:18.442   746   746 I ThermalService: CPU temperatures: [81.700005]
+  12-13 22:37:18.510 19003 19003 D RuFilmTV: JS The resource [url] was preloaded using link preload but not used within
+ a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded inte
+ntionally. @0
+> 12-13 22:37:18.541 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=init-c1-f1-v1-a1.mp4 captured=0
+> 12-13 22:37:18.550 19003 19003 I RuFilmTV-DIAG: Media3 track type=2 supported=true selected=true mime=video/avc langu
+age=null channels=-1 sampleRate=-1
+> 12-13 22:37:18.550 19003 19003 I RuFilmTV-DIAG: Media3 track type=1 supported=true selected=true mime=audio/mp4a-latm
+ language=null channels=-1 sampleRate=-1
+> 12-13 22:37:18.550 19003 19003 I RuFilmTV-DIAG: Media3 track type=5 supported=true selected=true mime=application/id3
+ language=null channels=-1 sampleRate=-1
+> 12-13 22:37:18.551 19003 19003 I RuFilmTV-DIAG: Media3 audio tracks=1 supported=1 selected=1 volume=1.0
+  12-13 22:37:18.608 19003 19003 I RuFilmTV: Sync original VK player at 0 ms; nativeActive=true
+> 12-13 22:37:18.883 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-1-f1-v1-a1.m4s captured=0
+  12-13 22:37:18.915 19003 19212 I OMXClient: IOmx service obtained
+  12-13 22:37:18.916   423   490 I OMXMaster: makeComponentInstance(OMX.amlogic.avc.decoder.awesome2) in android.hardwa
+r process
+  12-13 22:37:18.917   423   490 D OmxComponentManagerImpl: support frame mode
+  12-13 22:37:18.917   423   490 D OmxComponentManagerImpl: use dv frame mode
+  12-13 22:37:18.917   423   490 D OmxComponentManagerImpl: support avs frame mode
+  12-13 22:37:18.917   423   490 D OmxComponentManagerImpl: format support multi-instance
+  12-13 22:37:18.917   543   646 E WifiVendorHal: getWifiLinkLayerStats_1_3_Internal(l.973) failed {.code = ERROR_UNKNO
+WN, .description = unknown error}
+  12-13 22:37:18.917   423   490 D OmxComponentManagerImpl: getEntryByName_2_num=0, componentName:OMX.amlogic.avc.decod
+er.awesome2
+  12-13 22:37:19.401   423 19314 D OmxVideoDecoder: getConfig 2936 0x6f100004
+  12-13 22:37:19.401   423 19314 V OmxVideoDecoder: VendorExt: getConfig: index=3 (is-mvc)
+  12-13 22:37:19.402   423   489 D OmxVideoDecoder: getConfig 2936 0x6f100004
+  12-13 22:37:19.402   423   489 V OmxVideoDecoder: VendorExt: getConfig: index=4 (is-flv)
+> 12-13 22:37:19.403   423 16597 D OmxVideoDecoder: getConfig 2936 0x6f100004
+> 12-13 22:37:19.403   423 16597 V OmxVideoDecoder: VendorExt: getConfig: index=5 (dvconfig-box)
+> 12-13 22:37:19.403   423 19314 D OmxVideoDecoder: getConfig 2936 0x6f100004
+> 12-13 22:37:19.403   423 19314 V OmxVideoDecoder: VendorExt: getConfig: index=6 (profile-level)
+> 12-13 22:37:19.403   423 16597 D OmxVideoDecoder: getConfig 2936 0x6f100004
+> 12-13 22:37:19.403   423 16597 V OmxVideoDecoder: VendorExt: getConfig: index=6 (profile-level)
+  12-13 22:37:19.404   423 19314 D OmxVideoDecoder: getConfig 2936 0x6f100004
+  12-13 22:37:19.404   423 19314 V OmxVideoDecoder: VendorExt: getConfig: index=7 (nrdp)
+  12-13 22:37:19.404   423 19314 D OmxVideoDecoder: getConfig 2936 0x6f100004
+  12-13 22:37:19.404   423 19314 V OmxVideoDecoder: VendorExt: getConfig: index=8 (low-latency)
+  12-13 22:37:19.404   423 19314 D OmxVideoDecoder: getConfig 2936 0x6f100004
+  12-13 22:37:19.404   423 19314 V OmxVideoDecoder: VendorExt: getConfig: index=9 (save-mem)
+  12-13 22:37:19.405   423 19314 D OmxVideoDecoder: getConfig 2936 0x6f100004
+  12-13 22:37:19.405   423 19314 V OmxVideoDecoder: VendorExt: getConfig: index=10 (videoLayer)
+  12-13 22:37:19.868   423 19216 I V4l2Adaptor: onImportBufferForPicture addr 0x0, stride 0, offset 0, size 0
+  12-13 22:37:19.868   423 19216 I VDA     : [0] "ImportBufferForPicture picture_buffer_id 12\n"
+  12-13 22:37:19.869   423 19220 I VDA     : [0] "ImportBufferForPictureTask dmabuf_fds 52\n"
+  12-13 22:37:19.910 19003 19003 I RuFilmTV: Sync original VK player at 170 ms; nativeActive=true
+> 12-13 22:37:19.952 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-2-f1-v1-a1.m4s captured=0
+  12-13 22:37:20.129 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+  12-13 22:37:20.162     0     0 I         : [87376.544835@1]  read descriptors
+  12-13 22:37:20.162     0     0 I         : [87376.544880@1]  read strings
+  12-13 22:37:20.442   746   746 I com.droidlogic: type=1400 audit(0.0:16465): avc: denied { call } for scontext=u:r:zy
+gote:s0 tcontext=u:r:system_server:s0 tclass=binder permissive=1
+  12-13 22:37:20.463   746   746 I ThermalService: CPU temperatures: [81.8]
+> 12-13 22:37:20.499 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-3-f1-v1-a1.m4s captured=0
+  12-13 22:37:20.542 29008 29008 I libtorrserver.s: type=1400 audit(0.0:16466): avc: denied { bind } for scontext=u:r:u
+ntrusted_app:s0:c88,c256,c512,c768 tcontext=u:r:untrusted_app:s0:c88,c256,c512,c768 tclass=netlink_route_socket permiss
+ive=1 b/155595000 app=reshala.tv.app
+  12-13 22:37:20.542 29008 29008 I libtorrserver.s: type=1400 audit(0.0:16467): avc: denied { nlmsg_readpriv } for scon
+text=u:r:untrusted_app:s0:c88,c256,c512,c768 tcontext=u:r:untrusted_app:s0:c88,c256,c512,c768 tclass=netlink_route_sock
+et permissive=1 b/155595000 app=reshala.tv.app
+  12-13 22:37:20.561 19003 19003 I RuFilmTV: Sync original VK player at 758 ms; nativeActive=true
+  12-13 22:37:20.823   423 19220 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[57,57], OUT[37,36,36] DEC[0->0
+] => DEVICE[3+0/3->0+1/14] => CLIENT[12]\n"
+> 12-13 22:37:20.833 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-4-f1-v1-a1.m4s captured=0
+  12-13 22:37:21.213 19003 19003 I RuFilmTV: Sync original VK player at 1344 ms; nativeActive=true
+  12-13 22:37:21.226     0     0 I         : [87377.609953@1]  read descriptors
+  12-13 22:37:21.227     0     0 I         : [87377.610002@1]  read strings
+  12-13 22:37:21.283 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 1)
+> 12-13 22:37:21.332 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-5-f1-v1-a1.m4s captured=0
+> 12-13 22:37:21.467 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-5-f1-v1-a1.m4s captured=0
+  12-13 22:37:21.502 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 3)
+  12-13 22:37:21.588 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+  12-13 22:37:21.719 19003 19017 I v.rufilm.exp00: Background concurrent copying GC freed 508472(19MB) AllocSpace objec
+ts, 7(380KB) LOS objects, 48% free, 25MB/49MB, paused 140us total 409.075ms
+  12-13 22:37:21.867 19003 19003 I RuFilmTV: Sync original VK player at 1973 ms; nativeActive=true
+  12-13 22:37:21.926   543   646 E WifiVendorHal: getWifiLinkLayerStats_1_3_Internal(l.973) failed {.code = ERROR_UNKNO
+WN, .description = unknown error}
+  12-13 22:37:21.946 19003 19003 D RuFilmTV: JS The resource [url] was preloaded using link preload but not used within
+ a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded inte
+ntionally. @0
+  12-13 22:37:21.973   423 19220 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[84,84], OUT[64,61,61] DEC[0->0
+] => DEVICE[3+0/3->0+3/14] => CLIENT[10]\n"
+  12-13 22:37:22.007 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 1)
+  12-13 22:37:22.521 19003 19003 I RuFilmTV: Sync original VK player at 2626 ms; nativeActive=true
+  12-13 22:37:22.770 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+  12-13 22:37:22.904  5006 30847 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.RetrieveRemoteDescriptors
+  12-13 22:37:22.994 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+> 12-13 22:37:23.049 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-5-f1-v1-a1.m4s captured=0
+  12-13 22:37:23.174 19003 19003 I RuFilmTV: Sync original VK player at 3274 ms; nativeActive=true
+  12-13 22:37:23.210  5006 30847 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.RetrieveRemoteDescriptors
+  12-13 22:37:23.287 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+  12-13 22:37:23.299   423 19220 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[120,120], OUT[97,96,96] DEC[0-
+>0] => DEVICE[3+0/3->0+1/14] => CLIENT[12]\n"
+  12-13 22:37:23.314  5006 30847 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.RetrieveRemoteDescriptors
+  12-13 22:37:23.355     0     0 I         : [87379.733659@3]  read descriptors
+  12-13 22:37:23.355     0     0 I         : [87379.733702@3]  read strings
+  12-13 22:37:23.357   543   582 I chatty  : uid=1000(system) android.bg identical 4 lines
+  12-13 22:37:25.040   423 19220 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[162,162], OUT[141,139,139] DEC
+[0->0] => DEVICE[3+0/3->0+2/14] => CLIENT[11]\n"
+  12-13 22:37:25.106   334   439 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+  12-13 22:37:25.108   543  1746 I system_server: oneway function results will be dropped but finished with status OK a
+nd parcel size 4
+  12-13 22:37:25.130 19003 19003 I RuFilmTV: Sync original VK player at 5235 ms; nativeActive=true
+> 12-13 22:37:25.168 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-5-f1-v1-a1.m4s captured=0
+  12-13 22:37:25.257  5006 30847 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.RetrieveRemoteDescriptors
+  12-13 22:37:25.390   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:25.390   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:25.391   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:25.391   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:25.435   543   582 E ThermalHalWrapper: Couldn't get temperatures because of HAL error: Failed to read th
+ermal sensors.
+  12-13 22:37:25.444     0     0 I         : [87381.824871@3]  read descriptors
+  12-13 22:37:25.444     0     0 I         : [87381.824917@3]  read strings
+  12-13 22:37:27.983   543   646 E WifiVendorHal: getWifiLinkLayerStats_1_3_Internal(l.973) failed {.code = ERROR_UNKNO
+WN, .description = unknown error}
+  12-13 22:37:28.224 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+  12-13 22:37:28.342  5006 30847 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.RetrieveRemoteDescriptors
+  12-13 22:37:28.391 19003 19003 I RuFilmTV: Sync original VK player at 8498 ms; nativeActive=true
+> 12-13 22:37:28.447 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-5-f1-v1-a1.m4s captured=0
+  12-13 22:37:28.490 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+  12-13 22:37:28.535   746   746 I ThermalService: CPU temperatures: [81.600006]
+  12-13 22:37:28.630     0     0 I         : [87385.012456@1]  read descriptors
+  12-13 22:37:28.630     0     0 I         : [87385.012497@1]  read strings
+  12-13 22:37:28.698 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+  12-13 22:37:28.930   423 19220 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[259,259], OUT[238,237,237] DEC
+[0->0] => DEVICE[3+0/3->0+1/14] => CLIENT[12]\n"
+  12-13 22:37:28.946  5006 30847 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.RetrieveRemoteDescriptors
+  12-13 22:37:29.042 19003 19003 I RuFilmTV: Sync original VK player at 9140 ms; nativeActive=true
+  12-13 22:37:32.297 19003 19003 I RuFilmTV: Sync original VK player at 12401 ms; nativeActive=true
+  12-13 22:37:32.390   423 19220 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[346,346], OUT[324,323,323] DEC
+[0->0] => DEVICE[3+0/3->0+1/14] => CLIENT[12]\n"
+  12-13 22:37:32.443  5006  5021 I itech.airscree: Background concurrent copying GC freed 366115(12MB) AllocSpace objec
+ts, 0(0B) LOS objects, 49% free, 11MB/22MB, paused 4.935ms total 446.076ms
+  12-13 22:37:32.543 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 2)
+> 12-13 22:37:32.572 19003 19210 W RuFilmTV-Media3HTTP: RESOURCE_HEADERS_MISS file=seg-5-f1-v1-a1.m4s captured=0
+  12-13 22:37:32.575   746   746 I ThermalService: CPU temperatures: [81.50001]
+  12-13 22:37:32.882 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+  12-13 22:37:32.891     0     0 I         : [87389.272895@2]  read descriptors
+  12-13 22:37:32.891     0     0 I         : [87389.272939@2]  read strings
+  12-13 22:37:32.949 19003 19003 I RuFilmTV: Sync original VK player at 13052 ms; nativeActive=true
+  12-13 22:37:33.277   423 19220 I VDA     : [0] "ServiceDeviceTask(): buffer counts: IN[369,369], OUT[346,345,345] DEC
+[0->0] => DEVICE[3+0/3->0+1/14] => CLIENT[12]\n"
+  12-13 22:37:33.429 19003 19213 D CCodecBuffers: [c2.android.aac.decoder#955:1D-Input.Impl[N]] codec released a buffer
+ owned by client (index 0)
+  12-13 22:37:33.516  5006  5395 I pnpServiceConfiguration: Thread pool rejected execution of class org.eclipse.jetty.i
+o.nio.SelectorManager$SelectSet$1
+  12-13 22:37:35.493  5006  5385 I chatty  : uid=10143(com.ionitech.airscreen) cling-3 identical 2 lines
+  12-13 22:37:35.496  5006  5385 I pnpServiceConfiguration: Thread pool rejected execution of class org.fourthline.clin
+g.protocol.async.ReceivingNotification
+  12-13 22:37:35.553 19003 19003 I RuFilmTV: Sync original VK player at 15654 ms; nativeActive=true
+  12-13 22:37:35.870 19003 19200 D AudioTrack: getTimestamp_l(154): device stall time corrected using current time 8739
+2252235420
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal: Playback error
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:   androidx.media3.exoplayer.ExoPlaybackException: Source erro
+r
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.ExoPlayerImplInternal.hand
+leIoException(ExoPlayerImplInternal.java:1021)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.ExoPlayerImplInternal.hand
+leMessage(ExoPlayerImplInternal.java:993)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at android.os.Handler.dispatchMessage(Handler.java:102)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at android.os.Looper.loop(Looper.java:223)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at android.os.HandlerThread.run(HandlerThread.java:67)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:   Caused by: androidx.media3.datasource.HttpDataSource$Invali
+dResponseCodeException: Response code: 403
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.datasource.DefaultHttpDataSource.ope
+n(DefaultHttpDataSource.java:403)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.datasource.DefaultDataSource.open(De
+faultDataSource.java:277)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.datasource.ResolvingDataSource.open(
+ResolvingDataSource.java:110)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.datasource.StatsDataSource.open(Stat
+sDataSource.java:89)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.hls.HlsMediaChunk.prepareE
+xtraction(HlsMediaChunk.java:569)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.hls.HlsMediaChunk.feedData
+ToExtractor(HlsMediaChunk.java:537)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.hls.HlsMediaChunk.loadMedi
+a(HlsMediaChunk.java:506)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.hls.HlsMediaChunk.load(Hls
+MediaChunk.java:450)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at androidx.media3.exoplayer.upstream.Loader$LoadTask.r
+un(Loader.java:453)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at java.util.concurrent.ThreadPoolExecutor.runWorker(Th
+readPoolExecutor.java:1167)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at java.util.concurrent.ThreadPoolExecutor$Worker.run(T
+hreadPoolExecutor.java:641)
+> 12-13 22:37:35.927 19003 19200 E ExoPlayerImplInternal:       at java.lang.Thread.run(Thread.java:923)
+  12-13 22:37:35.930   423 19214 I OmxComponent: OMX_CommandFlush 851 Cmd 0x1 nParam1 0xffffffff
+  12-13 22:37:35.930   423 19214 I OmxComponent: OMX.amlogic.avc.decoder.awesome2: flush input
+  12-13 22:37:35.930   423 19214 V AmlogicVideoDecoderAwesome2: [576]flushInput:975 >
+  12-13 22:37:35.930   423 19214 V OMX_WorkerPeer: vendor/amlogic/common/omx/omx_framework/WorkerPeer.cpp:flushInput:57
+ --------------------
+  12-13 22:37:35.931   423 19214 V AmlogicVideoDecoderAwesome2: [576]pause:325 >
+  12-13 22:37:35.931   423 19214 V AmlogicVideoDecoderAwesome2: [576]reset:373 >
+  12-13 22:37:35.931   423 19214 D AmlogicVideoDecoderAwesome2: [576]"reset_1"
+  12-13 22:37:35.931   423 19214 D VideoDecWraper: reset
+  12-13 22:37:36.046   433  1115 I hw-BpHwBinder: onLastStrongRef automatically unlinking death recipients
+  12-13 22:37:36.046   433  1115 V C2Store : in ~ComponentModule
+  12-13 22:37:36.046   433  1115 V C2Store : unloading dll
+  12-13 22:37:36.047   433  1115 D BufferPoolAccessor2.0: bufferpool2 0xee120918 : 0(0 size) total buffers - 0(0 size) 
+used buffers - 742/748 (recycle/alloc) - 8/748 (fetch/transfer)
+> 12-13 22:37:36.060 19003 19003 E RuFilmTV-DIAG: Media3 HTTP 403 url=97-65-e1-r502.userplay.live format=other response
+Headers=Content-Type=[text/html],Content-Length=[548],Server=[nginx]
+> 12-13 22:37:36.060 19003 19003 E RuFilmTV-DIAG: Media3 playback failed code=2004 errorClass=androidx.media3.datasourc
+e.HttpDataSource$InvalidResponseCodeException
+  12-13 22:37:36.096   334   439 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+  12-13 22:37:36.096   543  1746 I system_server: oneway function results will be dropped but finished with status OK a
+nd parcel size 4
+  12-13 22:37:36.098   334   439 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+  12-13 22:37:36.098   334   439 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+  12-13 22:37:36.157   313   313 I android.hardware.power-service.libperfmgr: Power setBoost: INTERACTION duration: 0
+  12-13 22:37:36.157   313   313 I libperfmgr: Do Powerhint: INTERACTION
+  12-13 22:37:36.204 19003 19003 I RuFilmTV: Sync original VK player at 15957 ms; nativeActive=true
+  12-13 22:37:36.609   746   746 I ThermalService: CPU temperatures: [79.9]
+  12-13 22:37:38.955     0     0 I         : [87395.335349@1]  dev->index =0, val=1
+  12-13 22:37:38.955     0     0 I [87395.335355@1]  VID: VD1 off
+  12-13 22:37:38.955     0     0 I [87395.336183@1]  VID: VD1 set global output as 0
+  12-13 22:37:38.955     0     0 I         : [87395.336705@1]  common_vf_unreg_provider video_render.0: vd1 used: true,
+ vd2 used: false, vd3 used: false, black_out:0, cur_buf:00000000d655e437
+> 12-13 22:37:38.955   352   590 E BufferQueueProducer: [tv.rufilm.exp001/tv.rufilm.app.NativePlayerActivity#0](id:1600
+000020d,api:0,p:-1,c:352) disconnect: not connected (req=1)
+  12-13 22:37:38.955 19003 19030 W libEGL  : EGLNativeWindowType 0xba970c08 disconnect failed
+> 12-13 22:37:38.988 19003 19003 I ExoPlayerImpl: Release 631cdfc [AndroidXMedia3/1.11.1] [p281, W2, Google, 30] [media
+3.common, media3.exoplayer, media3.decoder, media3.ui, media3.exoplayer.hls, media3.datasource, media3.extractor]
+  12-13 22:37:38.992   296   296 D sub_mixing_factory: [out_standby_subMixingPCM:1313] out_stream(0xf45e7000) usecase: 
+PCM_NORMAL
+  12-13 22:37:38.992   296   296 I sub_mixing_factory: [usecase_change_validate_l_sm:1159] cur dev masks:0x1, delete ou
+t usecase:PCM_NORMAL
+  12-13 22:37:38.992   296   296 I sub_mixing_factory: [usecase_change_validate_l_sm:1169] standby unmask usecase PCM_N
+ORMAL
+  12-13 22:37:38.992   296   296 I amlAudioMixer: [delete_mixer_input_port:190] input port ID:0, type:PCM_SYSTEM, cur m
+ask:0x1
+> 12-13 22:37:38.998 19003 19003 I RuFilmTV-StreamProxy: Invalidated previous Media3 proxy session
+  12-13 22:37:38.998 19003 19003 I RuFilmTV: Sync original VK player at 15957 ms; nativeActive=false
+  12-13 22:37:39.014   543   936 I system_server: oneway function results will be dropped but finished with status OK a
+nd parcel size 4
+  12-13 22:37:39.052     0     0 I [87395.435915@1]  dim: unreg:use[0]ms
+  12-13 22:37:39.052     0     0 I [87395.435948@1]  dim: di_destroy_instance:ch[3]:end
+  12-13 22:37:39.052     0     0 I [87395.436290@1]  [1127]: vpp destory inst count:1.
+  12-13 22:37:39.052     0     0 I [87395.436848@1]  [1127]: v4ldec has been destroyed.
+  12-13 22:37:39.210     0     0 I         : [87395.593230@1]  read descriptors
+  12-13 22:37:39.211     0     0 I         : [87395.593280@1]  read strings
+
+
