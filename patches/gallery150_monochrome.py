@@ -77,6 +77,7 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
         int available=w-2*pad;
         final int columns=galleryStyle==12?4:7, rows=galleryStyle==12?3:2;
         final int wideSection=h/3;
+        final int headerGap157=galleryStyle==12?Math.max(dp(6),h/100):0;
         final int wideCardWidth=Math.max(1,(available-(columns-1)*gap)/columns);
         final int cardWidth=galleryStyle==12?wideCardWidth:Math.max(1,Math.min((available-(columns-1)*gap)/columns,(int)((h-(rows+1)*gap)/(float)rows*(2f/3f))));
         if(!galleryHome){
@@ -103,7 +104,7 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
         }
         monoFetch151();
         int width=galleryStyle==12?cardWidth:Math.max(1,(available-(columns-1)*gap)/columns);
-        int height=galleryStyle==12?Math.max(1,Math.min(Math.round(width*9f/16f),wideSection-heading-2*gap)):Math.round(width*1.5f);
+        int height=galleryStyle==12?Math.max(1,Math.min(Math.round(width*9f/16f),wideSection-heading-2*gap-headerGap157)):Math.round(width*1.5f);
         monoSectionHeight151=galleryStyle==12?(h+2)/3:Math.max(h/2+1,height+heading+2*gap);
         final int visibleSections=galleryStyle==12?3:2;
         monoVertical151=new ScrollView(this){
@@ -132,7 +133,7 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
             LinearLayout row=new LinearLayout(this);
             scroll.addView(row,new FrameLayout.LayoutParams(-2,-2));
             LinearLayout.LayoutParams shelfLp155=new LinearLayout.LayoutParams(columns*width+(columns-1)*gap,height);
-            if(galleryStyle==12)shelfLp155.gravity=Gravity.CENTER_HORIZONTAL;
+            if(galleryStyle==12){shelfLp155.gravity=Gravity.CENTER_HORIZONTAL;shelfLp155.topMargin=headerGap157;}
             block.addView(scroll,shelfLp155);
             org.json.JSONArray items=monoRows151[k];
             if(items==null){
