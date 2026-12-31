@@ -41,7 +41,7 @@ once('''        String[] searchNames(){return GalleryArtworkNames.searchTerms(na
 # A missing image role does not invalidate the matching film/series.
 a=s.index("    private static boolean galleryMetadataFresh108(")
 b=s.index("    private CoverResult galleryRemoteCover(",a)
-s=s[:a]+'''    private static final long ART_MISSING111=6L*3600000;
+s=s[:a]+'''    private static final long ART_MISSING111=20L*60000;
     private static boolean galleryMetadataFresh108(org.json.JSONObject row,java.io.File file,boolean tall){
         if(row==null)return false;
         if(row.optInt("id")>0)return true;
