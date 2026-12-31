@@ -30,8 +30,8 @@ android {
         applicationId = "tv.rufilm.gallery.test"
         minSdk = 23
         targetSdk = 28
-        versionCode = 154
-        versionName = "4.3.151-gallery.154"
+        versionCode = 155
+        versionName = "4.3.151-gallery.155"
         externalNativeBuild {
             cmake {
                 targets += "opusV2JNI"
