@@ -89,10 +89,15 @@ public final class AppUpdateManager {
         sub.setText("Обновления\nУстановлено: "+current);sub.setTextColor(activity instanceof MainActivity?((MainActivity)activity).updateInk():0xffd3d7dc);sub.setTextSize(15);sub.setPadding(0,dp(activity,12),0,dp(activity,12));root.addView(sub);
         android.widget.Button stable=channelButton(activity,"Стабильные обновления"),test=channelButton(activity,"Тестовые сборки");
         android.widget.LinearLayout row=new android.widget.LinearLayout(activity);
-        for(android.widget.Button button:new android.widget.Button[]{stable,test}){
-            android.widget.LinearLayout.LayoutParams lp=new android.widget.LinearLayout.LayoutParams(0,dp(activity,64),1);
-            lp.setMargins(dp(activity,4),dp(activity,4),dp(activity,4),dp(activity,4));row.addView(button,lp);
-        }
+        row.setClipChildren(false);row.setClipToPadding(false);
+        android.widget.LinearLayout.LayoutParams left=new android.widget.LinearLayout.LayoutParams(0,dp(activity,64),1);
+        left.setMargins(0,dp(activity,4),0,dp(activity,4));row.addView(stable,left);
+        android.view.View spacer=new android.view.View(activity);spacer.setFocusable(false);
+        row.addView(spacer,new android.widget.LinearLayout.LayoutParams(dp(activity,20),1));
+        android.widget.LinearLayout.LayoutParams right=new android.widget.LinearLayout.LayoutParams(0,dp(activity,64),1);
+        right.setMargins(0,dp(activity,4),0,dp(activity,4));row.addView(test,right);
+        stable.setId(android.view.View.generateViewId());test.setId(android.view.View.generateViewId());
+        stable.setNextFocusRightId(test.getId());test.setNextFocusLeftId(stable.getId());
         root.addView(row);
         AlertDialog d=updateDialog(activity).setView(root).setNegativeButton("Закрыть",null).show();
         stable.setOnClickListener(v->{d.dismiss();checkGallery(activity,false);});test.setOnClickListener(v->{d.dismiss();checkGallery(activity,true);});
