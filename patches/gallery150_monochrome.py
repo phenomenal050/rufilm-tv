@@ -72,8 +72,10 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
     private void buildMono150(int w,int h){
         int pad=Math.max(dp(12),w/36),gap=Math.max(dp(5),w/100),heading=Math.max(dp(24),h/22);
         int available=w-2*pad;
-        final int columns=galleryStyle==12?5:7, rows=galleryStyle==12?3:2;
-        final int cardWidth=Math.max(1,Math.min((available-(columns-1)*gap)/columns,(int)((h-(rows+1)*gap)/(float)rows*(galleryStyle==11?2f/3f:16f/9f))));
+        final int columns=galleryStyle==12?4:7, rows=galleryStyle==12?3:2;
+        final int wideSection=h/3;
+        final int wideCardWidth=Math.max(1,Math.min((available-(columns-1)*gap)/columns,(int)((wideSection-heading-2*gap)*16f/9f)));
+        final int cardWidth=galleryStyle==12?wideCardWidth:Math.max(1,Math.min((available-(columns-1)*gap)/columns,(int)((h-(rows+1)*gap)/(float)rows*(2f/3f))));
         if(!galleryHome){
             int width=cardWidth;
             width=Math.max(1,width);
@@ -99,8 +101,8 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
         monoFetch151();
         int width=galleryStyle==12?cardWidth:Math.max(1,(available-(columns-1)*gap)/columns);
         int height=Math.round(width*(galleryStyle==11?1.5f:9f/16f));
-        monoSectionHeight151=galleryStyle==12?height+heading+2*gap:Math.max(h/2+1,height+heading+2*gap);
-        final int visibleSections=galleryStyle==12?Math.max(1,h/monoSectionHeight151):2;
+        monoSectionHeight151=galleryStyle==12?(h+2)/3:Math.max(h/2+1,height+heading+2*gap);
+        final int visibleSections=galleryStyle==12?3:2;
         monoVertical151=new ScrollView(this){
             @Override public boolean requestChildRectangleOnScreen(View child,android.graphics.Rect rect,boolean immediate){return false;}
         };
@@ -126,7 +128,9 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
             scroll.setHorizontalScrollBarEnabled(false);scroll.setFocusable(false);
             LinearLayout row=new LinearLayout(this);
             scroll.addView(row,new FrameLayout.LayoutParams(-2,-2));
-            block.addView(scroll,new LinearLayout.LayoutParams(columns*width+(columns-1)*gap,height));
+            LinearLayout.LayoutParams shelfLp155=new LinearLayout.LayoutParams(columns*width+(columns-1)*gap,height);
+            if(galleryStyle==12)shelfLp155.gravity=Gravity.CENTER_HORIZONTAL;
+            block.addView(scroll,shelfLp155);
             org.json.JSONArray items=monoRows151[k];
             if(items==null){
                 items=new org.json.JSONArray();
