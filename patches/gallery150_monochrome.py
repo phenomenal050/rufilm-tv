@@ -71,8 +71,9 @@ once('    private void buildShowcase(){','''    private boolean mono150(){return
         return card;
     }
     private void buildMono150(int w,int h){
-        int pad=Math.max(dp(12),w/36),gap=Math.max(dp(5),w/100),heading=Math.max(dp(24),h/22);
-        if(galleryStyle==12){pad=Math.max(dp(8),w/36);gap=Math.max(dp(4),w/160);heading=Math.max(dp(20),h/29);}
+        final int pad=galleryStyle==12?Math.max(dp(8),w/36):Math.max(dp(12),w/36);
+        final int gap=galleryStyle==12?Math.max(dp(4),w/160):Math.max(dp(5),w/100);
+        final int heading=galleryStyle==12?Math.max(dp(20),h/29):Math.max(dp(24),h/22);
         int available=w-2*pad;
         final int columns=galleryStyle==12?4:7, rows=galleryStyle==12?3:2;
         final int wideSection=h/3;
