@@ -19,7 +19,11 @@ part=part[:start]+f'final String[] menu174=java.util.Arrays.copyOf({items},{item
 s=s[:a]+part+s[b:]
 # Stable scope for explicitly grouped artwork. Retain year suffixes unless
 # they form a broadcast date; never merge across content categories.
-once('(?i)^/(films|serials|cartoon)/','(?i)^/(films|serials|cartoon|tv-show)/')
+a=s.index('    private String gallery170Path(String url){')
+b=s.index('    private java.io.File gallery170File(',a)
+part=s[a:b]
+assert part.count('(?i)^/(films|serials|cartoon)/')==1,("Gallery174 manual path",part)
+s=s[:a]+part.replace('(?i)^/(films|serials|cartoon)/','(?i)^/(films|serials|cartoon|tv-show)/',1)+s[b:]
 once('    private boolean gallery170HasManual(String url){',r'''
     private String gallery174Group(String url){
         String path=gallery170Path(url);
