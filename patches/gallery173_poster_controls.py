@@ -158,5 +158,94 @@ s=s[:a]+'''        void fetch(String address){
             one.add(address);fetchCandidates172(one);
         }
 ''' + s[b:]
+
+# Remember the original view even when the remote overlay was disabled.
+# This also lets the newly saved artwork appear without a catalog reload.
+once('    private void mazeCover(FrameLayout art,ImageView original,String title,String url,String meta,boolean tall){',
+'''    private final java.util.WeakHashMap<ImageView,Gallery167ArtTarget> gallery173Originals=new java.util.WeakHashMap<>();
+    private void mazeCover(FrameLayout art,ImageView original,String title,String url,String meta,boolean tall){
+        if(original!=null)gallery173Originals.put(original,new Gallery167ArtTarget(title,url,meta,tall));''')
+# A user-owned image is local and must never wait for an online worker.
+once('    private void requestCover(ImageView view,int scene,String title,String url,String meta,boolean tall){',
+'''    private void requestCover(ImageView view,int scene,String title,String url,String meta,boolean tall){
+        if(mazeCurrent(scene)&&gallery170HasManual(url)){
+            Bitmap local=manual165Bitmap(url,tall);
+            if(local!=null){
+                view.setVisibility(View.VISIBLE);view.setImageBitmap(local);
+                galleryCoverCompleted.put(view,COVER_PACK);gallery167MissAt.remove(view);
+                if(tall)recordCover(url,COVER_PACK);
+                rememberCover(url,local);
+                return;
+            }
+        }''')
+a=s.index('    private void gallery171Refresh(String url,boolean tall,boolean removed){')
+b=s.index('    private void gallery171Remove(',a)
+s=s[:a]+'''    private void gallery171Refresh(String url,boolean tall,boolean removed){
+        if(isDestroyed()||isFinishing())return;
+        String path=gallery170Path(url);
+        Bitmap local=removed?null:gallery170LocalBitmap(url,tall);
+        if(!removed&&local==null){
+            Toast.makeText(this,"Файл сохранён, но не удалось прочитать изображение",Toast.LENGTH_LONG).show();return;
+        }
+        int updated=0;
+        // A card created before manual artwork existed may not have an
+        // overlay at all. Create the normal overlay on that exact card.
+        if(!removed)for(java.util.Map.Entry<ImageView,Gallery167ArtTarget> entry:
+            new java.util.ArrayList<>(gallery173Originals.entrySet())){
+            ImageView original=entry.getKey();Gallery167ArtTarget art=entry.getValue();
+            if(original==null||art==null||!original.isAttachedToWindow()||art.tall!=tall||
+                !path.equals(gallery170Path(art.url)))continue;
+            Object tag=original.getTag();
+            if(!(tag instanceof ImageView)||!((ImageView)tag).isAttachedToWindow()){
+                if(original.getParent() instanceof FrameLayout)
+                    mazeCover((FrameLayout)original.getParent(),original,art.title,art.url,art.meta,tall);
+            }
+        }
+        for(java.util.Map.Entry<ImageView,Gallery167ArtTarget> entry:
+            new java.util.ArrayList<>(gallery167Targets.entrySet())){
+            ImageView layer=entry.getKey();Gallery167ArtTarget art=entry.getValue();
+            if(layer==null||art==null||!layer.isAttachedToWindow()||art.tall!=tall||
+                !path.equals(gallery170Path(art.url)))continue;
+            gallery167MissAt.remove(layer);
+            if(local!=null){
+                layer.setVisibility(View.VISIBLE);layer.setImageBitmap(local);
+                galleryCoverCompleted.put(layer,COVER_PACK);layer.invalidate();
+                if(tall)recordCover(art.url,COVER_PACK);
+            }else{
+                layer.setImageDrawable(null);galleryCoverCompleted.remove(layer);
+                requestCover(layer,mazeScene,art.title,art.url,art.meta,art.tall);
+            }
+            updated++;
+        }
+        if(local!=null)rememberCover(url,local);
+        android.util.Log.i("RuFilmTV-DIAG","GALLERY173_LOCAL_APPLIED path="+path+" tall="+tall+" views="+updated);
+        if(!removed&&updated==0)Toast.makeText(this,
+            "Сохранён "+(tall?"вертикальный постер 2:3":"горизонтальная обложка 16:9")+
+            ". Будет показан в соответствующем формате карточек.",Toast.LENGTH_LONG).show();
+    }
+''' + s[b:]
+# Apply on the UI thread after the dialog has closed, rather than while
+# browser still owns the window. Read back the actual persisted pixels.
+once('''                                gallery171Refresh(url,tall,false);
+                                Toast.makeText(MainActivity.this,"Постер сохранён",Toast.LENGTH_SHORT).show();
+                                if(!closed)dialog.dismiss();''',
+'''                                if(!closed)dialog.dismiss();
+                                if(gallery170LocalBitmap(url,tall)!=null){
+                                    Toast.makeText(MainActivity.this,"Постер сохранён",Toast.LENGTH_SHORT).show();
+                                    gallery171Refresh(url,tall,false);
+                                }else Toast.makeText(MainActivity.this,"Ошибка чтения сохранённого постера",Toast.LENGTH_LONG).show();''')
+# Route file imports through the same direct refresh path.
+a=s.index('                if(error==null&&!galleryCatalogHidden&&nativeCatalogLayer!=null&&nativeCatalogLayer.isShown()){')
+b=s.index('            });',a)
+s=s[:a]+'''                if(error==null)gallery171Refresh(url,tall,false);
+'''+s[b:]
+# Keep role-specific manual artwork from being replaced by older detail
+# lookups; use the current saved landscape at asynchronous delivery.
+once('''                detailWide=result.bitmap;
+                detailBackdrop(scroll,detailWide);''',
+'''                Bitmap manual173=manual165Bitmap(path,false);
+                detailWide=manual173!=null?manual173:result.bitmap;
+                detailBackdrop(scroll,detailWide);''')
+
 p.write_text(s,encoding="utf-8")
 print("Gallery173: valid small artwork, toolbar escape and explicit visible-screen image selection")
