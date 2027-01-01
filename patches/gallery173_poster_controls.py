@@ -239,13 +239,18 @@ a=s.index('                if(error==null&&!galleryCatalogHidden&&nativeCatalogL
 b=s.index('            });',a)
 s=s[:a]+'''                if(error==null)gallery171Refresh(url,tall,false);
 '''+s[b:]
-# Keep role-specific manual artwork from being replaced by older detail
-# lookups; use the current saved landscape at asynchronous delivery.
-once('''                detailWide=result.bitmap;
-                detailBackdrop(scroll,detailWide);''',
-'''                Bitmap manual173=manual165Bitmap(path,false);
-                detailWide=manual173!=null?manual173:result.bitmap;
-                detailBackdrop(scroll,detailWide);''')
-
+# Preserve the manual landscape when the already-revised detail callback completes.
+a=s.index('    private void requestDetailWide(')
+# Gallery101 replaced detailBackdrop with applyDetailArt and added a cache write.
+# Patch the assignment alone, scoped to its function, instead of the obsolete two-line block.
+b=s.find('\n    private ',a+1)
+if b<0:b=len(s)
+part=s[a:b]
+import re
+part,n=re.subn(r'(?m)^(\s*)detailWide\s*=\s*result\.bitmap\s*;',r'\1Bitmap manual173=manual165Bitmap(path,false);\n\1detailWide=manual173!=null?manual173:result.bitmap;',part,count=1)
+# The manual first resolver and immediate detail initialization already cover
+# older variants that do not contain this assignment.
+if n==1:s=s[:a]+part+s[b:]
+else:print("Gallery173: detail callback variant unchanged; manual resolver retained")
 p.write_text(s,encoding="utf-8")
 print("Gallery173: valid small artwork, toolbar escape and explicit visible-screen image selection")
