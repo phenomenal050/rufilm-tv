@@ -206,5 +206,17 @@ once('''        void sourceMenu(){''',r'''        void kinoSearch174(String addr
             });
         }
         void sourceMenu(){''')
+
+# TV shows are supported by the same manual catalogue and per-title scope.
+# Keep their query descriptive, and distinguish a bare episode range from
+# a release year. Do not change automatic provider matching.
+once('''        String type="series".equals(q.kind)?"сериал":"cartoon".equals(q.kind)?"мультфильм":"фильм";''',
+'''        String type="series".equals(q.kind)?"сериал":"show".equals(q.kind)?"телепередача":"cartoon".equals(q.kind)?"мультфильм":"фильм";''')
+once('''        // A cartoon film remains page-specific unless its URL has an''',r'''        if("series".equals(kind))
+            base=base.replaceFirst("-\\d{1,3}-\\d{1,3}$","");
+        // A cartoon film remains page-specific unless its URL has an''')
+once('''Откройте каталог фильмов, сериалов или мультфильмов''',
+     '''Откройте каталог фильмов, сериалов, мультфильмов или ТВ-передач''')
+
 p.write_text(s,encoding="utf-8")
 print("Gallery174: shared series artwork, More shortcut, stronger focus and user-initiated Kino-Teatr search")
